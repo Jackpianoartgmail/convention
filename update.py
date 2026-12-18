@@ -28,30 +28,24 @@ def git_text(directory, *args):
 
 
 def run_git(directory, *args, timeout=120):
-    env = os.environ.copy()
-    env["GIT_TERMINAL_PROMPT"] = "0"
-    env["GCM_INTERACTIVE"] = "Never"
     try:
         return subprocess.run(
             ["git", "-C", directory, *args], stdin=subprocess.DEVNULL,
             capture_output=True, text=True, encoding="utf-8", errors="replace",
             creationflags=CREATE_NO_WINDOW if os.name == "nt" else 0,
-            timeout=timeout, env=env,
+            timeout=timeout,
         )
     except (OSError, subprocess.SubprocessError) as ex:
         return None
 
 
 def run_git_url(*args, timeout=60):
-    env = os.environ.copy()
-    env["GIT_TERMINAL_PROMPT"] = "0"
-    env["GCM_INTERACTIVE"] = "Never"
     try:
         return subprocess.run(
             ["git", *args], stdin=subprocess.DEVNULL, capture_output=True,
             text=True, encoding="utf-8", errors="replace",
             creationflags=CREATE_NO_WINDOW if os.name == "nt" else 0,
-            timeout=timeout, env=env,
+            timeout=timeout,
         )
     except (OSError, subprocess.SubprocessError):
         return None
@@ -84,6 +78,13 @@ def normalized_url(url):
 def _short_remote_name(url):
     value = url.rstrip("/").removesuffix(".git")
     return value.rsplit("/", 1)[-1].rsplit(":", 1)[-1]
+
+
+def _source_error(url, detail):
+    text = f"{detail} (source: {url})"
+    if "repository not found" in detail.lower() or "authentication failed" in detail.lower():
+        text += ". This repository is private; sign this PC's Git client into an account with access (Git Credential Manager or gh auth login). Arena authentication is not shared with Windows."
+    return text
 
 
 def discover_sources(directory):
@@ -121,7 +122,7 @@ def pull_selected_source(directory, url):
     head = run_git_url("ls-remote", "--symref", url, "HEAD")
     if not head or head.returncode:
         detail = head.stderr.strip() if head else "git could not be started"
-        return False, f"Could not contact {url}: {detail}"
+        return False, f"Could not contact GitHub: {_source_error(url, detail)}"
 
     default_branch = ""
     for line in head.stdout.splitlines():
@@ -135,7 +136,7 @@ def pull_selected_source(directory, url):
     )
     if not fetch or fetch.returncode:
         detail = fetch.stderr.strip() if fetch else "git could not be started"
-        return False, f"Fetch failed from {url}: {detail}"
+        return False, f"Fetch failed: {_source_error(url, detail)}"
 
     target = None
     if default_branch:
