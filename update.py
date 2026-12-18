@@ -83,7 +83,7 @@ def _short_remote_name(url):
 def _source_error(url, detail):
     text = f"{detail} (source: {url})"
     if "repository not found" in detail.lower() or "authentication failed" in detail.lower():
-        text += ". This repository is private; sign this PC's Git client into an account with access (Git Credential Manager or gh auth login). Arena authentication is not shared with Windows."
+        text += ". GitHub reports this when a repository is missing or inaccessible. If this is the private source, authenticate this PC's Git client with an account that can access it; Arena authentication is separate."
     return text
 
 
@@ -124,12 +124,6 @@ def pull_selected_source(directory, url):
         detail = head.stderr.strip() if head else "git could not be started"
         return False, f"Could not contact GitHub: {_source_error(url, detail)}"
 
-    default_branch = ""
-    for line in head.stdout.splitlines():
-        if line.startswith("ref: refs/heads/") and line.endswith("\tHEAD"):
-            default_branch = line[len("ref: refs/heads/"):].split("\t", 1)[0]
-            break
-
     fetch = run_git(
         directory, "fetch", "--prune", url,
         "+refs/heads/*:refs/update-source/*",
@@ -138,25 +132,33 @@ def pull_selected_source(directory, url):
         detail = fetch.stderr.strip() if fetch else "git could not be started"
         return False, f"Fetch failed: {_source_error(url, detail)}"
 
-    target = None
-    if default_branch:
-        target = git_text(directory, "rev-parse", "--verify", f"refs/update-source/{default_branch}")
-    if not target:
-        refs = run_git(directory, "for-each-ref", "--format=%(objectname)", "refs/update-source")
-        revisions = refs.stdout.splitlines() if refs and refs.returncode == 0 else []
-        if revisions:
-            target = max(
-                revisions,
-                key=lambda rev: int(git_text(directory, "show", "-s", "--format=%ct", rev) or "-1"),
-            )
-    if not target:
-        return False, "Fetched the selected source but found no branch tip"
+    refs = run_git(
+        directory, "for-each-ref", "--format=%(refname) %(objectname)",
+        "refs/update-source",
+    )
+    branches = []
+    if refs and refs.returncode == 0:
+        for line in refs.stdout.splitlines():
+            parts = line.split()
+            if len(parts) == 2:
+                ref, revision = parts
+                timestamp = git_text(directory, "show", "-s", "--format=%ct", revision)
+                try:
+                    branches.append((int(timestamp), ref, revision))
+                except (TypeError, ValueError):
+                    continue
+    if not branches:
+        return False, "Fetched the selected source but found no branch tips"
 
+    # Preserve the old updater's behavior: use the branch with the newest
+    # commit timestamp, not necessarily GitHub's default branch. This matters
+    # when the actively maintained branch is ahead of main.
+    _timestamp, branch, target = max(branches)
     reset = run_git(directory, "reset", "--hard", target)
     if not reset or reset.returncode:
         detail = reset.stderr.strip() if reset else "git could not be started"
         return False, f"Reset failed: {detail}"
-    return True, target
+    return True, branch
 
 
 class UpdateButton(tk.Tk):
