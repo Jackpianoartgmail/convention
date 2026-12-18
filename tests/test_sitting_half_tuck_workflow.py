@@ -54,7 +54,7 @@ class SittingHalfTuckWorkflowTests(unittest.TestCase):
         ])
         knee = app.get_tab_node("pose", "sitting_half_tuck_knee_bend", self.state())
         labels = [o["label"] for o in knee["options"] if o["id"] != "__silent_default__"]
-        self.assertEqual(labels, ["Lower knee moderately bent", "Lower knee sharply bent", "Lower leg tightly folded"])
+        self.assertEqual(labels, ["Lower leg slightly folded", "Lower leg moderately folded", "Lower leg tightly folded"])
 
     def test_direction_then_degree_tier_and_visibility_routing(self):
         s = self.state(sitting_half_tuck_shin_visibility="visible")
@@ -126,7 +126,7 @@ class SittingHalfTuckWorkflowTests(unittest.TestCase):
         self.assertIn("asymmetrical", caption)
         self.assertIn("upper leg is extended along the ground", caption)
         self.assertIn("lower thigh is drawn upwards towards the torso", caption)
-        self.assertIn("its knee is sharply bent", caption)
+        self.assertIn("its lower leg is tightly folded", caption)
         self.assertIn("its shin is sharply folded backward", caption)
 
 

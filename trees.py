@@ -10574,7 +10574,7 @@ _SITTING_STRUCTURED_LEG_RESET = {
     "sitting_thigh_lift_other_thigh": "level",
     "sitting_leg_lift_choice": "",
     "sitting_half_tuck_thigh_angle": "moderately_folded",
-    "sitting_half_tuck_knee_bend": "moderate",
+    "sitting_half_tuck_knee_bend": "moderately_folded",
     "sitting_half_tuck_shin_angle": "level",
     "sitting_half_tuck_shin_degree": "moderately",
     "sitting_half_tuck_shin_visibility": "occluded",
@@ -13531,11 +13531,11 @@ def _build_sitting_half_tuck_thigh_angle_node(state: dict) -> dict:
 
 
 def _build_sitting_half_tuck_knee_bend_node(state: dict) -> dict:
-    return {"id": "sitting_half_tuck_knee_bend", "title": "Half-Tuck — Lower Knee Bend",
-            "prompt": "Choose the lower leg's knee bend; the upper leg remains extended:", "options": [
-        {"id": "half_tuck_knee_moderate", "label": "Lower knee moderately bent", "updates": {"sitting_half_tuck_knee_bend": "moderate"}},
-        {"id": "half_tuck_knee_sharp", "label": "Lower knee sharply bent", "updates": {"sitting_half_tuck_knee_bend": "sharp"}},
-        {"id": "half_tuck_knee_folded", "label": "Lower leg tightly folded", "updates": {"sitting_half_tuck_knee_bend": "folded"}},
+    return {"id": "sitting_half_tuck_knee_bend", "title": "Half-Tuck — Lower Leg Knee Bend",
+            "prompt": "Choose the lower-leg knee-bend tier; the upper leg remains extended:", "options": [
+        {"id": "half_tuck_knee_slightly_folded", "label": "Lower leg slightly folded", "updates": {"sitting_half_tuck_knee_bend": "slightly_folded"}},
+        {"id": "half_tuck_knee_moderately_folded", "label": "Lower leg moderately folded", "updates": {"sitting_half_tuck_knee_bend": "moderately_folded"}},
+        {"id": "half_tuck_knee_tightly_folded", "label": "Lower leg tightly folded", "updates": {"sitting_half_tuck_knee_bend": "tightly_folded"}},
     ]}
 
 
@@ -13583,13 +13583,18 @@ def _compile_sitting_half_tuck_legs(state: dict) -> str:
         "upward": "drawn upwards towards the torso",
         "sharply_folded": "drawn upwards towards the torso",
     }.get(raw_angle, "moderately folded upwards and approximately perpendicular to the pelvis")
-    bend = {"moderate": "moderately bent", "sharp": "sharply bent", "folded": "tightly folded"}.get(
-        state.get("sitting_half_tuck_knee_bend", "moderate"), "moderately bent")
+    bend = {
+        "slightly_folded": "slightly folded",
+        "moderately_folded": "moderately folded",
+        "tightly_folded": "tightly folded",
+        # Retain compatibility with saved values from the former bend tiers.
+        "moderate": "moderately folded", "sharp": "tightly folded", "folded": "tightly folded",
+    }.get(state.get("sitting_half_tuck_knee_bend", "moderately_folded"), "moderately folded")
     vis = compute_visibility_flags(state)
     caption = (f"The legs are asymmetrical: the upper leg is extended along the {support}, "
                f"while the lower thigh is {angle}")
     if vis["knees_visible"]:
-        caption += f", and its knee is {bend}"
+        caption += f", and its lower leg is {bend}"
     if vis["shins_visible"]:
         if state.get("sitting_half_tuck_shin_visibility", "occluded") == "occluded":
             caption += "; its shin is occluded beneath the upper thigh"

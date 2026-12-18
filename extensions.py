@@ -231,7 +231,7 @@ def _build_silent_updates(node_id: str, state: Dict[str, Any]) -> Dict[str, Any]
     elif node_id == "sitting_half_tuck_thigh_angle":
         u["sitting_half_tuck_thigh_angle"] = "moderately_folded"
     elif node_id == "sitting_half_tuck_knee_bend":
-        u["sitting_half_tuck_knee_bend"] = "moderate"
+        u["sitting_half_tuck_knee_bend"] = "moderately_folded"
     elif node_id == "sitting_half_tuck_shin_angle":
         u["sitting_half_tuck_shin_angle"] = "level"
     elif node_id == "sitting_half_tuck_shin_degree":
