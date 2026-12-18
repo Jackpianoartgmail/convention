@@ -1,0 +1,91 @@
+WORKFLOW AUDIT REPORT — POSE PLATE REGIME MIXING & CAPTION-LENGTH LABELS
+Date: 2026-12-18
+Branch: arena/90f93427-convention
+
+PURPOSE / METHOD
+Static audit of the pose workflow source and label/template construction, focusing on the two reported defects:
+1. A plate/choice that changes the active decision regime (e.g. spread width) while also encoding unrelated limb geometry or a second limb's state.
+2. Plate labels that repeat full, prose-like caption descriptions rather than presenting a short visual decision cue.
+
+Primary sources inspected: trees.py (pose-node generators and caption templates), concise_labels.py (step titles/prompts and concise label overrides), seated_leg_tiers.py (seated tier labels), plus targeted search of app.py, extensions.py, group.py, pose_suggestions.py and color_coding.py. This is a source-level audit, not a runtime enumeration of every state-dependent option; generated options have branches on visibility, support surface, and other state.
+
+EXECUTIVE FINDING
+The user's example is directly reproducible from source. The Seated Tilted V workflow has three separate steps (raised-leg side, spread width, then raised-shin/lower-fold detail), but the detail plates encode multiple independent dimensions and name both legs. Width is also repeated in every detail plate. In the labels, upward thigh angle, outward direction, shin angle, lower-leg fold, and opposite-leg thigh posture are combined. The corresponding caption strings are even more verbose. The construction is structural, not a one-off wording typo.
+
+HIGH-CONFIDENCE EXAMPLE: SEATED TILTED V
+Source: trees.py, approximately lines 11774–11954; concise_labels.py lines 115–118 and 371–376.
+
+• `sitting_tilted_v_side` (trees.py ~11774 onward) asks which leg is angled upward, but each side option's label also states the opposite leg is level and angled outward. Thus the side decision plate already describes both limbs. The prompt itself embeds the other-leg condition.
+• `sitting_tilted_v_width` (~11801 onward) is an independent spread-width choice.
+• `_sitting_tilted_v_templates` (~11820 onward) then starts every detail plate with width wording (`Spread apart`, `Spread wide apart`, etc.) even though width was selected in its own preceding step. It appends additional posture cues to that width regime.
+• In knee-visible templates (~11890–11910), labels state the raised leg's thigh direction and shin position AND the lower leg's bend/fold and shin position. E.g. `Raised shin vertical` detail labels include the up-leg plus lower-leg state; full generated descriptions explicitly say both legs and their thighs/shins.
+• The width-dependent `out_txt` injects outward direction into the raised-leg phrase: apart/wide add `and outward`, full adds `and sharply outward`. `low_out_txt` independently injects outward direction into the lower-leg phrase. Consequently `tilted_v_vert_*`, `tilted_v_fwd_*`, and `tilted_v_bwd_*` labels can combine width, raised thigh pitch/outwardness, shin angle, and lower-leg fold. This matches the reported “steeply upward AND outward” cross-regime drift.
+• The defaults are not silent in their labels: `tilted_v_vert_level` is the default template but its label still presents both-leg geometry. `__TOE_PROP__` is caption interpolation, not a concise UI label.
+• Cropped visibility branches (~11843–11880) still combine both thighs (as cropped proxies) and spread width. Knee-visible/no-shin branch (~11870–11890) likewise combines both thigh postures and width. The problem is therefore not limited to the shin-visible branch.
+• `concise_labels.py` calls the detail prompt “Raised-shin angle and lower-leg fold” (~117), but the underlying labels contain the width and bilateral geometry. This mismatch makes the step appear narrower than its actual plate content.
+
+BROADER SYSTEMIC RISK — MULTI-DIMENSION DETAIL STEPS
+The same pattern appears in other sitting groups. `concise_labels.py` makes their multi-axis scope explicit (rough locations):
+• seated thigh lift: “Leg spacing, thigh pitch, and shin angle” (`sitting_thigh_lift_detail`, ~95–100)
+• seated leg lift: “Leg spacing, knee bend, and lift angle”
+• knee-pop: “Bent-leg and extended-leg geometry”
+• seated spread: “Spread width, knee bend, and shin angle”
+• splay sit: thigh width and shin splay
+• M-spread: knee bend, thigh pitch, shin angle
+• hip/perch sit: combinations of stacking/width, knee bend, extension or shin angle
+• tilted V: raised-shin angle and lower-leg fold (while its templates also carry width, thigh angle/outwardness and both legs)
+
+These are evidence of a workflow designed as bundled compound decisions. Where an individual plate presents several of these axes together, the user must parse a sentence rather than make a single visual choice. The captions can legitimately contain the complete final pose, but that content should not be repeated as the plate label.
+
+OTHER CONCRETE SOURCE AREAS TO REVIEW (not all are necessarily defects in every state)
+The following locations contain the same construction pattern: labels plus full caption prose, multi-limb descriptions, or width/regime phrases joined to angle/bend clauses. They merit a state-aware pass before concluding every generated plate is defective.
+
+1. Sitting and straddling leg groups
+• trees.py ~13230–13984: `_build_sitting_leg_details_node`; many width options are paired with detail variants, and labels/captions include multiple anatomical clauses. Includes branches for spread, knee bend, shin direction, and asymmetric states.
+• trees.py ~14075–14261: `_build_straddling_leg_details_node`; multiple leg posture choices and asymmetric descriptions. Inspect thigh-only/cropped branch separately from full leg branch.
+• trees.py ~11433–11526: seated splay/M-spread-related nodes; spacing and thigh direction are sometimes bundled (e.g. “apart” paired with outward clause).
+
+2. Supine / side-lying / prone
+• trees.py ~14476–14890: `_build_lying_on_back_leg_details_node`.
+• trees.py ~15053–15265: `_build_lying_on_side_leg_details_node`.
+• trees.py ~15356–15634: `_build_lying_on_stomach_leg_details_node`.
+These are large generators with posture archetypes, visibility/cropping variants, spacing, limb side, knee bend, and lower-leg orientation. Their option tuples commonly have a short-ish label and a second full caption string; some labels themselves still contain multiple limb clauses. Audit each branch by emitted option, not only by function name.
+
+3. Standing, crouching, and motion families
+• trees.py ~5608–6406 and ~6075 onward: standing width and leg-clause option generators; spread-width options can contain thigh direction, bend, shin angle, or leg-specific clause in the same label. Later normalizers also rewrite “spread apart” to “spread moderately apart” (~6290, ~6612), so inspect postprocessed output.
+• trees.py ~7986–8305: crouch options include explicit bilateral/asymmetrical clauses and multi-joint descriptions.
+• trees.py ~8240 onward and ~8872 onward: step-out / 90-90 step-forward patterns encode one leg's step and the other leg's squat/grounded posture in a single caption; confirm whether the corresponding plate labels are equally verbose.
+• trees.py ~11135–11250: aerial / knee-pop-like configurations include width plus thigh/shin geometry and bilateral defaults.
+• trees.py ~12009–12143: additional leg configurations combine spread, bend, thigh slope, shin state and/or asymmetric legs.
+• trees.py ~13247, ~13533, ~13709, ~14486–14801 and ~15534 onward: repeated width phrase tables and mixed direction clauses across sitting/lying generators.
+
+4. Shared pipeline and label/caption separation points
+• trees.py ~16025 `get_node`, ~16165 `resolve_next_node_id`, ~16816 `get_next_step`: state-dependent workflow routing. This is where independent groups can appear in sequence; inspect for skipped/repeated steps or fallback paths that change the expected regime.
+• trees.py ~17028 `_compile_pose_description`, ~17222 onward `_compile_leg_configuration`, and ~17700 `finalize_caption`: final caption assembly. Full bilateral anatomy belongs here if needed for the caption, not on a compact choice plate.
+• concise_labels.py: central title/prompt and label overrides. It may shorten selected labels, but the tilted-V source labels are still built in trees.py, and the override table is not proof all generated variants are concise.
+• seated_leg_tiers.py: another source of seated tiers and prose (`~73`, `~258`, `~275`, `~444`, `~611–615` in the initial search); compare with trees.py for parallel or legacy paths that may diverge.
+• extensions.py ~1612/1634 and ~17408/17431: duplicated straddling defaults with full multi-part leg descriptions. Check whether those paths can surface as UI plates.
+• app.py ~1707–1709: constructs paired shin descriptions; check UI use and whether the text is a plate label or caption.
+
+WHAT “MIXING REGIMES” MEANS HERE
+Use a narrow, testable definition in the follow-up audit: a plate's primary decision is one semantic axis (e.g. width, side, thigh pitch, shin angle, knee bend/fold, foot spacing), but the choice label introduces or varies one or more other axes, especially if those other axes have their own workflow step. Repeating a fixed contextual fact may be acceptable only if visually necessary; varying an already-selected axis in downstream choices is the clearest regime leak. Also flag bilateral labels that make the user read both limbs when the decision is about one selected limb.
+
+PLATE LABEL VS FINAL CAPTION
+In the tuple patterns in trees.py, the second element is typically the visible option `label`, and the third is the generated caption text. They are not the same product: labels should be short discriminative cues, while the caption can describe the final complete pose. Some labels in this app already use semicolon-separated anatomical clauses and parenthetical full descriptions; these are “caption-like” even when technically shorter than the final sentence. The tilted-V third elements are unequivocally full descriptions; several second elements are also overly descriptive.
+
+LIKELY ROOT CAUSES TO GIVE THE NEXT AI
+1. Generators construct labels and captions side-by-side from the same verbose phrase fragments; no invariant prevents the label from inheriting all caption anatomy.
+2. Independent axes are combined in a single node/plate, sometimes after one axis (width) has already been decided in a prior node.
+3. Bilateral posture templates name both sides even where the step is nominally about one side, encouraging cross-limb comparison on every tile.
+4. Width values are used as an input to posture templates and modify both raised- and lower-limb direction text; thus choosing “apart” changes semantic content beyond width.
+5. Visibility-dependent branches duplicate the same design in cropped, knee-only, and shin-visible variants, so a local wording fix could miss sibling paths.
+6. Static label overrides coexist with dynamic generated labels and several legacy/parallel modules; fixing only `concise_labels.py` would not necessarily cover the source-generated plates.
+
+RECOMMENDED FOLLOW-UP VERIFICATION (for the implementation agent)
+• Instrument or unit-test the actual emitted nodes/options for representative states: visible knees/shins vs cropped; floor vs raised support; each tilted-V width; each side; each detail configuration; all sibling pose groups.
+• For each emitted option record node id, option id, UI label, updates, and final caption. Compare label semantics against the node's intended decision axis.
+• Flag label strings with a second body side, explicit multi-joint clauses, full-sentence caption patterns (“The legs are…”, “with…”, repeated “and”), or any axis already committed by an earlier node.
+• Preserve full caption richness in final output where useful, but replace the plate's label with a concise, single-decision cue. If the workflow intentionally asks for multiple dimensions together, make that explicit and ensure no redundant prior step has committed one of them.
+
+LIMITATIONS
+This report records source evidence and risk areas; it does not assert every listed family emits a bad plate for every state. `trees.py` is heavily state-dependent and includes visibility, support, crop, surface, and side substitutions. No UI session or automated complete state-space traversal was run. The exact paths/lines above are approximate anchors and should be rechecked after edits.
