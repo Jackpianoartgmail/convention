@@ -1,0 +1,193 @@
+WORKFLOW CORRECTION INSTRUCTIONS — POSE DECISION REGIMES
+
+Purpose
+Use this instruction file whenever another pose family is found to mix independent choices, bundle unrelated anatomy into a plate, or place caption prose on choice labels. Work incrementally, one family at a time, preserving the existing application and pose coverage.
+
+Core rule
+Each workflow plate has one decision owner: one semantic dimension, for one anatomical region / selected limb, with a specific set of state fields it may change. Separate independent decisions into separate nodes. A later choice must preserve earlier choices unless the user is explicitly given a revision step. The plate label is a brief visual cue; the final caption remains complete and anatomically detailed.
+
+Never confuse these two checks:
+1. Label quality: is the displayed text short and visually discriminative?
+2. Decision integrity: does the option update only the state owned by this decision, without changing already selected dimensions?
+Both must pass. Shortening a label alone is not a correction.
+
+MANDATORY ANGLE / DIRECTION TIER CHECK
+Do not leave a directional choice at a single unqualified setting when the pose family represents meaningful variation in its magnitude.
+
+For every directional dimension, explicitly check both:
+- direction/sign: forward vs. backward, upward vs. downward, inward vs. outward, etc.; and
+- amount/degree: e.g. slight, moderate, steep/sharp, or the natural scale already used by that family.
+
+When amount is visually meaningful, provide a separate downstream degree/tier decision after direction. The degree step must modify only the magnitude field and must retain the chosen direction. Direction must not silently imply a strength tier. Include an unspecified / unclear option where that matches existing workflow conventions. Do not invent a tier if the visual domain genuinely has no meaningful degree distinction; document why it is not applicable and verify that this is intentional.
+
+This applies to lower-limb angles as well as torso/pelvis angles. In particular, after the Seated Tilted V refactor, Raised Shin = Forward and Backward are currently single, un-tiered choices. Treat that as unresolved follow-up work: inspect the drawings and determine whether a separate shin-angle degree step is needed. Do not call the shin-angle dimension complete until this has been deliberately resolved and tested. Likewise, add the requested separate later choice for whether the raised thigh is open or not; define its anatomical meaning precisely (do not conflate thigh opening with thigh pitch, outward direction, or spread width).
+
+PHASE 2 — CORRECT THE REMAINING SEATED LEG FAMILIES
+Move on to the other seated configurations identified in the original audit:
+
+- Seated thigh lift.
+- Seated leg lift.
+- Knee-pop.
+- Seated spread.
+- Splay sit.
+- M-spread.
+- Hip/perch sit.
+- Straddling configurations.
+
+Use the Tilted V implementation as the reference pattern.
+
+For each family, identify independently controlled anatomical dimensions, separate bundled decisions where necessary, eliminate unintended cross-regime state changes, and make the plate labels concise visual cues.
+
+Preserve complete final caption descriptions.
+
+PHASE 3 — CONTINUE THROUGH THE REMAINING POSE FAMILIES
+After the seated configurations, proceed to:
+
+- Supine / lying on back.
+- Side-lying.
+- Prone / lying on stomach.
+- Standing.
+- Crouching.
+- Step-out and 90-90 configurations.
+- Aerial and other asymmetric configurations.
+
+PHASE 4 — SHARED INFRASTRUCTURE
+Inspect the shared workflow routing, caption compilation, and any duplicated or legacy generators that might bypass the corrected implementations.
+
+Ensure the same principles apply everywhere.
+
+IMPORTANT WORKING INSTRUCTIONS
+
+Do not turn this into another audit-only exercise.
+
+Investigate, implement, test and report progress family by family.
+
+Do not modify unrelated working functionality. Preserve existing pose coverage, anatomical variety and caption richness.
+
+Do not assume that shortening labels constitutes a correction. The underlying decision ownership and state updates must be correct.
+
+Where a family is already correctly structured, leave it alone.
+
+Maintain regression tests as you progress so that previously corrected families remain functional.
+
+At the end of each phase, report:
+
+- Which families were inspected.
+- Which actual defects were found.
+- Which files were changed.
+- Which tests were added and passed.
+- Any remaining unverified branches.
+
+The ultimate objective remains the same: a fast, visually driven pose-construction workflow in which each plate presents a clear decision, independent decisions remain independent, and the application produces a complete, anatomically detailed caption at the end.
+
+REQUIRED INVESTIGATION PROCEDURE FOR EACH FAMILY
+Do not start by editing phrases. First trace the actual state and runtime path.
+
+1. Trace from UI node to caption
+--------------------------------
+For every affected family, identify and record:
+- entry/archetype option that enables the family;
+- node builder(s), prompts, raw option labels, option IDs and `updates`;
+- `NODE_BUILDERS` registration and `resolve_next_node_id` routing;
+- any conditional routing in `get_next_step`, app-level code, or dynamic tier nodes;
+- state defaults, archetype reset maps, extension/reset helpers, and persistence/migration behavior;
+- compiler function and exact state fields it reads to produce the final caption;
+- any alternative/legacy generator, including `extensions.py`, `seated_leg_tiers.py`, app-side plates, or direct caption paths.
+
+Search all references to each old bundled `*_choice` variable before removing it. If replaced, decide deliberately how old saved states migrate or fall back. Do not leave a dead state key in reset code or leave a caption compiler reading the old key accidentally.
+
+2. Build a dimension inventory and ownership map
+------------------------------------------------
+Write down the family’s independently variable dimensions before changing it. Common examples include:
+- left/right or near/far limb selection;
+- bilateral symmetry vs. asymmetry;
+- spacing/width;
+- thigh pitch (up/down/level and amount);
+- thigh opening/rotation (define what “open” means for that view);
+- thigh direction (in-line vs. outward);
+- knee bend and bend amount;
+- shin direction and shin amount/tier;
+- lower-leg fold/extension;
+- foot position, orientation and spacing;
+- support surface and visibility/cropping.
+
+For every node, write a compact contract: decision dimension, target limb/region, state key(s) it owns, and fields that must remain unchanged. One option should not describe both limbs when the user is choosing one limb’s state. If a bilateral option is genuinely necessary, name the decision as bilateral and keep its dimensions internally consistent.
+
+3. Separate axes in both workflow and state
+-------------------------------------------
+A node is not independent merely because it writes a different string key. Verify the compiler applies each field independently. A width option must not change thigh angle; a direction option must not change its magnitude; a shin option must not change the opposite leg; a fold option must not rewrite spacing.
+
+Prefer existing one-dimension state fields and workflow conventions where sound. Add state only when the existing bundled state cannot represent independent combinations. If an old categorical state encoded a Cartesian combination (e.g. width + raised-leg angle + shin angle + opposite-leg fold), replace its compiler dependency with separately stored fields. Preserve combinations/coverage by composing the final caption from the fields, not by deleting options.
+
+Each node option should update only its owned fields. Defaults and “unspecified” choices should have the same ownership discipline. Choosing a child value must not reset sibling state fields. Reset fields only when entering/reinitializing the pose family or through an explicit revision control.
+
+4. Direction and tier are related but distinct
+----------------------------------------------
+Always inspect downstream steps after choosing a direction. The workflow often has a direction node followed by a separate tier/degree node. Preserve that pattern where relevant:
+- direction node selects only the sign or orientation;
+- tier node selects only the amount/strength;
+- all tier choices preserve direction and unrelated anatomy;
+- visibility-dependent branches suppress only dimensions that truly cannot be seen.
+
+Examples of existing application patterns to study (not copy blindly): `sitting_knee_pop_bend` uses `sitting_knee_pop_bend_tier`; `sitting_splay_degree` stores a splay amount separately; `sitting_knee_rotation_tier`, `standing_distal_angle_tier`, and torso/pelvis degree nodes separate direction/family from degree. `seated_leg_tiers.py` dynamically partitions generated choices into deeper dimensions and can introduce steps not listed as ordinary static nodes. Make sure a new family change does not bypass or duplicate those stages.
+
+If a directional state has no magnitude tier, explicitly assess it. An angle such as Forward/Backward must not accidentally remain a broad, un-tiered label when source poses support slight/moderate/steep variation. Conversely, do not add meaningless tiers to binary or intrinsically fixed dimensions.
+
+5. Distinguish plate text from caption text
+------------------------------------------
+The underlying option `label` is used in more places than the visible plate: option matching/classification, saving, grouping, caption-generation paths and tools may depend on its words. `concise_labels.py` decorates UI buckets with `display_label` and hover details; `app.py` has additional plate assembly paths. Verify the exact displayed text in the real UI path, not only `get_node()` raw labels.
+
+Keep UI labels short (normally a few words), one choice at a time. Keep full anatomy in the caption compiler and optional hover/detail presentation. Do not globally rewrite raw `label` strings if the classification/grouping pipeline relies on their anatomical tokens. Ensure concise overrides cover dynamic options and every visibility branch, without masking a state-ownership defect.
+
+6. Preserve coverage across branches
+------------------------------------
+For each family, enumerate and test relevant generated branches:
+- knees hidden / thigh-only;
+- knees visible but shins cropped;
+- full shins/feet visible;
+- floor vs. raised support surface;
+- side-view vs. front/broadside when wording/limb labels change;
+- single vs. both limbs;
+- symmetric vs. asymmetric;
+- unspecified/default selections and non-default combinations.
+
+Do not reuse an option ID or downstream route in a way that makes another branch unreachable. Inspect option IDs and update keys after all decorators/transforms have run. Ensure newly added nodes appear in any app-level node lists (e.g. HeadStart leg node sets) and receive concise titles/prompts, where applicable.
+
+7. Tests must exercise behavior, not just strings
+------------------------------------------------
+Add regression tests per family. For representative state combinations, test:
+- emitted node prompt, each displayed label, option ID, and exact update keys;
+- applying an option changes its owned field and preserves all previously chosen independent fields;
+- next-node routing, including visibility-dependent skips;
+- caption compiler output after the full sequence, including anatomical side, direction, degree, fold, width and surface where applicable;
+- cross-product combinations of independent decisions, so one choice cannot force another;
+- old saved-state fallback/migration if a previous combined key existed;
+- UI `display_label` output for dynamic/hidden branches where raw labels differ.
+
+A test that only checks a label is concise is insufficient. A test that only calls a private caption fragment is insufficient for completion: at least one end-to-end `compile_all_fields`/final-caption assertion is required. Keep prior family regression tests running.
+
+8. Finish each family before moving on
+--------------------------------------
+Do not begin the next family until the current family’s ownership map, implementation, tests, and caption behavior are verified. Commit/push work to the session’s current branch only. In the progress summary, distinguish verified paths from unverified ones; do not state a family is complete when forward/backward tiers, asymmetric branches, or caption combinations remain unchecked.
+
+SOURCE-CODE MAP / RECURRING APP PATTERNS
+Use these as investigation anchors, not assumptions that every path is defective:
+- `trees.py`: builders, `NODE_BUILDERS`, state reset dictionaries, `resolve_next_node_id`, `get_node`, structured caption compilers, `compile_all_fields`, and `finalize_caption`.
+- `concise_labels.py`: display title/prompt, concise bucket labels, generated-caption hover details, and UI decoration. This is a display layer, not a substitute for proper state separation.
+- `seated_leg_tiers.py`: dynamic, recursive seated decision tiers derived from generated options; inspect node IDs and downstream dimension order.
+- `app.py`: visual plate rendering and `_HEADSTART_LEG_NODES` allow-list; a correctly generated node may still be omitted or rendered differently here.
+- `extensions.py`: reroll/reset behavior and duplicated defaults can overwrite otherwise-correct independent state.
+- caption helpers and `group.py`: final assembly/normalization can remove, merge, or rewrite clauses after a local compiler appears correct.
+
+Observed structural patterns that future work must account for:
+- Several families store a whole configuration in a single categorical choice and compile a full bilateral caption from that one value. Splitting dimensions requires a compiler path that consumes all new independent fields and creates complete captions for their combinations.
+- Some families already sequence a parent decision and a magnitude/tier child. Preserve the dependency and ensure the tier modifies only amount, rather than merging it into the parent or omitting it.
+- Visibility is state-derived. A hidden shin should skip only shin-specific choices; it does not automatically mean visible thigh angle, knee bend, or fold is unknowable.
+- A dynamic seated tier may create steps after a node is built. Static builder inspection alone misses runtime workflow behavior.
+- Raw labels are classification data in several parts of this app. Prefer concise `display_label` in the interface while retaining stable backend semantics, then explicitly test that the UI really renders the concise form.
+- Reset/re-entry paths are distributed. Updating only the main state default may let repeated selections preserve stale values, while resetting too many fields on a child node destroys earlier choices.
+
+TILTED V REFERENCE STATUS / FOLLOW-UP
+The initial Tilted V correction replaced the bundled `sitting_tilted_v_choice` path with independent width, raised-thigh pitch, raised-thigh direction, raised-shin direction, lower-thigh direction, and lower-leg fold state fields. Its caption compiler composes the complete bilateral description from these fields, and tests cover separate update ownership plus cropped-shin behavior.
+
+Do not treat this as a finished gold standard without follow-up: raised-shin Forward/Backward are currently un-tiered. Inspect the generated workflow and add an independent shin-angle degree step if the pose set supports meaningful angle amounts. The user also requested a later distinct “thigh open or not” decision; define and add it as a separate state/node dimension rather than encoding it in spread width or thigh direction. Re-run the Tilted V cross-product and complete-caption tests after those additions.
