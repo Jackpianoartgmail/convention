@@ -179,10 +179,11 @@ class UpdateButton(tk.Tk):
         self.label.pack(side="left", fill="both", expand=True)
 
         self.source_menu = tk.Menu(self, tearoff=0)
-        self.source_button = tk.Menubutton(
-            self, text="▾", menu=self.source_menu, bg=GREEN if self._last_text else RED,
-            fg="white", activebackground=AMBER, activeforeground="white",
-            relief="flat", font=("Consolas", 12, "bold"), padx=9,
+        self.source_button = tk.Button(
+            self, text="▼", command=self.show_source_menu,
+            bg=GREEN if self._last_text else RED, fg="white",
+            activebackground=AMBER, activeforeground="white",
+            relief="flat", borderwidth=0, font=("Consolas", 10, "bold"), padx=9,
         )
         self.source_button.pack(side="right", fill="y")
         self._source_var = tk.StringVar(value=self.selected_source["label"] if self.selected_source else "No source")
@@ -191,6 +192,8 @@ class UpdateButton(tk.Tk):
                 label=source["label"], variable=self._source_var,
                 value=source["label"], command=lambda item=source: self.select_source(item),
             )
+        if not self.sources:
+            self.source_menu.add_command(label="No GitHub sources found", state="disabled")
 
         self.fit_label()
         self.label.bind("<ButtonPress-1>", self.on_press)
@@ -199,9 +202,22 @@ class UpdateButton(tk.Tk):
         self.label.bind("<Button-3>", lambda e: self.destroy())
         self.bind("<Escape>", lambda e: self.destroy())
 
+    def show_source_menu(self):
+        """Post the menu explicitly; this is reliable for the borderless window."""
+        if not self.sources:
+            return
+        x = self.source_button.winfo_rootx()
+        y = self.source_button.winfo_rooty() + self.source_button.winfo_height()
+        try:
+            self.source_menu.tk_popup(x, y)
+        finally:
+            self.source_menu.grab_release()
+
     def select_source(self, source):
         self.selected_source = source
         self._source_var.set(source["label"])
+        self.label.config(text=f"SOURCE: {source['label']}")
+        self.fit_label()
 
     def on_press(self, e):
         self._px, self._py = e.x, e.y
