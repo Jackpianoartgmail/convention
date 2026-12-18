@@ -26,13 +26,20 @@ class SittingSpreadWorkflowTests(unittest.TestCase):
         nodes = {
             "sitting_spread_width": "sitting_spread_width",
             "sitting_spread_thigh_pitch": "sitting_spread_thigh_pitch",
+            "sitting_spread_thigh_pitch_degree": "sitting_spread_thigh_pitch_degree",
             "sitting_spread_thigh_abduction": "sitting_spread_thigh_abduction",
             "sitting_spread_bend": "sitting_spread_bend",
             "sitting_spread_shin": "sitting_spread_shin",
+            "sitting_spread_shin_degree": "sitting_spread_shin_degree",
         }
         for node_id, owner in nodes.items():
             self.assertTrue(app._headstart_leg_node(node_id), node_id)
-            node = app.get_tab_node("pose", node_id, self.state())
+            state = self.state()
+            if node_id == "sitting_spread_thigh_pitch_degree":
+                state["sitting_spread_thigh_pitch"] = "upward"
+            if node_id == "sitting_spread_shin_degree":
+                state["sitting_spread_shin"] = "forward"
+            node = app.get_tab_node("pose", node_id, state)
             self.assertTrue(node["prompt"])
             for option in node["options"]:
                 if option["id"] == "__silent_default__":
@@ -45,18 +52,26 @@ class SittingSpreadWorkflowTests(unittest.TestCase):
         expected = {
             "sitting_spread_width": ("moderately_apart", "wide_apart", "fully_apart"),
             "sitting_spread_thigh_pitch": ("level", "upward"),
+            "sitting_spread_thigh_pitch_degree": ("slightly", "moderately", "steeply"),
             "sitting_spread_thigh_abduction": (
                 "slightly_outward", "moderately_outward", "wide_outward", "sharply_outward"),
             "sitting_spread_bend": ("straight", "slightly_bent", "moderately_bent", "sharply_bent"),
         }
         labels = {
-            "sitting_spread_width": ("Spread moderately apart", "Spread wide apart", "Spread fully apart"),
+            "sitting_spread_width": ("Moderately apart", "Wide apart", "Fully apart"),
+            "sitting_spread_thigh_pitch_degree": ("Slightly upward pitch", "Moderately upward pitch", "Steeply upward pitch"),
+            "sitting_spread_shin_degree": ("Slightly angled", "Moderately angled", "Sharply angled"),
             "sitting_spread_thigh_abduction": (
                 "Slightly outward", "Moderately outward", "Wide outward", "Sharply outward"),
             "sitting_spread_bend": ("Straight", "Slightly bent", "Moderately bent", "Sharply bent"),
         }
         for node_id, values in expected.items():
-            node = app.get_tab_node("pose", node_id, self.state())
+            state = self.state()
+            if node_id == "sitting_spread_thigh_pitch_degree":
+                state["sitting_spread_thigh_pitch"] = "upward"
+            if node_id == "sitting_spread_shin_degree":
+                state["sitting_spread_shin"] = "forward"
+            node = app.get_tab_node("pose", node_id, state)
             options = [option for option in node["options"] if option["id"] != "__silent_default__"]
             actual = tuple(option["updates"][node_id] for option in options)
             self.assertEqual(actual, values)
@@ -70,17 +85,21 @@ class SittingSpreadWorkflowTests(unittest.TestCase):
         self.assertEqual(app.advance_tab_node("pose", "sitting_surface", state), "sitting_spread_width")
         flow = (
             ("sitting_spread_width", "sitting_spread_thigh_pitch"),
-            ("sitting_spread_thigh_pitch", "sitting_spread_thigh_abduction"),
+            ("sitting_spread_thigh_pitch", "sitting_spread_thigh_pitch_degree"),
+            ("sitting_spread_thigh_pitch_degree", "sitting_spread_thigh_abduction"),
             ("sitting_spread_thigh_abduction", "sitting_spread_bend"),
             ("sitting_spread_bend", "sitting_spread_shin"),
-            ("sitting_spread_shin", "sitting_knee_rotation"),
+            ("sitting_spread_shin", "sitting_spread_shin_degree"),
+            ("sitting_spread_shin_degree", "sitting_knee_rotation"),
         )
         selections = {
             "sitting_spread_width": "wide_apart",
             "sitting_spread_thigh_pitch": "upward",
+            "sitting_spread_thigh_pitch_degree": "moderately",
             "sitting_spread_thigh_abduction": "moderately_outward",
             "sitting_spread_bend": "sharply_bent",
             "sitting_spread_shin": "forward",
+            "sitting_spread_shin_degree": "sharply",
         }
         for node_id, next_id in flow:
             node = app.get_tab_node("pose", node_id, state)
@@ -93,9 +112,9 @@ class SittingSpreadWorkflowTests(unittest.TestCase):
             self.assertEqual(app.advance_tab_node("pose", node_id, state), next_id)
         final = trees.compile_all_fields(state)["LEG CONFIGURATION"]
         self.assertIn("spread wide apart", final)
-        self.assertIn("thighs angled upward and moderately outward", final)
+        self.assertIn("thighs moderately angled upward and moderately outward", final)
         self.assertIn("knees sharply bent", final)
-        self.assertIn("shins angled forward", final)
+        self.assertIn("shins angled sharply forward", final)
 
     def test_visibility_skips_only_unseen_knee_and_shin_dimensions(self):
         thigh_crop = self.state(primary_framing="Thigh-up framing")
@@ -137,6 +156,13 @@ class SittingSpreadWorkflowTests(unittest.TestCase):
         caption = trees._compile_sitting_structured_legs(state)
         self.assertIn("legs straight", caption)
         self.assertIn("shins extended outward", caption)
+
+    def test_level_thigh_and_vertical_shin_skip_only_their_tier_nodes(self):
+        state = self.state(sitting_spread_thigh_pitch="level", sitting_spread_shin="vertical")
+        self.assertEqual(app.advance_tab_node("pose", "sitting_spread_thigh_pitch", state),
+                         "sitting_spread_thigh_abduction")
+        self.assertEqual(app.advance_tab_node("pose", "sitting_spread_shin", state),
+                         trees._resolve_sitting_post_leg_entry(state))
 
     def test_old_saved_choice_falls_back_to_legacy_caption(self):
         legacy = {

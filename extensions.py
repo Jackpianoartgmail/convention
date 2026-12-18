@@ -222,12 +222,16 @@ def _build_silent_updates(node_id: str, state: Dict[str, Any]) -> Dict[str, Any]
         u["sitting_spread_width"] = "fully_apart"
     elif node_id == "sitting_spread_thigh_pitch":
         u["sitting_spread_thigh_pitch"] = "level"
+    elif node_id == "sitting_spread_thigh_pitch_degree":
+        u["sitting_spread_thigh_pitch_degree"] = "moderately"
     elif node_id == "sitting_spread_thigh_abduction":
         u["sitting_spread_thigh_abduction"] = "sharply_outward"
     elif node_id == "sitting_spread_bend":
         u["sitting_spread_bend"] = "moderately_bent"
     elif node_id == "sitting_spread_shin":
         u["sitting_spread_shin"] = "vertical"
+    elif node_id == "sitting_spread_shin_degree":
+        u["sitting_spread_shin_degree"] = "moderately"
     elif node_id == "sitting_half_tuck_thigh_angle":
         u["sitting_half_tuck_thigh_angle"] = "moderately_folded"
     elif node_id == "sitting_half_tuck_knee_bend":
@@ -264,7 +268,16 @@ def _build_silent_updates(node_id: str, state: Dict[str, Any]) -> Dict[str, Any]
         u["sitting_splay_knee_rotation"] = "neutral"
     elif node_id == "sitting_m_spread_width":
         u["sitting_m_spread_width"] = "wide"
-        u["sitting_m_spread_choice"] = ""
+    elif node_id == "sitting_m_spread_thigh_pitch":
+        u["sitting_m_spread_thigh_pitch"] = "upward"
+    elif node_id == "sitting_m_spread_thigh_abduction":
+        u["sitting_m_spread_thigh_abduction"] = "outward"
+    elif node_id == "sitting_m_spread_bend":
+        u["sitting_m_spread_bend"] = "moderately_bent"
+    elif node_id == "sitting_m_spread_shin":
+        u["sitting_m_spread_shin"] = "vertical"
+    elif node_id == "sitting_m_spread_shin_degree":
+        u["sitting_m_spread_shin_degree"] = "moderately"
     elif node_id == "sitting_m_spread_detail":
         u["sitting_m_spread_choice"] = ""
     elif node_id == "sitting_hip_sit_detail":
@@ -1111,21 +1124,28 @@ def resolve_next_node_id_extended(current_node_id: Optional[str], state: dict) -
 
     spread_flow = {
         "sitting_spread_width": "sitting_spread_thigh_pitch",
-        "sitting_spread_thigh_pitch": "sitting_spread_thigh_abduction",
+        "sitting_spread_thigh_pitch": "sitting_spread_thigh_pitch_degree",
+        "sitting_spread_thigh_pitch_degree": "sitting_spread_thigh_abduction",
         "sitting_spread_thigh_abduction": "sitting_spread_bend",
         "sitting_spread_bend": "sitting_spread_shin",
+        "sitting_spread_shin": "sitting_spread_shin_degree",
     }
     if current_node_id in spread_flow:
         vis = trees.compute_visibility_flags(state)
+        if current_node_id == "sitting_spread_thigh_pitch":
+            return ("sitting_spread_thigh_pitch_degree" if state.get("sitting_spread_thigh_pitch") == "upward"
+                    else "sitting_spread_thigh_abduction")
         if current_node_id == "sitting_spread_thigh_abduction" and not vis["knees_visible"]:
             return "sitting_spread_shin" if vis["shins_visible"] else trees._resolve_sitting_post_leg_entry(state, _resolve_post_leg_phase3_entry_ext)
         if current_node_id == "sitting_spread_bend":
             if (not vis["knees_visible"] or not vis["shins_visible"]
                     or state.get("sitting_spread_bend") == "straight"):
                 return trees._resolve_sitting_post_leg_entry(state, _resolve_post_leg_phase3_entry_ext)
+        if current_node_id == "sitting_spread_shin" and state.get("sitting_spread_shin") == "vertical":
+            return trees._resolve_sitting_post_leg_entry(state, _resolve_post_leg_phase3_entry_ext)
         return spread_flow[current_node_id]
 
-    if current_node_id in ("sitting_spread_shin", "sitting_spread_detail"):
+    if current_node_id in ("sitting_spread_shin_degree", "sitting_spread_detail"):
         return trees._resolve_sitting_post_leg_entry(state, _resolve_post_leg_phase3_entry_ext)
 
     if current_node_id == "sitting_splay_mode":
@@ -1150,10 +1170,25 @@ def resolve_next_node_id_extended(current_node_id: Optional[str], state: dict) -
             return "sitting_splay_knee_rotation"
         return trees._resolve_sitting_post_leg_entry(state, _resolve_post_leg_phase3_entry_ext)
 
-    if current_node_id == "sitting_m_spread_width":
-        return "sitting_m_spread_detail"
-
-    if current_node_id == "sitting_m_spread_detail":
+    m_spread_flow = {
+        "sitting_m_spread_width": "sitting_m_spread_thigh_pitch",
+        "sitting_m_spread_thigh_pitch": "sitting_m_spread_thigh_abduction",
+        "sitting_m_spread_thigh_abduction": "sitting_m_spread_bend",
+        "sitting_m_spread_bend": "sitting_m_spread_shin",
+        "sitting_m_spread_shin": "sitting_m_spread_shin_degree",
+    }
+    if current_node_id in m_spread_flow:
+        visibility = trees.compute_visibility_flags(state)
+        if current_node_id == "sitting_m_spread_thigh_abduction" and not visibility["knees_visible"]:
+            return "sitting_m_spread_shin" if visibility["shins_visible"] else trees._resolve_sitting_post_leg_entry(state, _resolve_post_leg_phase3_entry_ext)
+        if current_node_id == "sitting_m_spread_bend" and (
+            not visibility["knees_visible"] or not visibility["shins_visible"]
+            or state.get("sitting_m_spread_bend") == "straight"):
+            return trees._resolve_sitting_post_leg_entry(state, _resolve_post_leg_phase3_entry_ext)
+        if current_node_id == "sitting_m_spread_shin" and state.get("sitting_m_spread_shin") == "vertical":
+            return trees._resolve_sitting_post_leg_entry(state, _resolve_post_leg_phase3_entry_ext)
+        return m_spread_flow[current_node_id]
+    if current_node_id in ("sitting_m_spread_shin_degree", "sitting_m_spread_detail"):
         return trees._resolve_sitting_post_leg_entry(state, _resolve_post_leg_phase3_entry_ext)
 
     if current_node_id == "sitting_hip_sit_detail":

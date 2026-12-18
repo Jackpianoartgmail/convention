@@ -10584,9 +10584,16 @@ _SITTING_STRUCTURED_LEG_RESET = {
     "sitting_spread_choice": "",
     "sitting_spread_width": "fully_apart",
     "sitting_spread_thigh_pitch": "level",
+    "sitting_spread_thigh_pitch_degree": "moderately",
     "sitting_spread_thigh_abduction": "sharply_outward",
     "sitting_spread_bend": "moderately_bent",
     "sitting_spread_shin": "vertical",
+    "sitting_spread_shin_degree": "moderately",
+    "sitting_m_spread_thigh_pitch": "upward",
+    "sitting_m_spread_thigh_abduction": "outward",
+    "sitting_m_spread_bend": "moderately_bent",
+    "sitting_m_spread_shin": "vertical",
+    "sitting_m_spread_shin_degree": "moderately",
     "sitting_splay_mode": "symmetrical",
     "sitting_splay_side": "",
     "sitting_splay_choice": "",
@@ -10598,6 +10605,11 @@ _SITTING_STRUCTURED_LEG_RESET = {
     "sitting_splay_degree": "",
     "sitting_splay_knee_rotation": "neutral",
     "sitting_m_spread_width": "wide",
+    "sitting_m_spread_thigh_pitch": "upward",
+    "sitting_m_spread_thigh_abduction": "outward",
+    "sitting_m_spread_bend": "moderately_bent",
+    "sitting_m_spread_shin": "vertical",
+    "sitting_m_spread_shin_degree": "moderately",
     "sitting_m_spread_choice": "",
     "sitting_hip_sit_choice": "",
     "sitting_perch_sit_choice": "",
@@ -11521,30 +11533,46 @@ def _sitting_spread_templates(state: dict) -> list[tuple[str, str, str]]:
 
 _SITTING_SPREAD_DIMENSIONS = {
     "sitting_spread_width": ("sitting_spread_width", "How far apart are the legs?", [
-        ("moderately_apart", "Spread moderately apart"), ("wide_apart", "Spread wide apart"),
-        ("fully_apart", "Spread fully apart")]),
-    "sitting_spread_thigh_pitch": ("sitting_spread_thigh_pitch", "What is the thigh pitch?", [
-        ("level", "Thighs level"), ("upward", "Thighs angled upward")]),
+        ("moderately_apart", "Moderately apart"), ("wide_apart", "Wide apart"),
+        ("fully_apart", "Fully apart")]),
+    "sitting_spread_thigh_pitch": ("sitting_spread_thigh_pitch", "Choose thigh-pitch direction:", [
+        ("level", "Level"), ("upward", "Upward")]),
+    "sitting_spread_thigh_pitch_degree": ("sitting_spread_thigh_pitch_degree", "Choose upward thigh-pitch degree:", [
+        ("slightly", "Slightly upward pitch"), ("moderately", "Moderately upward pitch"),
+        ("steeply", "Steeply upward pitch")]),
     "sitting_spread_thigh_abduction": ("sitting_spread_thigh_abduction", "How far outward are the thighs angled?", [
         ("slightly_outward", "Slightly outward"), ("moderately_outward", "Moderately outward"),
         ("wide_outward", "Wide outward"), ("sharply_outward", "Sharply outward")]),
     "sitting_spread_bend": ("sitting_spread_bend", "How bent are the knees?", [
         ("straight", "Straight"), ("slightly_bent", "Slightly bent"),
         ("moderately_bent", "Moderately bent"), ("sharply_bent", "Sharply bent")]),
-    "sitting_spread_shin": ("sitting_spread_shin", "Which way do the shins point?", [
-        ("vertical", "Vertical"), ("forward", "Angled forward"),
-        ("outward", "Angled outward")]),
+    "sitting_spread_shin": ("sitting_spread_shin", "Choose shin direction:", [
+        ("vertical", "Vertical"), ("forward", "Forward"),
+        ("outward", "Outward")]),
+    "sitting_spread_shin_degree": ("sitting_spread_shin_degree", "Choose shin-angle degree:", [
+        ("slightly", "Slightly angled"), ("moderately", "Moderately angled"),
+        ("sharply", "Sharply angled")]),
 }
 
 
 def _build_sitting_spread_dimension_node(node_id: str, state: dict) -> dict:
     key, prompt, values = _SITTING_SPREAD_DIMENSIONS[node_id]
+    if node_id == "sitting_spread_shin_degree":
+        direction = state.get("sitting_spread_shin", "vertical")
+        prompt = f"Choose the degree of the {direction} shin angle:"
     vis = compute_visibility_flags(state)
     if node_id == "sitting_spread_bend" and not vis["knees_visible"]:
+        values = []
+    if node_id == "sitting_spread_thigh_pitch_degree" and state.get("sitting_spread_thigh_pitch", "level") != "upward":
         values = []
     if node_id == "sitting_spread_shin" and (
         not vis["shins_visible"]
         or state.get("sitting_spread_bend", "moderately_bent") == "straight"
+    ):
+        values = []
+    if node_id == "sitting_spread_shin_degree" and (
+        not vis["shins_visible"] or state.get("sitting_spread_bend", "moderately_bent") == "straight"
+        or state.get("sitting_spread_shin", "vertical") == "vertical"
     ):
         values = []
     return {
@@ -11559,20 +11587,29 @@ def _build_sitting_spread_dimension_node(node_id: str, state: dict) -> dict:
 def _compile_sitting_spread_dimensions(state: dict, toe_str: str = "") -> str:
     width = {"moderately_apart": "spread moderately apart", "wide_apart": "spread wide apart",
              "fully_apart": "spread fully apart"}.get(state.get("sitting_spread_width", "fully_apart"), "spread fully apart")
-    pitch = {"level": "level", "upward": "angled upward"}.get(state.get("sitting_spread_thigh_pitch", "level"), "level")
+    pitch_direction = state.get("sitting_spread_thigh_pitch", "level")
+    pitch = ("level" if pitch_direction == "level" else {
+        "slightly": "slightly angled upward", "moderately": "moderately angled upward",
+        "steeply": "steeply angled upward",
+    }.get(state.get("sitting_spread_thigh_pitch_degree", "moderately"), "moderately angled upward"))
     abduct = {"slightly_outward": "slightly outward", "moderately_outward": "moderately outward",
               "wide_outward": "wide outward", "sharply_outward": "sharply outward"}.get(
                   state.get("sitting_spread_thigh_abduction", "sharply_outward"), "sharply outward")
     knees_visible = compute_visibility_flags(state)["knees_visible"]
     shins_visible = compute_visibility_flags(state)["shins_visible"]
     thigh_clause = (f"the thighs level and angled {abduct}" if pitch == "level"
-                    else f"the thighs angled upward and {abduct}")
+                    else f"the thighs {pitch} and {abduct}")
+    def shin_description():
+        direction = state.get("sitting_spread_shin", "vertical")
+        if direction == "vertical":
+            return "vertical"
+        degree = state.get("sitting_spread_shin_degree", "moderately")
+        phrase = {"forward": "forward", "outward": "outward"}.get(direction, "forward")
+        return f"angled {degree} {phrase}"
     if not knees_visible:
         shin_clause = ""
         if shins_visible:
-            shin_value = state.get("sitting_spread_shin", "vertical")
-            shin_desc = {"vertical": "vertical", "forward": "angled forward", "outward": "angled outward"}.get(shin_value, "vertical")
-            shin_clause = f", and the shins {shin_desc}"
+            shin_clause = f", and the shins {shin_description()}"
         return f"The legs are {width}, with {thigh_clause}{shin_clause}{toe_str}."
     bend_value = state.get("sitting_spread_bend", "moderately_bent")
     bend = {"straight": "straight", "slightly_bent": "slightly bent",
@@ -11582,11 +11619,9 @@ def _compile_sitting_spread_dimensions(state: dict, toe_str: str = "") -> str:
         shin_clause = " and the shins extended outward" if shins_visible else ""
     else:
         knee_clause = f"the knees {bend}"
-        shin_value = state.get("sitting_spread_shin", "vertical")
         shin_clause = ""
         if shins_visible:
-            shin_desc = {"vertical": "vertical", "forward": "angled forward", "outward": "angled outward"}.get(shin_value, "vertical")
-            shin_clause = f" and the shins {shin_desc}"
+            shin_clause = f" and the shins {shin_description()}"
     return f"The legs are {width}, with {thigh_clause} and {knee_clause}{shin_clause}{toe_str}."
 
 
@@ -11749,25 +11784,93 @@ def _build_sitting_m_spread_width_node(state: dict) -> dict:
     return {
         "id": "sitting_m_spread_width",
         "title": "Seated M-Spread — Thigh Spread Width",
-        "prompt": "Select how wide apart the thighs are spread in the seated M-spread:",
+        "prompt": "Select the M-spread thigh width:",
         "options": [
             {
                 "id": "__silent_default__",
-                "label": "Spread wide apart (default — wide M-spread)",
-                "updates": {"sitting_m_spread_width": "wide", "sitting_m_spread_choice": ""},
+                "label": "Wide apart (default)",
+                "updates": {"sitting_m_spread_width": "wide"},
             },
             {
                 "id": "m_width_apart",
-                "label": "Spread apart (moderate M-spread)",
-                "updates": {"sitting_m_spread_width": "apart", "sitting_m_spread_choice": ""},
+                "label": "Apart",
+                "updates": {"sitting_m_spread_width": "apart"},
             },
             {
                 "id": "m_width_full",
-                "label": "Spread fully apart (~180° full M-spread)",
-                "updates": {"sitting_m_spread_width": "full", "sitting_m_spread_choice": ""},
+                "label": "Fully apart",
+                "updates": {"sitting_m_spread_width": "full"},
             },
         ],
     }
+
+
+def _build_sitting_m_spread_dimension_node(node_id: str, state: dict) -> dict:
+    definitions = {
+        "sitting_m_spread_thigh_pitch": ("Choose the shared thigh-pitch tier:", [
+            ("upward", "Angled upward"), ("steep_upward", "Angled steeply upward"),
+            ("drawn_up", "Drawn up toward the chest")]),
+        "sitting_m_spread_thigh_abduction": ("Choose the shared thigh outward angle:", [
+            ("outward", "Outward"), ("sharply_outward", "Sharply outward")]),
+        "sitting_m_spread_bend": ("Choose the shared knee-bend tier:", [
+            ("moderately_bent", "Moderately bent"), ("sharply_bent", "Sharply bent")]),
+        "sitting_m_spread_shin": ("Choose shin direction:", [
+            ("vertical", "Vertical"), ("forward", "Forward"), ("backward", "Backward"),
+            ("outward", "Outward"), ("downward", "Downward")]),
+        "sitting_m_spread_shin_degree": ("Choose shin-angle degree:", [
+            ("slightly", "Slightly angled"), ("moderately", "Moderately angled"),
+            ("sharply", "Sharply angled")]),
+    }
+    prompt, values = definitions[node_id]
+    if node_id == "sitting_m_spread_shin_degree":
+        prompt = f"Choose the degree of the {state.get('sitting_m_spread_shin', 'vertical')} shin angle:"
+    visibility = compute_visibility_flags(state)
+    if node_id == "sitting_m_spread_bend" and not visibility["knees_visible"]:
+        values = []
+    if node_id == "sitting_m_spread_shin" and (
+        not visibility["shins_visible"] or state.get("sitting_m_spread_bend") == "straight"):
+        values = []
+    if node_id == "sitting_m_spread_shin_degree" and (
+        not visibility["shins_visible"] or state.get("sitting_m_spread_shin", "vertical") == "vertical"
+        or state.get("sitting_m_spread_bend") == "straight"):
+        values = []
+    return {"id": node_id, "title": "Seated M-Spread — Independent Leg Detail", "prompt": prompt,
+            "options": [{"id": value, "label": label, "updates": {node_id: value}}
+                        for value, label in values]}
+
+
+def _compile_sitting_m_spread_dimensions(state: dict, toe_str: str = "") -> str:
+    width = {"apart": "spread apart", "wide": "spread wide apart", "full": "spread fully apart"}.get(
+        state.get("sitting_m_spread_width", "wide"), "spread wide apart")
+    pitch = {"upward": "angled upward", "steep_upward": "angled steeply upward",
+             "drawn_up": "drawn up toward the chest"}.get(state.get("sitting_m_spread_thigh_pitch", "upward"), "angled upward")
+    abduction = {"outward": "outward", "sharply_outward": "sharply outward"}.get(
+        state.get("sitting_m_spread_thigh_abduction", "outward"), "outward")
+    thighs = f"the thighs {pitch} and {abduction}"
+    visibility = compute_visibility_flags(state)
+    knee_visible = visibility["knees_visible"]
+    shin_visible = visibility["shins_visible"]
+    bend = state.get("sitting_m_spread_bend", "moderately_bent")
+    if not knee_visible:
+        knee_clause = ""
+    else:
+        knee_word = {"moderately_bent": "moderately bent", "sharply_bent": "sharply bent"}.get(bend, "moderately bent")
+        knee_clause = f", with the knees {knee_word}"
+    shin_clause = ""
+    if shin_visible and bend != "straight":
+        direction = state.get("sitting_m_spread_shin", "vertical")
+        if direction == "vertical":
+            shin_clause = " and the shins vertical"
+        else:
+            degree = state.get("sitting_m_spread_shin_degree", "moderately")
+            modifier = {"slightly": "slightly", "moderately": "moderately", "sharply": "sharply"}.get(degree, "moderately")
+            shin_phrase = {"forward": f"angled {modifier} forward", "backward": f"angled {modifier} backward",
+                           "outward": f"splayed {modifier} outward", "downward": f"angled {modifier} downward"}.get(
+                               direction, f"angled {modifier} forward")
+            shin_clause = f" and the shins {shin_phrase}"
+    if bend == "straight" and knee_visible:
+        knee_clause = ", with the legs straight"
+    return f"The legs are {width}, with {thighs}{knee_clause}{shin_clause}{toe_str}."
 
 
 def _sitting_m_spread_templates(state: dict) -> list[tuple[str, str, str]]:
@@ -12639,6 +12742,9 @@ def _compile_sitting_structured_legs(state: dict, toe_str: str = "") -> str:
         templates = []
         chosen = state.get("sitting_splay_choice", "")
     elif arch == "sitting_m_spread":
+        if any(key in state for key in ("sitting_m_spread_thigh_pitch", "sitting_m_spread_thigh_abduction",
+                                        "sitting_m_spread_bend", "sitting_m_spread_shin")):
+            return _compile_sitting_m_spread_dimensions(state, toe_str)
         templates = _sitting_m_spread_templates(state)
         chosen = state.get("sitting_m_spread_choice", "")
     elif arch == "sitting_hip_sit":
@@ -16189,9 +16295,11 @@ NODE_BUILDERS = {
     "sitting_knee_pop_detail": _build_sitting_knee_pop_detail_node,
     "sitting_spread_width": (lambda state, node_id="sitting_spread_width": _build_sitting_spread_dimension_node(node_id, state)),
     "sitting_spread_thigh_pitch": (lambda state, node_id="sitting_spread_thigh_pitch": _build_sitting_spread_dimension_node(node_id, state)),
+    "sitting_spread_thigh_pitch_degree": (lambda state, node_id="sitting_spread_thigh_pitch_degree": _build_sitting_spread_dimension_node(node_id, state)),
     "sitting_spread_thigh_abduction": (lambda state, node_id="sitting_spread_thigh_abduction": _build_sitting_spread_dimension_node(node_id, state)),
     "sitting_spread_bend": (lambda state, node_id="sitting_spread_bend": _build_sitting_spread_dimension_node(node_id, state)),
     "sitting_spread_shin": (lambda state, node_id="sitting_spread_shin": _build_sitting_spread_dimension_node(node_id, state)),
+    "sitting_spread_shin_degree": (lambda state, node_id="sitting_spread_shin_degree": _build_sitting_spread_dimension_node(node_id, state)),
     "sitting_spread_detail": _build_sitting_spread_detail_node,
     "sitting_splay_mode": _build_sitting_splay_mode_node,
     "sitting_splay_side": _build_sitting_splay_side_node,
@@ -16202,6 +16310,11 @@ NODE_BUILDERS = {
     "sitting_splay_degree": _build_sitting_splay_degree_node,
     "sitting_splay_knee_rotation": _build_sitting_splay_knee_rotation_node,
     "sitting_m_spread_width": _build_sitting_m_spread_width_node,
+    "sitting_m_spread_thigh_pitch": (lambda state: _build_sitting_m_spread_dimension_node("sitting_m_spread_thigh_pitch", state)),
+    "sitting_m_spread_thigh_abduction": (lambda state: _build_sitting_m_spread_dimension_node("sitting_m_spread_thigh_abduction", state)),
+    "sitting_m_spread_bend": (lambda state: _build_sitting_m_spread_dimension_node("sitting_m_spread_bend", state)),
+    "sitting_m_spread_shin": (lambda state: _build_sitting_m_spread_dimension_node("sitting_m_spread_shin", state)),
+    "sitting_m_spread_shin_degree": (lambda state: _build_sitting_m_spread_dimension_node("sitting_m_spread_shin_degree", state)),
     "sitting_m_spread_detail": _build_sitting_m_spread_detail_node,
     "sitting_hip_sit_detail": _build_sitting_hip_sit_detail_node,
     "sitting_perch_sit_detail": _build_sitting_perch_sit_detail_node,
@@ -17077,19 +17190,26 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
 
     spread_flow = {
         "sitting_spread_width": "sitting_spread_thigh_pitch",
-        "sitting_spread_thigh_pitch": "sitting_spread_thigh_abduction",
+        "sitting_spread_thigh_pitch": "sitting_spread_thigh_pitch_degree",
+        "sitting_spread_thigh_pitch_degree": "sitting_spread_thigh_abduction",
         "sitting_spread_thigh_abduction": "sitting_spread_bend",
         "sitting_spread_bend": "sitting_spread_shin",
+        "sitting_spread_shin": "sitting_spread_shin_degree",
     }
     if current_node_id in spread_flow:
         vis = compute_visibility_flags(state)
+        if current_node_id == "sitting_spread_thigh_pitch":
+            return ("sitting_spread_thigh_pitch_degree" if state.get("sitting_spread_thigh_pitch") == "upward"
+                    else "sitting_spread_thigh_abduction")
         if current_node_id == "sitting_spread_thigh_abduction" and not vis["knees_visible"]:
             return "sitting_spread_shin" if vis["shins_visible"] else _resolve_sitting_post_leg_entry(state)
         if current_node_id == "sitting_spread_bend":
             if not vis["knees_visible"] or not vis["shins_visible"] or state.get("sitting_spread_bend") == "straight":
                 return _resolve_sitting_post_leg_entry(state)
+        if current_node_id == "sitting_spread_shin" and state.get("sitting_spread_shin") == "vertical":
+            return _resolve_sitting_post_leg_entry(state)
         return spread_flow[current_node_id]
-    if current_node_id in ("sitting_spread_shin", "sitting_spread_detail"):
+    if current_node_id in ("sitting_spread_shin_degree", "sitting_spread_detail"):
         return _resolve_sitting_post_leg_entry(state)
 
     if current_node_id == "sitting_splay_mode":
@@ -17122,10 +17242,25 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
     if current_node_id == "sitting_splay_knee_rotation":
         return _resolve_sitting_post_leg_entry(state)
 
-    if current_node_id == "sitting_m_spread_width":
-        return "sitting_m_spread_detail"
-
-    if current_node_id == "sitting_m_spread_detail":
+    m_spread_flow = {
+        "sitting_m_spread_width": "sitting_m_spread_thigh_pitch",
+        "sitting_m_spread_thigh_pitch": "sitting_m_spread_thigh_abduction",
+        "sitting_m_spread_thigh_abduction": "sitting_m_spread_bend",
+        "sitting_m_spread_bend": "sitting_m_spread_shin",
+        "sitting_m_spread_shin": "sitting_m_spread_shin_degree",
+    }
+    if current_node_id in m_spread_flow:
+        visibility = compute_visibility_flags(state)
+        if current_node_id == "sitting_m_spread_thigh_abduction" and not visibility["knees_visible"]:
+            return "sitting_m_spread_shin" if visibility["shins_visible"] else _resolve_sitting_post_leg_entry(state)
+        if current_node_id == "sitting_m_spread_bend" and (
+            not visibility["knees_visible"] or not visibility["shins_visible"]
+            or state.get("sitting_m_spread_bend") == "straight"):
+            return _resolve_sitting_post_leg_entry(state)
+        if current_node_id == "sitting_m_spread_shin" and state.get("sitting_m_spread_shin") == "vertical":
+            return _resolve_sitting_post_leg_entry(state)
+        return m_spread_flow[current_node_id]
+    if current_node_id in ("sitting_m_spread_shin_degree", "sitting_m_spread_detail"):
         return _resolve_sitting_post_leg_entry(state)
 
     if current_node_id == "sitting_hip_sit_detail":

@@ -118,8 +118,20 @@ _NODE_HEADERS: dict[str, tuple[str, str | None]] = {
     "sitting_splay_mode": ("Seated Splay-Sit — Symmetry", "Symmetrical vs. asymmetrical splay-sit:"),
     "sitting_splay_side": ("Asymmetrical Splay-Sit — Lower Leg", "Which leg is turned inward lower?"),
     "sitting_splay_detail": ("Seated Splay-Sit — Legs", "Thigh width and shin splay:"),
+    "sitting_spread_width": ("Seated Spread — Leg Width", "Leg spacing:"),
+    "sitting_spread_thigh_pitch": ("Seated Spread — Thigh Pitch", "Thigh-pitch direction:"),
+    "sitting_spread_thigh_pitch_degree": ("Seated Spread — Thigh Pitch Degree", "Upward thigh-pitch tier:"),
+    "sitting_spread_thigh_abduction": ("Seated Spread — Thigh Abduction", "Outward thigh angle:"),
+    "sitting_spread_bend": ("Seated Spread — Knee Bend", "Knee-bend tier:"),
+    "sitting_spread_shin": ("Seated Spread — Shin Direction", "Shin direction:"),
+    "sitting_spread_shin_degree": ("Seated Spread — Shin Degree", "Shin-angle tier:"),
     "sitting_m_spread_width": ("Seated M-Spread — Thigh Width", "How wide apart are the thighs?"),
-    "sitting_m_spread_detail": ("Seated M-Spread — Legs", "Knee bend, thigh pitch, and shin angle:"),
+    "sitting_m_spread_thigh_pitch": ("Seated M-Spread — Thigh Pitch", "Shared thigh-pitch tier:"),
+    "sitting_m_spread_thigh_abduction": ("Seated M-Spread — Thigh Angle", "Shared outward thigh angle:"),
+    "sitting_m_spread_bend": ("Seated M-Spread — Knee Bend", "Shared knee-bend tier:"),
+    "sitting_m_spread_shin": ("Seated M-Spread — Shin Direction", "Shin direction:"),
+    "sitting_m_spread_shin_degree": ("Seated M-Spread — Shin Degree", "Shin-angle tier:"),
+    "sitting_m_spread_detail": ("Seated M-Spread — Legacy Leg Detail", "Legacy saved geometry:"),
     "sitting_hip_sit_detail": ("Seated Hip-Sit — Legs", "Stacking, knee bend, and extension:"),
     "sitting_perch_sit_detail": ("Seated Perch-Sit — Legs", "Leg width, knee bend, and shin angle:"),
     "sitting_tilted_v_side": ("Seated Tilted V — Raised Leg", "Which leg is angled upward?"),
@@ -546,7 +558,7 @@ def _concise_silent(node_id: str, label: str, state: dict) -> str:
         return "Moderately (default)"
     if node_id == "standing_distal_angle_tier":
         return "Moderate (default)"
-    if node_id in ("sitting_m_spread_width", "sitting_tilted_v_width"):
+    if node_id in ("sitting_tilted_v_width", "sitting_m_spread_width"):
         return "Wide apart (default)"
     if node_id == "standing_generic_width":
         return "Apart (unspecified)"
@@ -845,6 +857,12 @@ def _concise_bucket_label(tab: str, node_id: str, node: dict, opt: dict, state: 
             suffix = match.group(2)
             pattern = next((label for key, label in patterns.items() if suffix == key or suffix.startswith(key + "_")), "L-tuck")
             return f"{tiers[match.group(1)]} · {pattern}"
+
+    if node_id == "sitting_spread_width":
+        return {"moderately_apart": "Moderately apart", "wide_apart": "Wide apart",
+                "fully_apart": "Fully apart"}.get(oid, _cap(raw_label))
+    if node_id == "sitting_m_spread_width":
+        return {"m_width_apart": "Apart", "m_width_full": "Fully apart"}.get(oid, _cap(raw_label))
 
     if oid.startswith("seated_group__"):
         return _concise_seated_tier(node_id, node.get("prompt", ""), oid, raw_label, opt.get("display_label"))
