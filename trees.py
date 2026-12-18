@@ -10569,6 +10569,8 @@ _SITTING_STRUCTURED_LEG_RESET = {
     "sitting_thigh_lift_bend": "sharply_bent",
     "sitting_thigh_lift_shin": "vertical",
     "sitting_thigh_lift_other_leg": "seated",
+    "sitting_thigh_lift_other_shin_direction": "vertical",
+    "sitting_thigh_lift_other_shin_degree": "",
     "sitting_thigh_lift_other_thigh": "level",
     "sitting_leg_lift_choice": "",
     "sitting_half_tuck_thigh_angle": "level",
@@ -11064,7 +11066,9 @@ _THIGH_LIFT_DIMENSIONS = {
     "sitting_thigh_lift_shin": ("sitting_thigh_lift_shin", "Which way do the shins point?", [
         ("vertical", "Vertical"), ("forward", "Forward"), ("downward", "Downward")]),
     "sitting_thigh_lift_other_leg": ("sitting_thigh_lift_other_leg", "What is the other leg doing?", [
-        ("seated", "Bent, thigh level"), ("extended", "Extended forward along the surface")]),
+        ("seated", "Seated, thigh level"), ("extended", "Extended forward along the surface")]),
+    "sitting_thigh_lift_other_shin_direction": ("sitting_thigh_lift_other_shin_direction", "Which way does the planted shin point?", [
+        ("vertical", "Vertical"), ("forward", "Angled forward"), ("backward", "Angled backward")]),
     "sitting_thigh_lift_other_thigh": ("sitting_thigh_lift_other_thigh", "What is the other thigh doing?", [
         ("level", "Level"), ("outward", "Angled outward"), ("downward", "Angled downward")]),
 }
@@ -11075,8 +11079,13 @@ def _build_sitting_thigh_lift_dimension_node(node_id: str, state: dict) -> dict:
     cropped = not compute_visibility_flags(state)["knees_visible"]
     if cropped and node_id in ("sitting_thigh_lift_bend", "sitting_thigh_lift_shin"):
         values = []
+    if node_id == "sitting_thigh_lift_bend":
+        prompt = ("How bent is the raised leg's knee?" if state.get("sitting_lift_count") == "single"
+                  else "How bent are both raised knees?")
     if state.get("sitting_lift_count", "both") == "single":
         if node_id == "sitting_thigh_lift_spacing":
+            values = []
+        if cropped and node_id == "sitting_thigh_lift_other_shin_direction":
             values = []
         if node_id in ("sitting_thigh_lift_other_leg", "sitting_thigh_lift_bend", "sitting_thigh_lift_shin") and cropped:
             values = []
@@ -11087,6 +11096,31 @@ def _build_sitting_thigh_lift_dimension_node(node_id: str, state: dict) -> dict:
         "title": "Seated Thigh-Lift — Independent Leg Detail",
         "prompt": prompt,
         "options": [{"id": value, "label": label, "updates": {key: value}}
+                    for value, label in values],
+    }
+
+
+def _build_sitting_thigh_lift_other_shin_degree_node(state: dict) -> dict:
+    direction = state.get("sitting_thigh_lift_other_shin_direction", "vertical")
+    if direction == "forward":
+        values = [("slightly_forward", "Slightly forward"),
+                  ("moderately_forward", "Moderately forward"),
+                  ("sharply_forward", "Sharply forward")]
+        prompt = "How strongly is the planted shin angled forward?"
+    elif direction == "backward":
+        values = [("slightly_backward", "Slightly backward"),
+                  ("moderately_backward", "Moderately backward"),
+                  ("sharply_folded_backward", "Sharply folded backward")]
+        prompt = "How strongly is the planted shin angled backward?"
+    else:
+        values = []
+        prompt = "The planted shin is vertical; no angle tier is needed."
+    return {
+        "id": "sitting_thigh_lift_other_shin_degree",
+        "title": "Seated Thigh-Lift — Planted Shin Angle",
+        "prompt": prompt,
+        "options": [{"id": value, "label": label,
+                     "updates": {"sitting_thigh_lift_other_shin_degree": value}}
                     for value, label in values],
     }
 
@@ -11120,7 +11154,20 @@ def _compile_sitting_thigh_lift_dimensions(state: dict, toe_str: str = "") -> st
         else:
             other_angle = state.get("sitting_thigh_lift_other_thigh", "level")
             other_desc = {"level": "level", "outward": "angled outward", "downward": "angled downward"}.get(other_angle, "level")
-            phrase += f", while the {other} thigh is {other_desc}" if not knees_visible else f", while the {other} leg is bent with its thigh {other_desc}"
+            if not knees_visible:
+                phrase += f", while the {other} thigh is {other_desc}"
+            else:
+                shin_direction = state.get("sitting_thigh_lift_other_shin_direction", "vertical")
+                shin_degree = state.get("sitting_thigh_lift_other_shin_degree", "")
+                if shin_direction == "vertical":
+                    shin_phrase = "vertical"
+                elif shin_direction == "forward":
+                    tier = {"slightly_forward": "slightly", "moderately_forward": "moderately", "sharply_forward": "sharply"}.get(shin_degree, "moderately")
+                    shin_phrase = f"angled {tier} forward"
+                else:
+                    tier = {"slightly_backward": "slightly", "moderately_backward": "moderately", "sharply_folded_backward": "sharply folded"}.get(shin_degree, "moderately")
+                    shin_phrase = f"{tier} backward" if tier == "sharply folded" else f"angled {tier} backward"
+                phrase += f", while the {other} thigh is {other_desc} and the {other} shin is {shin_phrase}"
         return phrase + toe_str + "."
     spacing = {"together": "held together", "hip_width": "at hip width", "spread": "spread apart"}.get(
         state.get("sitting_thigh_lift_spacing", "together"), "held together")
@@ -15913,6 +15960,8 @@ NODE_BUILDERS = {
     "sitting_thigh_lift_bend": (lambda state, node_id="sitting_thigh_lift_bend": _build_sitting_thigh_lift_dimension_node(node_id, state)),
     "sitting_thigh_lift_shin": (lambda state, node_id="sitting_thigh_lift_shin": _build_sitting_thigh_lift_dimension_node(node_id, state)),
     "sitting_thigh_lift_other_leg": (lambda state, node_id="sitting_thigh_lift_other_leg": _build_sitting_thigh_lift_dimension_node(node_id, state)),
+    "sitting_thigh_lift_other_shin_direction": (lambda state, node_id="sitting_thigh_lift_other_shin_direction": _build_sitting_thigh_lift_dimension_node(node_id, state)),
+    "sitting_thigh_lift_other_shin_degree": _build_sitting_thigh_lift_other_shin_degree_node,
     "sitting_thigh_lift_other_thigh": (lambda state, node_id="sitting_thigh_lift_other_thigh": _build_sitting_thigh_lift_dimension_node(node_id, state)),
     "sitting_thigh_lift_detail": _build_sitting_thigh_lift_detail_node,
     "sitting_leg_lift_detail": _build_sitting_leg_lift_detail_node,
@@ -16757,11 +16806,15 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
         "sitting_thigh_lift_direction": "sitting_thigh_lift_bend",
         "sitting_thigh_lift_bend": "sitting_thigh_lift_shin",
         "sitting_thigh_lift_shin": "sitting_thigh_lift_other_leg",
-        "sitting_thigh_lift_other_leg": "sitting_thigh_lift_other_thigh",
+        "sitting_thigh_lift_other_leg": "sitting_thigh_lift_other_shin_direction",
+        "sitting_thigh_lift_other_shin_direction": "sitting_thigh_lift_other_shin_degree",
+        "sitting_thigh_lift_other_shin_degree": "sitting_thigh_lift_other_thigh",
     }
     if current_node_id in thigh_lift_flow:
         if current_node_id == "sitting_thigh_lift_angle":
             return "sitting_thigh_lift_direction"
+        if current_node_id == "sitting_thigh_lift_bend" and state.get("sitting_lift_count") == "single":
+            return "sitting_thigh_lift_other_leg"
         if current_node_id == "sitting_thigh_lift_direction" and not compute_visibility_flags(state)["knees_visible"]:
             return "sitting_thigh_lift_other_thigh" if state.get("sitting_lift_count") == "single" else _resolve_sitting_post_leg_entry(state)
         if current_node_id in ("sitting_thigh_lift_bend", "sitting_thigh_lift_shin") and not compute_visibility_flags(state)["knees_visible"]:
@@ -16770,6 +16823,9 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
             return _resolve_sitting_post_leg_entry(state)
         if current_node_id == "sitting_thigh_lift_other_leg" and state.get("sitting_thigh_lift_other_leg", "seated") != "seated":
             return _resolve_sitting_post_leg_entry(state)
+        if current_node_id == "sitting_thigh_lift_other_shin_direction":
+            if state.get("sitting_thigh_lift_other_shin_direction", "vertical") == "vertical":
+                return "sitting_thigh_lift_other_thigh"
         return thigh_lift_flow[current_node_id]
 
     if current_node_id == "sitting_thigh_lift_other_thigh":

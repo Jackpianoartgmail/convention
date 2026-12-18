@@ -1055,9 +1055,13 @@ def resolve_next_node_id_extended(current_node_id: Optional[str], state: dict) -
         "sitting_thigh_lift_direction": "sitting_thigh_lift_bend",
         "sitting_thigh_lift_bend": "sitting_thigh_lift_shin",
         "sitting_thigh_lift_shin": "sitting_thigh_lift_other_leg",
-        "sitting_thigh_lift_other_leg": "sitting_thigh_lift_other_thigh",
+        "sitting_thigh_lift_other_leg": "sitting_thigh_lift_other_shin_direction",
+        "sitting_thigh_lift_other_shin_direction": "sitting_thigh_lift_other_shin_degree",
+        "sitting_thigh_lift_other_shin_degree": "sitting_thigh_lift_other_thigh",
     }
     if current_node_id in thigh_lift_flow:
+        if current_node_id == "sitting_thigh_lift_bend" and state.get("sitting_lift_count") == "single":
+            return "sitting_thigh_lift_other_leg"
         if current_node_id == "sitting_thigh_lift_direction" and not trees.compute_visibility_flags(state)["knees_visible"]:
             return "sitting_thigh_lift_other_thigh" if state.get("sitting_lift_count") == "single" else trees._resolve_sitting_post_leg_entry(state, _resolve_post_leg_phase3_entry_ext)
         if current_node_id in ("sitting_thigh_lift_bend", "sitting_thigh_lift_shin") and not trees.compute_visibility_flags(state)["knees_visible"]:
@@ -1066,6 +1070,9 @@ def resolve_next_node_id_extended(current_node_id: Optional[str], state: dict) -
             return trees._resolve_sitting_post_leg_entry(state, _resolve_post_leg_phase3_entry_ext)
         if current_node_id == "sitting_thigh_lift_other_leg" and state.get("sitting_thigh_lift_other_leg", "seated") != "seated":
             return trees._resolve_sitting_post_leg_entry(state, _resolve_post_leg_phase3_entry_ext)
+        if current_node_id == "sitting_thigh_lift_other_shin_direction":
+            if state.get("sitting_thigh_lift_other_shin_direction", "vertical") == "vertical":
+                return "sitting_thigh_lift_other_thigh"
         return thigh_lift_flow[current_node_id]
 
     if current_node_id in ("sitting_thigh_lift_detail", "sitting_leg_lift_detail", "sitting_thigh_lift_other_thigh"):

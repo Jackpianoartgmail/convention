@@ -31,6 +31,7 @@ class SittingThighLiftWorkflowTests(unittest.TestCase):
             "sitting_thigh_lift_bend": "sitting_thigh_lift_bend",
             "sitting_thigh_lift_shin": "sitting_thigh_lift_shin",
             "sitting_thigh_lift_other_leg": "sitting_thigh_lift_other_leg",
+            "sitting_thigh_lift_other_shin_direction": "sitting_thigh_lift_other_shin_direction",
             "sitting_thigh_lift_other_thigh": "sitting_thigh_lift_other_thigh",
         }
         for node_id, key in expected.items():
@@ -53,6 +54,23 @@ class SittingThighLiftWorkflowTests(unittest.TestCase):
             ("Sharply bent", "sharply_bent"),
         ])
 
+    def test_planted_shin_has_fixed_vertical_and_three_explicit_angle_tiers(self):
+        s = self.state(sitting_lift_count="single")
+        direction = trees.get_node("sitting_thigh_lift_other_shin_direction", s)
+        direction_labels = [o["label"] for o in direction["options"] if o["id"] != "__silent_default__"]
+        self.assertEqual(direction_labels, ["Vertical", "Angled forward", "Angled backward"])
+        s["sitting_thigh_lift_other_shin_direction"] = "backward"
+        backward = trees.get_node("sitting_thigh_lift_other_shin_degree", s)
+        backward_options = [o for o in backward["options"] if o["id"] != "__silent_default__"]
+        self.assertEqual([o["label"] for o in backward_options],
+                         ["Slightly backward", "Moderately backward", "Sharply folded backward"])
+        self.assertEqual([{k for k in o["updates"] if not k.startswith("_")} for o in backward_options],
+                         [{"sitting_thigh_lift_other_shin_degree"}] * 3)
+        s["sitting_thigh_lift_other_shin_direction"] = "forward"
+        forward = trees.get_node("sitting_thigh_lift_other_shin_degree", s)
+        self.assertEqual([o["label"] for o in forward["options"] if o["id"] != "__silent_default__"],
+                         ["Slightly forward", "Moderately forward", "Sharply forward"])
+
     def test_bilateral_sequence_keeps_spacing_angle_bend_and_shin_distinct(self):
         s = self.state()
         flow = {
@@ -71,10 +89,16 @@ class SittingThighLiftWorkflowTests(unittest.TestCase):
         s = self.state(sitting_lift_count="single", sitting_lift_side="left")
         self.assertEqual(trees.resolve_next_node_id("sitting_lift_count", s), "sitting_lift_side")
         self.assertEqual(trees.resolve_next_node_id("sitting_lift_side", s), "sitting_thigh_lift_angle")
-        self.assertEqual(trees.resolve_next_node_id("sitting_thigh_lift_shin", s),
+        self.assertEqual(trees.resolve_next_node_id("sitting_thigh_lift_bend", s),
                          "sitting_thigh_lift_other_leg")
         self.assertEqual(trees.resolve_next_node_id("sitting_thigh_lift_other_leg", s),
+                         "sitting_thigh_lift_other_shin_direction")
+        s["sitting_thigh_lift_other_shin_direction"] = "vertical"
+        self.assertEqual(trees.resolve_next_node_id("sitting_thigh_lift_other_shin_direction", s),
                          "sitting_thigh_lift_other_thigh")
+        extended = self.state(sitting_lift_count="single", sitting_thigh_lift_other_leg="extended")
+        self.assertEqual(trees.resolve_next_node_id("sitting_thigh_lift_other_leg", extended),
+                         trees._resolve_sitting_post_leg_entry(extended))
 
     def test_actual_pose_ui_routes_bilateral_and_single_branches(self):
         state = self.state(sitting_recline_flow=True)
@@ -94,8 +118,14 @@ class SittingThighLiftWorkflowTests(unittest.TestCase):
                             sitting_recline_flow=True)
         self.assertEqual(app.advance_tab_node("pose", "sitting_lift_side", single),
                          "sitting_thigh_lift_angle")
-        self.assertEqual(app.advance_tab_node("pose", "sitting_thigh_lift_shin", single),
+        self.assertEqual(app.advance_tab_node("pose", "sitting_thigh_lift_bend", single),
                          "sitting_thigh_lift_other_leg")
+        single["sitting_thigh_lift_other_leg"] = "seated"
+        self.assertEqual(app.advance_tab_node("pose", "sitting_thigh_lift_other_leg", single),
+                         "sitting_thigh_lift_other_shin_direction")
+        single["sitting_thigh_lift_other_shin_direction"] = "backward"
+        self.assertEqual(app.advance_tab_node("pose", "sitting_thigh_lift_other_shin_direction", single),
+                         "sitting_thigh_lift_other_shin_degree")
 
     def test_caption_composes_independent_state_and_preserves_asymmetry(self):
         bilateral = trees._compile_sitting_structured_legs(self.state(
@@ -110,11 +140,14 @@ class SittingThighLiftWorkflowTests(unittest.TestCase):
         single = trees._compile_sitting_structured_legs(self.state(
             sitting_lift_count="single", sitting_lift_side="left",
             sitting_thigh_lift_angle="drawn_toward_torso",
-            sitting_thigh_lift_other_leg="extended",
+            sitting_thigh_lift_other_leg="seated",
+            sitting_thigh_lift_other_shin_direction="backward",
+            sitting_thigh_lift_other_shin_degree="sharply_folded_backward",
         ))
         self.assertIn("left leg is sharply bent", single)
         self.assertIn("left thigh drawn up toward the torso", single)
-        self.assertIn("right leg is extended forward along the ground", single)
+        self.assertIn("right thigh is level and the right shin is sharply folded backward", single)
+        self.assertNotIn("left shin", single)
 
     def test_knee_cropped_branch_skips_unobservable_bend_and_shin(self):
         s = self.state(primary_framing="Thigh-up framing")
