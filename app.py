@@ -1457,8 +1457,11 @@ def _seated_leg_node(origin: str, depth: int, state: dict, original: dict = None
             pelvis_tier_group = origin == 'pelvis_orientation' and dim in (
                 'pelvis_sagittal_tier', 'pelvis_lateral_tier'
             )
-            if len(entries) == 1 and not pelvis_tier_group:
+            if len(entries) == 1:
                 direct_option = copy.deepcopy(entries[0])
+                if pelvis_tier_group:
+                    direct_option.setdefault('updates', {})[seated_leg_tiers.key(origin, depth)] = ident
+                    direct_option['label'] = label
                 direct.append(direct_option)
                 ordered_ui.append(copy.deepcopy(direct_option))
             else:
@@ -1500,9 +1503,20 @@ def _seated_leg_node(origin: str, depth: int, state: dict, original: dict = None
         direct_ids = {b['id'] for b in direct}
         leaf_ids = {v['id'] for b in direct for v in b.get('variants', [b])}
         direct_options = [copy.deepcopy(o) for o in original.get('options', []) if o['id'] in leaf_ids]
+        direct_labels = {entry['id']: entry['label'] for entry in direct}
+        if origin == 'pelvis_orientation' and dim in ('pelvis_sagittal_tier', 'pelvis_lateral_tier'):
+            for option in direct_options:
+                if option['id'] in direct_labels:
+                    option['label'] = direct_labels[option['id']]
         direct_categories = [copy.deepcopy(o) for o in original.get('category_options', []) if o['id'] in direct_ids]
         for opt in direct_options + direct_categories:
             opt.setdefault('updates', {}).update(reset)
+        if origin == 'pelvis_orientation' and dim in ('pelvis_sagittal_tier', 'pelvis_lateral_tier'):
+            for option in direct_options:
+                if option['id'] in direct_labels:
+                    option.setdefault('updates', {})[seated_leg_tiers.key(origin, depth)] = next(
+                        ident for ident, label, entries in groups if label == direct_labels[option['id']]
+                    )
         if depth == 0:
             # Keep original option IDs for saved records and API clients. Only
             # the visible plates are grouped; the silent default remains direct.
@@ -2151,6 +2165,9 @@ def advance_tab_node(tab: str, current_node_id: str, state: dict) -> str:
     tier = seated_leg_tiers.parse(current_node_id) if tab == 'pose' else None
     if tier or (tab == 'pose' and current_node_id in seated_leg_tiers.ORIGINS):
         origin, depth = tier if tier else (current_node_id, 0)
+        if (origin == 'pelvis_orientation' and depth == 3
+                and state.get(seated_leg_tiers.key(origin, depth))):
+            return _advance_tab_base(tab, origin, state)
         if state.get(seated_leg_tiers.key(origin, depth)):
             return seated_leg_tiers.node_id(origin, depth + 1)
         if isinstance(state.get(_leg_pair_key(origin)), dict):

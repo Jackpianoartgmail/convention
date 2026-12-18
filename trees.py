@@ -4543,8 +4543,8 @@ def format_pelvis_orientation(state: Dict[str, Any]) -> str:
     modifier = ({"mild": "slightly ", "normal": "moderately ", "strong": "sharply "}
                 if state.get("root_posture", "standing") == "standing" and state.get("pelvis_degree_v2")
                 else {"mild": "mildly ", "normal": "", "strong": "strongly "})[strength]
-    return f"{sag}, {modifier}tilted to the side".rstrip(".")
-
+    joiner = " and " if sag.startswith(("Slightly tilted ", "Moderately tilted ", "Sharply tilted ")) else ", "
+    return f"{sag}{joiner}{modifier}tilted to the side".rstrip(".")
 
 # ============================================================================
 # 6. PHASE 4: PURE ORTHOGONAL TAIL NODES (SECONDARY FIGURE, CAMERA TILT & PLACEMENT)

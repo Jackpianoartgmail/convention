@@ -252,3 +252,5 @@ Confirm:
 Where possible, use automated UI-level tests or inspect a live application session.
 
 A family must not be declared complete solely because its state variables, node builders or caption compiler pass isolated unit tests.
+
+Caption composition: avoid “lazy language” that joins independent anatomical choices as comma-separated fragments. When the workflow preserves separate direction and magnitude decisions, compose them into a grammatical clause with an explicit conjunction (for example, “moderately tilted backwards and strongly tilted to the side”), rather than “moderately tilted backwards, strongly tilted to the side.” Do not add a final selection step that merely repeats or combines already chosen independent dimensions; compose the final caption from their stored state.
