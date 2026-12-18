@@ -121,7 +121,7 @@ def pull_selected_source(directory, url):
     head = run_git_url("ls-remote", "--symref", url, "HEAD")
     if not head or head.returncode:
         detail = head.stderr.strip() if head else "git could not be started"
-        return False, f"Could not contact selected source: {detail}"
+        return False, f"Could not contact {url}: {detail}"
 
     default_branch = ""
     for line in head.stdout.splitlines():
@@ -135,7 +135,7 @@ def pull_selected_source(directory, url):
     )
     if not fetch or fetch.returncode:
         detail = fetch.stderr.strip() if fetch else "git could not be started"
-        return False, f"Fetch failed: {detail}"
+        return False, f"Fetch failed from {url}: {detail}"
 
     target = None
     if default_branch:
