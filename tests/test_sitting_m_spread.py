@@ -87,6 +87,26 @@ class SittingMSpreadWorkflowTests(unittest.TestCase):
         self.assertNotIn("knee", caption)
         self.assertNotIn("shin", caption)
 
+    def test_knees_occluded_but_shins_visible_keeps_shin_decisions(self):
+        state = self.state(
+            secondary_workflow="structured",
+            secondary_detail_0_region="knees",
+            secondary_detail_0_count="both",
+            secondary_detail_0_level="entire",
+            secondary_detail_0_source="self_body",
+        )
+        visibility = trees.compute_visibility_flags(state)
+        self.assertFalse(visibility["knees_visible"])
+        self.assertTrue(visibility["shins_visible"])
+        self.assertEqual(app.advance_tab_node("pose", "sitting_m_spread_thigh_abduction", state),
+                         "sitting_m_spread_shin")
+        state["sitting_m_spread_shin"] = "backward"
+        self.assertEqual(app.advance_tab_node("pose", "sitting_m_spread_shin", state),
+                         "sitting_m_spread_shin_degree")
+        caption = trees.compile_all_fields(state)["LEG CONFIGURATION"]
+        self.assertNotIn("knee", caption)
+        self.assertIn("shins angled moderately backward", caption)
+
     def test_vertical_shins_skip_degree_and_legacy_choice_still_compiles(self):
         vertical = self.state(sitting_m_spread_shin="vertical")
         self.assertEqual(app.advance_tab_node("pose", "sitting_m_spread_shin", vertical),
