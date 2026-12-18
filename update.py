@@ -3,39 +3,22 @@ import subprocess
 import threading
 import tkinter as tk
 
+# Legacy installation path is retained only to discover its configured remote.
+# Updates are applied to the checkout containing this script.
 BAT = r"C:\Users\Jack\Desktop\ActiveProjects\CaptionX\CAPTION_X\CX2\update.bat"
-# This repository moved. Keep using the old clone's configured origin as one
-# candidate, and also fetch the current Convention GitHub repository.
 CURRENT_REPOSITORY = "https://github.com/Jackpianoartgmail/convention.git"
-CURRENT_REMOTE = "_current_convention"
 HERE = os.path.dirname(os.path.abspath(__file__))
 LAST_FILE = os.path.join(HERE, "_update_commit.txt")
-
-CREATE_NO_WINDOW = 0x08000000  # runs the bat with no terminal popup
+CREATE_NO_WINDOW = 0x08000000
 
 RED, GREEN, AMBER = "#c0392b", "#1e7d34", "#9a7b00"
 
-def load_last():
-    try:
-        with open(LAST_FILE, encoding="utf-8") as f:
-            return f.read().strip()
-    except OSError:
-        return ""
-
-def save_last(msg):
-    try:
-        with open(LAST_FILE, "w", encoding="utf-8") as f:
-            f.write(msg)
-    except OSError:
-        pass
 
 def git_text(directory, *args):
-    """Read local Git metadata without showing a console or prompting."""
     try:
         result = subprocess.run(
-            ["git", "-C", directory, *args],
-            stdin=subprocess.DEVNULL, capture_output=True, text=True,
-            encoding="utf-8", errors="replace",
+            ["git", "-C", directory, *args], stdin=subprocess.DEVNULL,
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
             creationflags=CREATE_NO_WINDOW if os.name == "nt" else 0,
             timeout=20,
         )
@@ -44,20 +27,7 @@ def git_text(directory, *args):
     return result.stdout.strip() if result.returncode == 0 else None
 
 
-def current_revision(directory):
-    return git_text(directory, "rev-parse", "--verify", "HEAD")
-
-
-def commit_summary(directory, before, after):
-    """The newest imported commit subject, or None if none can be determined."""
-    if not after or before == after:
-        return None
-    revision = before + ".." + after if before else after
-    subject = git_text(directory, "log", "-1", "--format=%s", revision)
-    return subject.splitlines()[0] if subject else None
-
-def run_git(directory, *args, timeout=90):
-    """Run a non-interactive git command for the updater."""
+def run_git(directory, *args, timeout=120):
     env = os.environ.copy()
     env["GIT_TERMINAL_PROMPT"] = "0"
     env["GCM_INTERACTIVE"] = "Never"
@@ -72,12 +42,34 @@ def run_git(directory, *args, timeout=90):
         return None
 
 
-def normalized_url(url):
-    return url.rstrip("/").removesuffix(".git").lower() if url else ""
+def run_git_url(*args, timeout=60):
+    env = os.environ.copy()
+    env["GIT_TERMINAL_PROMPT"] = "0"
+    env["GCM_INTERACTIVE"] = "Never"
+    try:
+        return subprocess.run(
+            ["git", *args], stdin=subprocess.DEVNULL, capture_output=True,
+            text=True, encoding="utf-8", errors="replace",
+            creationflags=CREATE_NO_WINDOW if os.name == "nt" else 0,
+            timeout=timeout, env=env,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def current_revision(directory):
+    return git_text(directory, "rev-parse", "--verify", "HEAD")
+
+
+def commit_summary(directory, revision):
+    if not revision:
+        return None
+    subject = git_text(directory, "log", "-1", "--format=%s", revision)
+    return subject.splitlines()[0] if subject else None
 
 
 def update_directory():
-    """Update the checkout containing this script; use the old path only as fallback."""
+    """Resolve the checkout containing update.py; use legacy folder as fallback."""
     root = git_text(HERE, "rev-parse", "--show-toplevel")
     if root:
         return root
@@ -85,148 +77,132 @@ def update_directory():
     return git_text(legacy, "rev-parse", "--show-toplevel") or legacy
 
 
-def ensure_remote(directory, name, url):
-    existing = git_text(directory, "remote", "get-url", name)
-    if existing is None:
-        result = run_git(directory, "remote", "add", name, url)
-    elif normalized_url(existing) != normalized_url(url):
-        result = run_git(directory, "remote", "set-url", name, url)
-    else:
-        return True
-    return bool(result and result.returncode == 0)
+def normalized_url(url):
+    return url.rstrip("/").removesuffix(".git").lower() if url else ""
 
 
-def update_refs(directory):
-    """Fetch from the old project's configured origin and the current repository."""
+def _short_remote_name(url):
+    value = url.rstrip("/").removesuffix(".git")
+    return value.rsplit("/", 1)[-1].rsplit(":", 1)[-1]
+
+
+def discover_sources(directory):
+    """Build dropdown choices from configured remotes plus the current repo."""
+    sources = []
+    seen = set()
+
+    def add(label, url):
+        key = normalized_url(url)
+        if key and key not in seen:
+            seen.add(key)
+            sources.append({"label": label, "url": url})
+
+    names = git_text(directory, "remote") or ""
+    for name in names.splitlines():
+        url = git_text(directory, "remote", "get-url", name)
+        if url:
+            add(f"{name} — {_short_remote_name(url)}", url)
+
     legacy_directory = os.path.dirname(BAT)
-    target_origin = git_text(directory, "remote", "get-url", "origin")
-    legacy_origin = git_text(legacy_directory, "remote", "get-url", "origin")
+    if os.path.isdir(legacy_directory):
+        legacy_url = git_text(legacy_directory, "remote", "get-url", "origin")
+        if legacy_url:
+            add(f"Legacy origin — {_short_remote_name(legacy_url)}", legacy_url)
 
-    # Reuse a target checkout's origin when present. If the legacy installation
-    # still exists, also import its origin URL into this checkout under its own
-    # remote name, rather than updating the legacy folder by mistake.
-    remotes = []
-    if target_origin:
-        remotes.append(("origin", target_origin))
-    if legacy_origin and normalized_url(legacy_origin) not in {
-        normalized_url(target_origin), normalized_url(CURRENT_REPOSITORY)
-    }:
-        remotes.append(("_legacy_source", legacy_origin))
-    if normalized_url(CURRENT_REPOSITORY) not in {
-        normalized_url(url) for _, url in remotes
-    }:
-        remotes.append((CURRENT_REMOTE, CURRENT_REPOSITORY))
-    if not remotes:
-        remotes.append((CURRENT_REMOTE, CURRENT_REPOSITORY))
+    add(f"Convention — {_short_remote_name(CURRENT_REPOSITORY)}", CURRENT_REPOSITORY)
+    return sources
 
-    for name, url in remotes:
-        if not ensure_remote(directory, name, url):
-            return False, f"Could not configure remote {name}"
 
-    fetched = []
-    errors = []
-    for remote, _url in remotes:
-        result = run_git(directory, "fetch", "--prune", remote)
-        if result and result.returncode == 0:
-            fetched.append(remote)
-        else:
-            detail = result.stderr.strip() if result else "git could not be started"
-            errors.append(f"{remote}: {detail}")
-    if not fetched:
-        return False, "Could not fetch either repository. " + " | ".join(errors)
+def pull_selected_source(directory, url):
+    """Fetch only the selected GitHub URL and reset to its default branch tip."""
+    if not url:
+        return False, "Choose a GitHub source from the arrow menu"
 
-    refs_result = run_git(
-        directory, "for-each-ref", "--format=%(refname) %(objectname)",
-        *(f"refs/remotes/{remote}" for remote in fetched),
+    head = run_git_url("ls-remote", "--symref", url, "HEAD")
+    if not head or head.returncode:
+        detail = head.stderr.strip() if head else "git could not be started"
+        return False, f"Could not contact selected source: {detail}"
+
+    default_branch = ""
+    for line in head.stdout.splitlines():
+        if line.startswith("ref: refs/heads/") and line.endswith("\tHEAD"):
+            default_branch = line[len("ref: refs/heads/"):].split("\t", 1)[0]
+            break
+
+    fetch = run_git(
+        directory, "fetch", "--prune", url,
+        "+refs/heads/*:refs/update-source/*",
     )
-    refs = []
-    if refs_result and refs_result.returncode == 0:
-        for line in refs_result.stdout.splitlines():
-            parts = line.split()
-            if len(parts) == 2 and not parts[0].endswith("/HEAD"):
-                refs.append((parts[0], parts[1]))
-    if not refs:
-        return False, "Fetched repositories but found no remote branches"
-    target = choose_update_target(directory, refs)
+    if not fetch or fetch.returncode:
+        detail = fetch.stderr.strip() if fetch else "git could not be started"
+        return False, f"Fetch failed: {detail}"
+
+    target = None
+    if default_branch:
+        target = git_text(directory, "rev-parse", "--verify", f"refs/update-source/{default_branch}")
     if not target:
-        return False, "Could not select a remote commit"
-    ref, revision = target
-    reset = run_git(directory, "reset", "--hard", revision)
+        refs = run_git(directory, "for-each-ref", "--format=%(objectname)", "refs/update-source")
+        revisions = refs.stdout.splitlines() if refs and refs.returncode == 0 else []
+        if revisions:
+            target = max(
+                revisions,
+                key=lambda rev: int(git_text(directory, "show", "-s", "--format=%ct", rev) or "-1"),
+            )
+    if not target:
+        return False, "Fetched the selected source but found no branch tip"
+
+    reset = run_git(directory, "reset", "--hard", target)
     if not reset or reset.returncode:
         detail = reset.stderr.strip() if reset else "git could not be started"
-        return False, "Reset failed: " + detail
-    return True, ref
-
-
-def choose_update_target(directory, refs):
-    """Prefer a commit that contains the other remote's history; for divergent
-    histories, fall back to newest committer timestamp, matching the old updater's
-    newest-remote-branch policy.
-    """
-    unique = {}
-    for ref, revision in refs:
-        unique.setdefault(revision, ref)
-    revisions = list(unique)
-    maximal = []
-    for candidate in revisions:
-        is_ancestor = False
-        for other in revisions:
-            if candidate == other:
-                continue
-            result = run_git(directory, "merge-base", "--is-ancestor", candidate, other, timeout=20)
-            if result and result.returncode == 0:
-                is_ancestor = True
-                break
-        if not is_ancestor:
-            maximal.append(candidate)
-    if not maximal:
-        maximal = revisions
-
-    def commit_time(revision):
-        result = run_git(directory, "show", "-s", "--format=%ct", revision, timeout=20)
-        try:
-            return int(result.stdout.strip()) if result and result.returncode == 0 else -1
-        except ValueError:
-            return -1
-
-    chosen = max(maximal, key=commit_time)
-    return unique[chosen], chosen
+        return False, f"Reset failed: {detail}"
+    return True, target
 
 
 class UpdateButton(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.overrideredirect(True)          # borderless
-        self.attributes("-topmost", True)    # delete this line if it gets in the way
-        self.geometry("360x36+200+120")
+        self.overrideredirect(True)
+        self.attributes("-topmost", True)
+        self.geometry("380x36+200+120")
         self.configure(bg=RED)
-
         self._busy = False
         self._moved = False
+        self.directory = update_directory()
+        self.sources = discover_sources(self.directory)
+        self.selected_source = self.sources[0] if self.sources else None
+        self._last_text = commit_summary(self.directory, current_revision(self.directory)) or ""
 
-        self._last_text = load_last()
-        if not self._last_text:
-            directory = update_directory()
-            self._last_text = commit_summary(directory, None, current_revision(directory)) or ""
-            if self._last_text:
-                save_last(self._last_text)
         self.label = tk.Label(
-            self,
-            text=self._last_text or "UPDATE",
-            bg=GREEN if self._last_text else RED,
-            fg="white",
-            font=("Consolas", 10, "bold"),
+            self, text=self._last_text or "UPDATE", bg=GREEN if self._last_text else RED,
+            fg="white", font=("Consolas", 10, "bold"), anchor="w", padx=8,
         )
-        self.label.pack(fill="both", expand=True)
-        self.fit_label()
+        self.label.pack(side="left", fill="both", expand=True)
 
+        self.source_menu = tk.Menu(self, tearoff=0)
+        self.source_button = tk.Menubutton(
+            self, text="▾", menu=self.source_menu, bg=GREEN if self._last_text else RED,
+            fg="white", activebackground=AMBER, activeforeground="white",
+            relief="flat", font=("Consolas", 12, "bold"), padx=9,
+        )
+        self.source_button.pack(side="right", fill="y")
+        self._source_var = tk.StringVar(value=self.selected_source["label"] if self.selected_source else "No source")
+        for source in self.sources:
+            self.source_menu.add_radiobutton(
+                label=source["label"], variable=self._source_var,
+                value=source["label"], command=lambda item=source: self.select_source(item),
+            )
+
+        self.fit_label()
         self.label.bind("<ButtonPress-1>", self.on_press)
         self.label.bind("<B1-Motion>", self.on_drag)
         self.label.bind("<ButtonRelease-1>", self.on_release)
-        self.label.bind("<Button-3>", lambda e: self.destroy())   # right-click = close
-        self.bind("<Escape>", lambda e: self.destroy())           # Esc = close
+        self.label.bind("<Button-3>", lambda e: self.destroy())
+        self.bind("<Escape>", lambda e: self.destroy())
 
-    # --- drag vs click ---
+    def select_source(self, source):
+        self.selected_source = source
+        self._source_var.set(source["label"])
+
     def on_press(self, e):
         self._px, self._py = e.x, e.y
         self._moved = False
@@ -238,44 +214,53 @@ class UpdateButton(tk.Tk):
         self.geometry(f"+{self.winfo_x() + dx}+{self.winfo_y() + dy}")
 
     def on_release(self, e):
-        if not self._moved:      # only fires on a real click, never after a drag
+        if not self._moved:
             self.run_update()
 
-    # --- update ---
     def run_update(self):
         if self._busy:
             return
+        if not self.selected_source:
+            self.label.config(bg=RED, text="NO GITHUB SOURCE")
+            return
         self._busy = True
-        self.label.config(bg=AMBER, text="UPDATING...")
-        threading.Thread(target=self._worker, daemon=True).start()
+        self.label.config(bg=AMBER, text=f"PULLING {self.selected_source['label']}...")
+        threading.Thread(target=self._worker, args=(self.selected_source,), daemon=True).start()
 
-    def _worker(self):
+    def _worker(self, source):
         try:
-            directory = update_directory()
-            before = current_revision(directory)
-            ok, msg = update_refs(directory)
-            after = current_revision(directory) if ok else None
-            summary = (commit_summary(directory, before, after) or commit_summary(directory, None, after)) if ok else None
-            git_available = bool(after) and (before == after or bool(summary))
+            ok, result = pull_selected_source(self.directory, source["url"])
+            after = current_revision(self.directory) if ok else None
+            summary = commit_summary(self.directory, after) if ok else None
+            if ok and not summary:
+                summary = "Already up to date"
+            git_available = bool(after)
         except Exception as ex:
-            ok, msg, summary, git_available = False, str(ex), None, False
-        self.after(0, self._done, ok, msg, summary, git_available)
+            ok, result, summary, git_available = False, str(ex), None, False
+        self.after(0, self._done, ok, result, summary, git_available, source)
 
-    def _done(self, ok, msg, summary, git_available):
+    def _done(self, ok, result, summary, git_available, source):
         self._busy = False
-        if ok and summary:
-            self._last_text = summary
-            save_last(summary)
-        # A failed or no-change update never replaces the last description.
-        text = self._last_text or ("UPDATE" if ok and git_available else "COMMIT INFO UNAVAILABLE" if ok else "FAILED - click to retry")
-        self.label.config(bg=GREEN if ok and git_available else AMBER if ok else RED, text=text)
+        if ok:
+            self._last_text = summary or "UPDATE COMPLETE"
+            try:
+                with open(LAST_FILE, "w", encoding="utf-8") as f:
+                    f.write(self._last_text)
+            except OSError:
+                pass
+            text = self._last_text
+        else:
+            text = f"FAILED — {result}"
+        color = GREEN if ok and git_available else RED if not ok else AMBER
+        self.label.config(bg=color, text=text)
+        self.source_button.config(bg=color)
         self.fit_label()
 
     def fit_label(self):
-        # Keep the whole one-line description visible when it fits the screen.
         self.update_idletasks()
-        width = min(max(360, self.label.winfo_reqwidth() + 16), max(360, self.winfo_screenwidth() - 20))
+        width = min(max(380, self.label.winfo_reqwidth() + 52), max(380, self.winfo_screenwidth() - 20))
         self.geometry(f"{width}x36")
+
 
 if __name__ == "__main__":
     print("Update button running. Close this console to kill it (or right-click / Esc the button).")
