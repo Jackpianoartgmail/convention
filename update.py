@@ -4,6 +4,10 @@ import threading
 import tkinter as tk
 
 BAT = r"C:\Users\Jack\Desktop\ActiveProjects\CaptionX\CAPTION_X\CX2\update.bat"
+# This repository moved. Keep using the old clone's configured origin as one
+# candidate, and also fetch the current Convention GitHub repository.
+CURRENT_REPOSITORY = "https://github.com/Jackpianoartgmail/convention.git"
+CURRENT_REMOTE = "_current_convention"
 HERE = os.path.dirname(os.path.abspath(__file__))
 LAST_FILE = os.path.join(HERE, "_update_commit.txt")
 
@@ -51,6 +55,110 @@ def commit_summary(directory, before, after):
     revision = before + ".." + after if before else after
     subject = git_text(directory, "log", "-1", "--format=%s", revision)
     return subject.splitlines()[0] if subject else None
+
+def run_git(directory, *args, timeout=90):
+    """Run a non-interactive git command for the updater."""
+    env = os.environ.copy()
+    env["GIT_TERMINAL_PROMPT"] = "0"
+    env["GCM_INTERACTIVE"] = "Never"
+    try:
+        return subprocess.run(
+            ["git", "-C", directory, *args], stdin=subprocess.DEVNULL,
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            creationflags=CREATE_NO_WINDOW if os.name == "nt" else 0,
+            timeout=timeout, env=env,
+        )
+    except (OSError, subprocess.SubprocessError) as ex:
+        return None
+
+
+def update_refs(directory):
+    """Fetch both repositories, tolerating one remote being temporarily down."""
+    origin_url = git_text(directory, "remote", "get-url", "origin")
+    remotes = []
+    if origin_url:
+        remotes.append("origin")
+
+    current_url = git_text(directory, "remote", "get-url", CURRENT_REMOTE)
+    if current_url is None:
+        added = run_git(directory, "remote", "add", CURRENT_REMOTE, CURRENT_REPOSITORY)
+        if not added or added.returncode:
+            return False, "Could not configure the current Convention remote"
+    elif current_url.rstrip("/").removesuffix(".git") != CURRENT_REPOSITORY.rstrip("/").removesuffix(".git"):
+        changed = run_git(directory, "remote", "set-url", CURRENT_REMOTE, CURRENT_REPOSITORY)
+        if not changed or changed.returncode:
+            return False, "Could not update the current Convention remote"
+    if CURRENT_REMOTE not in remotes and (not origin_url or origin_url.rstrip("/").removesuffix(".git") != CURRENT_REPOSITORY.rstrip("/").removesuffix(".git")):
+        remotes.append(CURRENT_REMOTE)
+
+    fetched = []
+    errors = []
+    for remote in remotes:
+        result = run_git(directory, "fetch", "--prune", remote)
+        if result and result.returncode == 0:
+            fetched.append(remote)
+        else:
+            detail = (result.stderr.strip() if result else "git could not be started")
+            errors.append(f"{remote}: {detail}")
+    if not fetched:
+        return False, "Could not fetch either repository. " + " | ".join(errors)
+
+    refs_result = run_git(
+        directory, "for-each-ref", "--format=%(refname) %(objectname)",
+        *(f"refs/remotes/{remote}" for remote in fetched),
+    )
+    refs = []
+    if refs_result and refs_result.returncode == 0:
+        for line in refs_result.stdout.splitlines():
+            parts = line.split()
+            if len(parts) == 2 and not parts[0].endswith("/HEAD"):
+                refs.append((parts[0], parts[1]))
+    if not refs:
+        return False, "Fetched repositories but found no remote branches"
+    target = choose_update_target(directory, refs)
+    if not target:
+        return False, "Could not select a remote commit"
+    ref, revision = target
+    reset = run_git(directory, "reset", "--hard", revision)
+    if not reset or reset.returncode:
+        detail = reset.stderr.strip() if reset else "git could not be started"
+        return False, "Reset failed: " + detail
+    return True, ref
+
+
+def choose_update_target(directory, refs):
+    """Prefer a commit that contains the other remote's history; for divergent
+    histories, fall back to newest committer timestamp, matching the old updater's
+    newest-remote-branch policy.
+    """
+    unique = {}
+    for ref, revision in refs:
+        unique.setdefault(revision, ref)
+    revisions = list(unique)
+    maximal = []
+    for candidate in revisions:
+        is_ancestor = False
+        for other in revisions:
+            if candidate == other:
+                continue
+            result = run_git(directory, "merge-base", "--is-ancestor", candidate, other, timeout=20)
+            if result and result.returncode == 0:
+                is_ancestor = True
+                break
+        if not is_ancestor:
+            maximal.append(candidate)
+    if not maximal:
+        maximal = revisions
+
+    def commit_time(revision):
+        result = run_git(directory, "show", "-s", "--format=%ct", revision, timeout=20)
+        try:
+            return int(result.stdout.strip()) if result and result.returncode == 0 else -1
+        except ValueError:
+            return -1
+
+    chosen = max(maximal, key=commit_time)
+    return unique[chosen], chosen
 
 
 class UpdateButton(tk.Tk):
@@ -110,33 +218,12 @@ class UpdateButton(tk.Tk):
         threading.Thread(target=self._worker, daemon=True).start()
 
     def _worker(self):
-        ok, msg = False, ""
         directory = os.path.dirname(BAT)
         before = current_revision(directory)
-        summary = None
-        git_available = False
-        try:
-            p = subprocess.run(
-                ["cmd", "/c", BAT],
-                cwd=directory,
-                stdin=subprocess.DEVNULL,      # so the bat's "pause" can't hang it
-                capture_output=True, text=True,
-                creationflags=CREATE_NO_WINDOW,
-                timeout=180,
-            )
-            for line in (p.stdout or "").splitlines():
-                line = line.strip()
-                if line.lower().startswith("updating to "):
-                    msg = line[12:].strip()
-            if msg.startswith("origin/"):
-                msg = msg[7:]
-            ok = (p.returncode == 0) and bool(msg)
-            if ok:
-                after = current_revision(directory)
-                summary = commit_summary(directory, before, after)
-                git_available = bool(after) and (before == after or bool(summary))
-        except Exception as ex:
-            msg = str(ex)
+        ok, msg = update_refs(directory)
+        after = current_revision(directory) if ok else None
+        summary = commit_summary(directory, before, after) if ok else None
+        git_available = bool(after) and (before == after or bool(summary))
         self.after(0, self._done, ok, msg, summary, git_available)
 
     def _done(self, ok, msg, summary, git_available):
