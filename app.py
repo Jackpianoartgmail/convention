@@ -1437,8 +1437,11 @@ def _seated_leg_node(origin: str, depth: int, state: dict, original: dict = None
         result = {
             'id': seated_leg_tiers.node_id(origin, depth),
             'title': original.get('title', 'Seated leg configuration'),
-            'side_context': {'selected_template': ' · '.join(chosen_labels)},
         }
+        # Pelvis degrees are independent components of a dual tilt. Do not
+        # echo the earlier combined orientation as a plate prefix/context.
+        if origin != 'pelvis_orientation':
+            result['side_context'] = {'selected_template': ' · '.join(chosen_labels)}
         if original.get('modifiers'):
             result['modifiers'] = copy.deepcopy(original['modifiers'])
         if original.get('lift_mechanics_controls'):

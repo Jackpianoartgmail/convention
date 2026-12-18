@@ -11,6 +11,7 @@ class PelvisDualTiltTests(unittest.TestCase):
         selections = ((0, "Dual tilt"), (1, "Backward and tilted to the side"), (2, "Moderately"))
         for depth, label in selections:
             node = app._seated_leg_node("pelvis_orientation", depth, state)
+            self.assertNotIn("side_context", node)
             option = next(o for o in node.get("options", []) + node.get("category_options", [])
                           if o["label"] == label)
             tier_key = seated_leg_tiers.key("pelvis_orientation", depth)
@@ -18,6 +19,7 @@ class PelvisDualTiltTests(unittest.TestCase):
             state.update(option["updates"])
 
         side_node = app._seated_leg_node("pelvis_orientation", 3, state)
+        self.assertNotIn("side_context", side_node)
         self.assertEqual(side_node["prompt"].rstrip(":"), "Choose side-tilt degree")
         self.assertEqual([o["label"] for o in side_node["options"]],
                          ["Slightly to the side", "Moderately to the side", "Sharply to the side"])
