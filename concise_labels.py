@@ -100,7 +100,7 @@ _NODE_HEADERS: dict[str, tuple[str, str | None]] = {
     "sitting_seat_height": ("Sitting — Seat Height", "Support height (for floor-directed legs):"),
     "sitting_lift_count": ("Seated Lift — One or Both Legs", "How many legs/thighs are lifted?"),
     "sitting_lift_side": ("Seated Lift — Lifted Leg", "Which leg is lifted?"),
-    "sitting_half_tuck_thigh_angle": ("Half-Tuck — Lower Thigh", "Lower-thigh pitch; upper leg extended:"),
+    "sitting_half_tuck_thigh_angle": ("Half-Tuck — Lower Thigh Fold", "Lower-thigh fold; upper leg extended:"),
     "sitting_half_tuck_knee_bend": ("Half-Tuck — Lower Knee", "Lower-leg knee bend:"),
     "sitting_half_tuck_shin_visibility": ("Half-Tuck — Lower Shin Visibility", "Is the lower shin visible?"),
     "sitting_half_tuck_shin_angle": ("Half-Tuck — Lower Shin Direction", "Visible lower-shin direction:"),

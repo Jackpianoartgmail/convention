@@ -10573,7 +10573,7 @@ _SITTING_STRUCTURED_LEG_RESET = {
     "sitting_thigh_lift_other_shin_degree": "",
     "sitting_thigh_lift_other_thigh": "level",
     "sitting_leg_lift_choice": "",
-    "sitting_half_tuck_thigh_angle": "level",
+    "sitting_half_tuck_thigh_angle": "moderately_folded",
     "sitting_half_tuck_knee_bend": "moderate",
     "sitting_half_tuck_shin_angle": "level",
     "sitting_half_tuck_shin_degree": "moderately",
@@ -13522,11 +13522,11 @@ def _append_sitting_foot_stance(state: dict, clause: str) -> str:
 
 
 def _build_sitting_half_tuck_thigh_angle_node(state: dict) -> dict:
-    return {"id": "sitting_half_tuck_thigh_angle", "title": "Half-Tuck — Lower Thigh Pitch",
-            "prompt": "The upper leg stays extended along the support. Choose the lower thigh pitch:", "options": [
-        {"id": "half_tuck_thigh_level", "label": "Lower thigh level", "updates": {"sitting_half_tuck_thigh_angle": "level"}},
-        {"id": "half_tuck_thigh_up", "label": "Lower thigh angled upward", "updates": {"sitting_half_tuck_thigh_angle": "upward"}},
-        {"id": "half_tuck_thigh_down", "label": "Lower thigh angled downward", "updates": {"sitting_half_tuck_thigh_angle": "downward"}},
+    return {"id": "sitting_half_tuck_thigh_angle", "title": "Half-Tuck — Lower Thigh Fold",
+            "prompt": "The upper leg stays extended along the support. Choose how the lower thigh folds toward the torso:", "options": [
+        {"id": "half_tuck_thigh_slightly_folded", "label": "Slightly folded and angled away along the support", "updates": {"sitting_half_tuck_thigh_angle": "slightly_folded"}},
+        {"id": "half_tuck_thigh_moderately_folded", "label": "Moderately folded; approximately perpendicular to the pelvis", "updates": {"sitting_half_tuck_thigh_angle": "moderately_folded"}},
+        {"id": "half_tuck_thigh_sharply_folded", "label": "Sharply folded and drawn up toward the torso", "updates": {"sitting_half_tuck_thigh_angle": "sharply_folded"}},
     ]}
 
 
@@ -13571,8 +13571,16 @@ def _build_sitting_half_tuck_shin_visibility_node(state: dict) -> dict:
 
 
 def _compile_sitting_half_tuck_legs(state: dict) -> str:
-    angle = {"level": "level", "upward": "angled upward", "downward": "angled downward"}.get(
-        state.get("sitting_half_tuck_thigh_angle", "level"), "level")
+    raw_angle = state.get("sitting_half_tuck_thigh_angle", "moderately_folded")
+    angle = {
+        "slightly_folded": "slightly folded and angled away from the torso along the support",
+        "moderately_folded": "moderately folded and approximately perpendicular to the pelvis",
+        "sharply_folded": "sharply folded and drawn up toward the torso",
+        # Interpret pre-refactor saved values through the closest new tier.
+        "downward": "slightly folded and angled away from the torso along the support",
+        "level": "moderately folded and approximately perpendicular to the pelvis",
+        "upward": "sharply folded and drawn up toward the torso",
+    }.get(raw_angle, "moderately folded and approximately perpendicular to the pelvis")
     bend = {"moderate": "moderately bent", "sharp": "sharply bent", "folded": "tightly folded"}.get(
         state.get("sitting_half_tuck_knee_bend", "moderate"), "moderately bent")
     vis = compute_visibility_flags(state)
