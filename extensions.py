@@ -218,6 +218,16 @@ def _build_silent_updates(node_id: str, state: Dict[str, Any]) -> Dict[str, Any]
         u["sitting_knee_pop_choice"] = ""
     elif node_id == "sitting_spread_detail":
         u["sitting_spread_choice"] = ""
+    elif node_id == "sitting_spread_width":
+        u["sitting_spread_width"] = "fully_apart"
+    elif node_id == "sitting_spread_thigh_pitch":
+        u["sitting_spread_thigh_pitch"] = "level"
+    elif node_id == "sitting_spread_thigh_abduction":
+        u["sitting_spread_thigh_abduction"] = "sharply_outward"
+    elif node_id == "sitting_spread_bend":
+        u["sitting_spread_bend"] = "moderately_bent"
+    elif node_id == "sitting_spread_shin":
+        u["sitting_spread_shin"] = "vertical"
     elif node_id == "sitting_half_tuck_thigh_angle":
         u["sitting_half_tuck_thigh_angle"] = "level"
     elif node_id == "sitting_half_tuck_knee_bend":
@@ -1087,7 +1097,23 @@ def resolve_next_node_id_extended(current_node_id: Optional[str], state: dict) -
     if current_node_id == "sitting_knee_pop_detail":
         return trees._resolve_sitting_post_leg_entry(state, _resolve_post_leg_phase3_entry_ext)
 
-    if current_node_id == "sitting_spread_detail":
+    spread_flow = {
+        "sitting_spread_width": "sitting_spread_thigh_pitch",
+        "sitting_spread_thigh_pitch": "sitting_spread_thigh_abduction",
+        "sitting_spread_thigh_abduction": "sitting_spread_bend",
+        "sitting_spread_bend": "sitting_spread_shin",
+    }
+    if current_node_id in spread_flow:
+        vis = trees.compute_visibility_flags(state)
+        if current_node_id == "sitting_spread_thigh_abduction" and not vis["knees_visible"]:
+            return "sitting_spread_shin" if vis["shins_visible"] else trees._resolve_sitting_post_leg_entry(state, _resolve_post_leg_phase3_entry_ext)
+        if current_node_id == "sitting_spread_bend":
+            if (not vis["knees_visible"] or not vis["shins_visible"]
+                    or state.get("sitting_spread_bend") == "straight"):
+                return trees._resolve_sitting_post_leg_entry(state, _resolve_post_leg_phase3_entry_ext)
+        return spread_flow[current_node_id]
+
+    if current_node_id in ("sitting_spread_shin", "sitting_spread_detail"):
         return trees._resolve_sitting_post_leg_entry(state, _resolve_post_leg_phase3_entry_ext)
 
     if current_node_id == "sitting_splay_mode":
