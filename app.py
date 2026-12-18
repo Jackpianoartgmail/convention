@@ -2913,7 +2913,7 @@ _HEADSTART_LEG_NODES = frozenset({
     'sitting_knee_pop_side', 'sitting_knee_pop_detail',
     'sitting_spread_detail', 'sitting_splay_mode', 'sitting_splay_side', 'sitting_splay_detail',
     'sitting_m_spread_width', 'sitting_m_spread_detail', 'sitting_hip_sit_detail', 'sitting_perch_sit_detail',
-    'sitting_tilted_v_side', 'sitting_tilted_v_width', 'sitting_tilted_v_detail', 'sitting_tilted_v_feet',
+    'sitting_tilted_v_side', 'sitting_tilted_v_width', 'sitting_tilted_v_thigh', 'sitting_tilted_v_direction', 'sitting_tilted_v_detail', 'sitting_tilted_v_lower_direction', 'sitting_tilted_v_lower', 'sitting_tilted_v_feet',
     'sitting_knee_rotation', 'sitting_knee_rotation_tier', 'sitting_stagger', 'sitting_stagger_side', 'sitting_foot_stance', 'sitting_lower_cross_tier', 'sitting_foot_side',
     *trees._SITTING_CROSSED_NODES,
     'sitting_leg_details', 'straddling_leg_details',

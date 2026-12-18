@@ -9466,7 +9466,11 @@ def _build_sitting_archetype_node(state: dict) -> dict:
                 "crossed_legs_modifier": "",
                 "sitting_tilted_v_side": "",
                 "sitting_tilted_v_width": "wide",
-                "sitting_tilted_v_choice": "",
+                "sitting_tilted_v_thigh_direction": "outward",
+                "sitting_tilted_v_thigh_pitch": "upward",
+                "sitting_tilted_v_shin_angle": "vertical",
+                "sitting_tilted_v_lower_fold": "level",
+                "sitting_tilted_v_lower_direction": "outward",
                 "sitting_tilted_v_feet": "none",
             },
         },
@@ -9649,7 +9653,11 @@ def _build_sitting_archetype_node(state: dict) -> dict:
                 "crossed_legs_modifier": "",
                 "sitting_tilted_v_side": "",
                 "sitting_tilted_v_width": "wide",
-                "sitting_tilted_v_choice": "",
+                "sitting_tilted_v_thigh_direction": "outward",
+                "sitting_tilted_v_thigh_pitch": "upward",
+                "sitting_tilted_v_shin_angle": "vertical",
+                "sitting_tilted_v_lower_fold": "level",
+                "sitting_tilted_v_lower_direction": "outward",
                 "sitting_tilted_v_feet": "none",
             },
         },
@@ -10557,7 +10565,11 @@ _SITTING_STRUCTURED_LEG_RESET = {
     "sitting_perch_sit_choice": "",
     "sitting_tilted_v_side": "",
     "sitting_tilted_v_width": "wide",
-    "sitting_tilted_v_choice": "",
+    "sitting_tilted_v_thigh_direction": "outward",
+    "sitting_tilted_v_thigh_pitch": "upward",
+    "sitting_tilted_v_shin_angle": "vertical",
+    "sitting_tilted_v_lower_fold": "level",
+    "sitting_tilted_v_lower_direction": "outward",
     "sitting_tilted_v_feet": "none",
     "sitting_stagger_tier": "",
     "sitting_stagger_side": "",
@@ -11772,22 +11784,22 @@ def _build_sitting_tilted_v_side_node(state: dict) -> dict:
     return {
         "id": "sitting_tilted_v_side",
         "title": "Seated Tilted V — Raised Leg",
-        "prompt": f"Which {unit} is angled upward (with the other {unit} level and angled outward)?",
+        "prompt": f"Which {unit} is raised?",
         "options": [
             {
                 "id": "__silent_default__",
-                "label": f"Unspecified — one {unit} angled upward, other {unit} level and angled outward",
+                "label": "Unspecified",
                 "updates": {"sitting_tilted_v_side": "unspecified"},
             },
             {
                 "id": f"tilted_v_side_{leg1}",
-                "label": f"{leg1.capitalize()} {unit} angled upward ({leg2} {unit} level and angled outward)",
+                "label": f"{leg1.capitalize()} raised",
                 "leg_side": LEG_SIDE_CLASSES[leg1],
                 "updates": {"sitting_tilted_v_side": leg1},
             },
             {
                 "id": f"tilted_v_side_{leg2}",
-                "label": f"{leg2.capitalize()} {unit} angled upward ({leg1} {unit} level and angled outward)",
+                "label": f"{leg2.capitalize()} raised",
                 "leg_side": LEG_SIDE_CLASSES[leg2],
                 "updates": {"sitting_tilted_v_side": leg2},
             },
@@ -11803,17 +11815,17 @@ def _build_sitting_tilted_v_width_node(state: dict) -> dict:
         "options": [
             {
                 "id": "__silent_default__",
-                "label": "Spread wide apart (default — wide tilted V)",
+                "label": "Wide apart (default)",
                 "updates": {"sitting_tilted_v_width": "wide"},
             },
             {
                 "id": "tilted_v_width_apart",
-                "label": "Spread apart (moderate tilted V)",
+                "label": "Moderately apart",
                 "updates": {"sitting_tilted_v_width": "apart"},
             },
             {
                 "id": "tilted_v_width_full",
-                "label": "Spread fully apart (~180° full tilted V)",
+                "label": "Fully apart",
                 "updates": {"sitting_tilted_v_width": "full"},
             },
         ],
@@ -11826,11 +11838,13 @@ def _sitting_tilted_v_templates(state: dict) -> list[tuple[str, str, str]]:
     surf_type = state.get("sitting_surface_type", "floor")
     surf_noun = "ground" if surf_type == "floor" else "raised surface"
     width = state.get("sitting_tilted_v_width", "wide")
-    sp_txt, out_txt, low_out_txt = {
-        "apart": ("spread apart", " and outward", " outward"),
-        "wide": ("spread wide apart", " and outward", " outward"),
-        "full": ("spread fully apart", " and sharply outward", " sharply outward"),
-    }.get(width, ("spread wide apart", " and outward", " outward"))
+    sp_txt = {"apart": "spread apart", "wide": "spread wide apart", "full": "spread fully apart"}.get(width, "spread wide apart")
+    # Width is an independent decision. Limb direction comes from its own state,
+    # never implicitly from the width choice.
+    direction = state.get("sitting_tilted_v_thigh_direction", "outward")
+    out_txt = " and sharply outward" if direction == "sharply_outward" else (" and outward" if direction == "outward" else "")
+    low_direction = state.get("sitting_tilted_v_lower_direction", "outward")
+    low_out_txt = " sharply outward" if low_direction == "sharply_outward" else (" outward" if low_direction == "outward" else "")
     (
         up_leg,
         _,
@@ -11932,20 +11946,59 @@ def _sitting_tilted_v_templates(state: dict) -> list[tuple[str, str, str]]:
 
 
 def _build_sitting_tilted_v_detail_node(state: dict) -> dict:
+    """Choose only the raised leg's shin attitude; other geometry is state-owned elsewhere."""
     templates = _sitting_tilted_v_templates(state)
-    options = []
-    for idx, (cid, label, _) in enumerate(templates):
-        options.append({
-            "id": "__silent_default__" if idx == 0 else cid,
-            "label": label,
-            "updates": {"sitting_tilted_v_choice": cid},
-        })
-    return {
-        "id": "sitting_tilted_v_detail",
-        "title": "Seated Tilted V — Leg Configuration",
-        "prompt": "Select the tilted V leg geometry:",
-        "options": options,
-    }
+    has_shins = compute_visibility_flags(state)["shins_visible"] and not _sitting_crossed_lower_legs_cropped(state)
+    if has_shins:
+        candidates = [("vertical", "Vertical", "vert"), ("forward", "Forward", "fwd"), ("backward", "Backward", "bwd")]
+        allowed = {"vert" if "_vert_" in cid else "fwd" if "_fwd_" in cid else "bwd" for cid, _, _ in templates if cid.startswith("tilted_v_")}
+        candidates = [x for x in candidates if x[2] in allowed]
+        key = "sitting_tilted_v_shin_angle"
+    else:
+        # A shin decision is not meaningful when it is cropped/not visible.
+        candidates = [("not_visible", "Not visible", "")]
+        key = "sitting_tilted_v_shin_angle"
+    return {"id": "sitting_tilted_v_detail", "title": "Seated Tilted V — Raised Shin",
+            "prompt": "Raised-leg shin angle:",
+            "options": [{"id": "__silent_default__" if i == 0 else f"tilted_v_shin_{v}",
+                         "label": label, "updates": {key: v}}
+                        for i, (v, label, _) in enumerate(candidates)]}
+
+
+def _build_sitting_tilted_v_thigh_node(state: dict) -> dict:
+    choices = [("upward", "Upward"), ("steep_upward", "Steeply upward")]
+    return {"id": "sitting_tilted_v_thigh", "title": "Seated Tilted V — Raised Thigh Angle",
+            "prompt": "Raised-thigh angle:",
+            "options": [{"id": "__silent_default__" if i == 0 else f"tilted_v_thigh_{v}",
+                         "label": label, "updates": {"sitting_tilted_v_thigh_pitch": v}}
+                        for i, (v, label) in enumerate(choices)]}
+
+
+def _build_sitting_tilted_v_direction_node(state: dict) -> dict:
+    choices = [("outward", "Outward"), ("inline", "Inline"), ("sharply_outward", "Sharply outward")]
+    return {"id": "sitting_tilted_v_direction", "title": "Seated Tilted V — Thigh Direction",
+            "prompt": "Raised-thigh direction:",
+            "options": [{"id": "__silent_default__" if i == 0 else f"tilted_v_direction_{v}",
+                         "label": label, "updates": {"sitting_tilted_v_thigh_direction": v}}
+                        for i, (v, label) in enumerate(choices)]}
+
+
+def _build_sitting_tilted_v_lower_direction_node(state: dict) -> dict:
+    choices = [("outward", "Outward"), ("inline", "Inline"), ("sharply_outward", "Sharply outward")]
+    return {"id": "sitting_tilted_v_lower_direction", "title": "Seated Tilted V — Lower Thigh Direction",
+            "prompt": "Lower-thigh direction:",
+            "options": [{"id": "__silent_default__" if i == 0 else f"tilted_v_lower_direction_{v}",
+                         "label": label, "updates": {"sitting_tilted_v_lower_direction": v}}
+                        for i, (v, label) in enumerate(choices)]}
+
+
+def _build_sitting_tilted_v_lower_node(state: dict) -> dict:
+    choices = [("level", "Level"), ("sharp", "Sharply bent"), ("folded", "Folded")]
+    return {"id": "sitting_tilted_v_lower", "title": "Seated Tilted V — Lower Leg",
+            "prompt": "Lower-leg fold:",
+            "options": [{"id": "__silent_default__" if i == 0 else f"tilted_v_lower_{v}",
+                         "label": label, "updates": {"sitting_tilted_v_lower_fold": v}}
+                        for i, (v, label) in enumerate(choices)]}
 
 
 def _build_sitting_tilted_v_feet_node(state: dict) -> dict:
@@ -12272,12 +12325,54 @@ def _compile_sitting_splay_legs(state: dict, toe_str: str = "") -> str:
     return base + ("." if not base.endswith(".") else "")
 
 
+def _compile_tilted_v_from_dimensions(state: dict, toe_str: str = "") -> str:
+    """Build the complete Tilted V caption from independently selected dimensions."""
+    vis = compute_visibility_flags(state)
+    shins = vis["shins_visible"] and not _sitting_crossed_lower_legs_cropped(state)
+    knees = vis["knees_visible"]
+    surf = "ground" if state.get("sitting_surface_type", "floor") == "floor" else "raised surface"
+    width = {"apart": "spread apart", "full": "spread fully apart"}.get(state.get("sitting_tilted_v_width", "wide"), "spread wide apart")
+    up, _, _, low, _, _, crop_up, crop_low = _sitting_single_side_phrases(state, "sitting_tilted_v_side")
+    direction = state.get("sitting_tilted_v_thigh_direction", "outward")
+    pitch = "steeply upward" if state.get("sitting_tilted_v_thigh_pitch") == "steep_upward" else "upward"
+    out = {"inline": "", "outward": " and outward", "sharply_outward": " and sharply outward"}.get(direction, " and outward")
+    low_direction = state.get("sitting_tilted_v_lower_direction", "outward")
+    low_out = {"inline": " straight ahead", "outward": " outward", "sharply_outward": " sharply outward"}.get(low_direction, " outward")
+    fold = state.get("sitting_tilted_v_lower_fold", "level")
+    if not knees:
+        raised = f"{crop_up} angled {pitch}{out}"
+        if fold == "folded":
+            lower = f"{crop_low} tightly folded"
+        elif fold == "sharp":
+            lower = f"{crop_low} sharply bent"
+        else:
+            lower = f"{crop_low} level and angled{low_out}"
+        return f"The legs are {width}, with {raised} and {lower}."
+    if not shins:
+        raised = f"{up} bent at the knee with the thigh angled {pitch}{out}"
+        if fold == "folded":
+            lower = f"{low} tightly folded"
+        elif fold == "sharp":
+            lower = f"{low} sharply bent at the knee with the thigh level and angled{low_out}"
+        else:
+            lower = f"{low} bent at the knee with the thigh level and angled{low_out}"
+        return f"The legs are {width}, with {raised}, and {lower}."
+    shin = {"vertical": "the shin vertical", "forward": "the shin angled forward", "backward": "the shin angled backward"}.get(state.get("sitting_tilted_v_shin_angle", "vertical"), "the shin vertical")
+    raised = f"{up} bent at the knee with the thigh angled {pitch}{out} and {shin}{toe_str}"
+    if fold == "folded":
+        lower = f"{low} tightly folded along the {surf} and angled{low_out}, with the shin tucked under the thigh"
+    elif fold == "sharp":
+            lower = f"{low} sharply bent at the knee with the thigh level and angled{low_out} and the shin level along the {surf}"
+    else:
+        lower = f"{low} bent at the knee with the thigh level and angled{low_out} and the shin level along the {surf}"
+    return f"The legs are {width}, with {raised}, and {lower}."
+
+
 def _compile_sitting_structured_legs(state: dict, toe_str: str = "") -> str:
     arch = state.get("pose_archetype", "")
     if arch == "sitting_tilted_v":
-        templates = _sitting_tilted_v_templates(state)
-        chosen = state.get("sitting_tilted_v_choice", "")
-    elif arch == "sitting_thigh_lift":
+        return _compile_tilted_v_from_dimensions(state, toe_str)
+    if arch == "sitting_thigh_lift":
         templates = _sitting_thigh_lift_templates(state)
         chosen = state.get("sitting_thigh_lift_choice", "")
     elif arch == "sitting_leg_lift":
@@ -15716,6 +15811,10 @@ NODE_BUILDERS = {
     "sitting_tilted_v_side": _build_sitting_tilted_v_side_node,
     "sitting_tilted_v_width": _build_sitting_tilted_v_width_node,
     "sitting_tilted_v_detail": _build_sitting_tilted_v_detail_node,
+    "sitting_tilted_v_thigh": _build_sitting_tilted_v_thigh_node,
+    "sitting_tilted_v_direction": _build_sitting_tilted_v_direction_node,
+    "sitting_tilted_v_lower": _build_sitting_tilted_v_lower_node,
+    "sitting_tilted_v_lower_direction": _build_sitting_tilted_v_lower_direction_node,
     "sitting_tilted_v_feet": _build_sitting_tilted_v_feet_node,
     "sitting_knee_rotation": _build_sitting_knee_rotation_node,
     "sitting_knee_rotation_tier": _build_sitting_knee_rotation_tier_node,
@@ -16584,9 +16683,23 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
         return "sitting_tilted_v_width"
 
     if current_node_id == "sitting_tilted_v_width":
+        return "sitting_tilted_v_thigh"
+
+    if current_node_id == "sitting_tilted_v_thigh":
+        return "sitting_tilted_v_direction"
+
+    if current_node_id == "sitting_tilted_v_direction":
         return "sitting_tilted_v_detail"
 
     if current_node_id == "sitting_tilted_v_detail":
+        if compute_visibility_flags(state)["knees_visible"]:
+            return "sitting_tilted_v_lower_direction"
+        return _resolve_sitting_post_leg_entry(state)
+
+    if current_node_id == "sitting_tilted_v_lower_direction":
+        return "sitting_tilted_v_lower"
+
+    if current_node_id == "sitting_tilted_v_lower":
         return _resolve_sitting_post_leg_entry(state)
 
     if current_node_id == "sitting_tilted_v_feet":
@@ -17781,4 +17894,4 @@ def compile_all_fields(state: dict) -> dict:
     result["formatted_text"] = "\n".join(lines)
     import group
     return finalize_caption(state, group.apply_caption(state, result))
-    
+

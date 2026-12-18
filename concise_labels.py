@@ -114,7 +114,11 @@ _NODE_HEADERS: dict[str, tuple[str, str | None]] = {
     "sitting_perch_sit_detail": ("Seated Perch-Sit — Legs", "Leg width, knee bend, and shin angle:"),
     "sitting_tilted_v_side": ("Seated Tilted V — Raised Leg", "Which leg is angled upward?"),
     "sitting_tilted_v_width": ("Seated Tilted V — Spread Width", "How wide apart are the legs?"),
-    "sitting_tilted_v_detail": ("Seated Tilted V — Legs", "Raised-shin angle and lower-leg fold:"),
+    "sitting_tilted_v_detail": ("Seated Tilted V — Raised Shin", "Raised-leg shin angle:"),
+    "sitting_tilted_v_thigh": ("Seated Tilted V — Raised Thigh Angle", "Raised-thigh angle:"),
+    "sitting_tilted_v_direction": ("Seated Tilted V — Thigh Direction", "Raised-thigh direction:",),
+    "sitting_tilted_v_lower_direction": ("Seated Tilted V — Lower Thigh Direction", "Lower-thigh direction:"),
+    "sitting_tilted_v_lower": ("Seated Tilted V — Lower Leg", "Lower-leg fold:"),
     "sitting_tilted_v_feet": ("Seated Tilted V — Feet", "Foot spacing:"),
     "sitting_knee_rotation": ("Sitting — Knee Rotation", "Inward / outward knee rotation:"),
     "sitting_knee_rotation_tier": ("Sitting — Knee Rotation Degree", "Strength of knee rotation:"),
@@ -494,7 +498,15 @@ def _concise_silent(node_id: str, label: str, state: dict) -> str:
     if node_id == "sitting_knee_pop_detail":
         return "Bent upward (shin vertical); other extended straight (default)"
     if node_id == "sitting_tilted_v_detail":
-        return "Raised shin vertical; lower shin level (default)"
+        return "Vertical"
+    if node_id == "sitting_tilted_v_thigh":
+        return "Upward"
+    if node_id == "sitting_tilted_v_direction":
+        return "Outward"
+    if node_id == "sitting_tilted_v_lower_direction":
+        return "Outward"
+    if node_id == "sitting_tilted_v_lower":
+        return "Level"
     if "silent / n/a" in low:
         return "🔇 Silent / N/A"
     if "shin not visible" in low or "shins not visible" in low:

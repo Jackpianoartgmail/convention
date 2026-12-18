@@ -253,8 +253,16 @@ def _build_silent_updates(node_id: str, state: Dict[str, Any]) -> Dict[str, Any]
         u["sitting_tilted_v_side"] = "unspecified"
     elif node_id == "sitting_tilted_v_width":
         u["sitting_tilted_v_width"] = "wide"
+    elif node_id == "sitting_tilted_v_thigh":
+        u["sitting_tilted_v_thigh_pitch"] = "upward"
+    elif node_id == "sitting_tilted_v_direction":
+        u["sitting_tilted_v_thigh_direction"] = "outward"
     elif node_id == "sitting_tilted_v_detail":
-        u["sitting_tilted_v_choice"] = ""
+        u["sitting_tilted_v_shin_angle"] = "vertical"
+    elif node_id == "sitting_tilted_v_lower_direction":
+        u["sitting_tilted_v_lower_direction"] = "outward"
+    elif node_id == "sitting_tilted_v_lower":
+        u["sitting_tilted_v_lower_fold"] = "level"
     elif node_id == "sitting_tilted_v_feet":
         u["sitting_tilted_v_feet"] = "none"
     elif node_id == "sitting_knee_rotation":
