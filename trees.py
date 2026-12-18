@@ -11792,9 +11792,9 @@ def _build_sitting_m_spread_width_node(state: dict) -> dict:
                 "updates": {"sitting_m_spread_width": "wide"},
             },
             {
-                "id": "m_width_apart",
-                "label": "Apart",
-                "updates": {"sitting_m_spread_width": "apart"},
+                "id": "m_width_moderate",
+                "label": "Moderately apart",
+                "updates": {"sitting_m_spread_width": "moderately_apart"},
             },
             {
                 "id": "m_width_full",
@@ -11840,7 +11840,8 @@ def _build_sitting_m_spread_dimension_node(node_id: str, state: dict) -> dict:
 
 
 def _compile_sitting_m_spread_dimensions(state: dict, toe_str: str = "") -> str:
-    width = {"apart": "spread apart", "wide": "spread wide apart", "full": "spread fully apart"}.get(
+    width = {"moderately_apart": "spread moderately apart", "apart": "spread moderately apart",
+             "wide": "spread wide apart", "full": "spread fully apart"}.get(
         state.get("sitting_m_spread_width", "wide"), "spread wide apart")
     pitch = {"upward": "angled upward", "steep_upward": "angled steeply upward",
              "drawn_up": "drawn up toward the chest"}.get(state.get("sitting_m_spread_thigh_pitch", "upward"), "angled upward")
@@ -11877,7 +11878,8 @@ def _sitting_m_spread_templates(state: dict) -> list[tuple[str, str, str]]:
     vis = compute_visibility_flags(state)
     width = state.get("sitting_m_spread_width", "wide")
     sp_txt, out_txt = {
-        "apart": ("spread apart", " and outward"),
+        "moderately_apart": ("spread moderately apart", " and outward"),
+        "apart": ("spread moderately apart", " and outward"),
         "wide": ("spread wide apart", " and outward"),
         "full": ("spread fully apart", " and sharply outward"),
     }.get(width, ("spread wide apart", " and outward"))

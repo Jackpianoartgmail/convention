@@ -47,7 +47,11 @@ class SittingMSpreadWorkflowTests(unittest.TestCase):
     def test_rendered_width_labels_are_short_and_discriminative(self):
         node = app.get_tab_node("pose", "sitting_m_spread_width", self.state())
         self.assertEqual([o["label"] for o in node["options"]],
-                         ["Wide apart (default)", "Apart", "Fully apart"])
+                         ["Wide apart (default)", "Moderately apart", "Fully apart"])
+        self.assertNotIn("Apart", [o["label"] for o in node["options"]])
+        moderate = next(o for o in node["options"] if o["id"] == "m_width_moderate")
+        self.assertEqual({k: v for k, v in moderate["updates"].items() if not k.startswith("_")},
+                         {"sitting_m_spread_width": "moderately_apart"})
 
     def test_full_flow_preserves_choices_and_compiles_caption(self):
         state = self.state()

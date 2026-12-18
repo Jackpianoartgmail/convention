@@ -353,7 +353,7 @@ _EXACT_BY_ID: dict[str, str] = {
     "generic_width_slight": "Slightly apart",
     "generic_width_moderate": "Moderately apart",
     "generic_width_wide": "Wide apart",
-    "m_width_apart": "Apart (moderate)",
+    "m_width_moderate": "Moderately apart",
     "m_width_full": "Fully apart (~180°)",
     "tilted_v_width_apart": "Apart (moderate)",
     "tilted_v_width_full": "Fully apart (~180°)",
@@ -862,7 +862,7 @@ def _concise_bucket_label(tab: str, node_id: str, node: dict, opt: dict, state: 
         return {"moderately_apart": "Moderately apart", "wide_apart": "Wide apart",
                 "fully_apart": "Fully apart"}.get(oid, _cap(raw_label))
     if node_id == "sitting_m_spread_width":
-        return {"m_width_apart": "Apart", "m_width_full": "Fully apart"}.get(oid, _cap(raw_label))
+        return {"m_width_moderate": "Moderately apart", "m_width_full": "Fully apart"}.get(oid, _cap(raw_label))
 
     if oid.startswith("seated_group__"):
         return _concise_seated_tier(node_id, node.get("prompt", ""), oid, raw_label, opt.get("display_label"))
