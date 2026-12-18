@@ -146,11 +146,9 @@ def _opening(bucket, origin):
 def _module(bucket):
     ident = _identity(bucket)
     for prefix, label in (
-        ('ltuck_neutral_', 'Neutral — thigh approximately perpendicular to pelvis'),
-        ('ltuck_slightly_extended_', 'Slightly extended — subtle bend at pelvis'),
-        ('ltuck_fully_extended_', 'Fully extended — thigh in-line with torso'),
-        ('ltuck_slightly_folded_', 'Slightly folded toward torso'),
-        ('ltuck_deeply_folded_', 'Deeply folded toward torso'),
+        ('ltuck_slightly_folded_', 'Slightly folded — thigh angled away along support'),
+        ('ltuck_moderately_folded_', 'Moderately folded — thigh approximately perpendicular to pelvis'),
+        ('ltuck_sharply_folded_', 'Sharply folded — thigh drawn up toward torso'),
     ):
         if ident.startswith(prefix):
             return label
