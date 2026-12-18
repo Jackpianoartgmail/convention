@@ -11002,7 +11002,7 @@ def _sitting_thigh_lift_templates(state: dict) -> list[tuple[str, str, str]]:
             (
                 "thlift_single_drawn_other_bent",
                 f"{lifted_leg.capitalize()} drawn up toward torso; {other_leg} seated standard",
-                f"Asymmetrical; {lifted_leg} is sharply bent with {lifted_thigh} drawn up toward the torso, while {other_leg} is bent with {other_thigh} level and {other_shin} vertical__TOE_PROP__.",
+                f"Asymmetrical; {lifted_leg} is sharply bent with {lifted_thigh} drawn up towards the torso, while {other_leg} is bent with {other_thigh} level and {other_shin} vertical__TOE_PROP__.",
             ),
             (
                 "thlift_single_fwd_other_bent",
@@ -11017,7 +11017,7 @@ def _sitting_thigh_lift_templates(state: dict) -> list[tuple[str, str, str]]:
             (
                 "thlift_single_drawn_other_ext",
                 f"{lifted_leg.capitalize()} drawn up toward torso; {other_leg} extended forward on the {surf_noun}",
-                f"Asymmetrical; {lifted_leg} is sharply bent with {lifted_thigh} drawn up toward the torso, while {other_leg} is extended forward on the {surf_noun}__TOE_PROP__.",
+                f"Asymmetrical; {lifted_leg} is sharply bent with {lifted_thigh} drawn up towards the torso, while {other_leg} is extended forward on the {surf_noun}__TOE_PROP__.",
             ),
         ]
     return [
@@ -11029,7 +11029,7 @@ def _sitting_thigh_lift_templates(state: dict) -> list[tuple[str, str, str]]:
         (
             "thlift_both_together_drawn",
             "Held together and sharply bent — thighs drawn up toward torso, shins angled downward",
-            "The legs are held together and sharply bent, with the thighs drawn up toward the torso and the shins angled downward__TOE_PROP__.",
+            "The legs are held together and sharply bent, with the thighs drawn up towards the torso and the shins angled downward__TOE_PROP__.",
         ),
         (
             "thlift_both_together_fwd",
@@ -11044,7 +11044,7 @@ def _sitting_thigh_lift_templates(state: dict) -> list[tuple[str, str, str]]:
         (
             "thlift_both_hip_drawn",
             "At hip width and sharply bent — thighs drawn up toward torso, shins angled downward",
-            "The legs are at hip width and sharply bent, with the thighs drawn up toward the torso and the shins angled downward__TOE_PROP__.",
+            "The legs are at hip width and sharply bent, with the thighs drawn up towards the torso and the shins angled downward__TOE_PROP__.",
         ),
         (
             "thlift_both_spread_vert",
@@ -11140,7 +11140,7 @@ def _compile_sitting_thigh_lift_dimensions(state: dict, toe_str: str = "") -> st
     lifted_leg = f"the {side} leg" if side in pair else "one leg"
     knees_visible = compute_visibility_flags(state)["knees_visible"]
     angle = {"slight_up": "slightly upward", "moderate_up": "moderately upward",
-             "steep_up": "steeply upward", "drawn_toward_torso": "drawn toward the torso"}.get(
+             "steep_up": "steeply upward", "drawn_toward_torso": "drawn towards the torso"}.get(
                  state.get("sitting_thigh_lift_angle", "moderate_up"), "moderately upward")
     bend = {"slightly_bent": "slightly bent", "moderately_bent": "moderately bent", "sharply_bent": "sharply bent"}.get(
         state.get("sitting_thigh_lift_bend", "sharply_bent"), "sharply bent")
@@ -11148,7 +11148,7 @@ def _compile_sitting_thigh_lift_dimensions(state: dict, toe_str: str = "") -> st
         state.get("sitting_thigh_lift_shin", "vertical"), "vertical")
     if cnt == "single":
         other = pair[1] if side == pair[0] else pair[0] if side == pair[1] else "other"
-        angle_phrase = "drawn up toward the torso" if angle == "drawn toward the torso" else f"angled {angle}"
+        angle_phrase = "drawn up towards the torso" if angle == "drawn towards the torso" else f"angled {angle}"
         direction = " and angled outward" if state.get("sitting_thigh_lift_direction") == "outward" else ""
         if knees_visible:
             phrase = f"Asymmetrical; {lifted_leg} is {bend}, with {lifted} {angle_phrase}{direction} and its shin {shin}"
@@ -11178,8 +11178,8 @@ def _compile_sitting_thigh_lift_dimensions(state: dict, toe_str: str = "") -> st
     spacing = {"together": "held together", "hip_width": "at hip width", "spread": "spread apart"}.get(
         state.get("sitting_thigh_lift_spacing", "together"), "held together")
     thigh_phrase = (
-        "the thighs drawn up toward the torso"
-        if angle == "drawn toward the torso" else f"the thighs angled {angle}"
+        "the thighs drawn up towards the torso"
+        if angle == "drawn towards the torso" else f"the thighs angled {angle}"
     )
     if state.get("sitting_thigh_lift_direction") == "outward":
         thigh_phrase += " and outward"
@@ -13523,10 +13523,10 @@ def _append_sitting_foot_stance(state: dict, clause: str) -> str:
 
 def _build_sitting_half_tuck_thigh_angle_node(state: dict) -> dict:
     return {"id": "sitting_half_tuck_thigh_angle", "title": "Half-Tuck — Lower Thigh Fold",
-            "prompt": "The upper leg stays extended along the support. Choose how the lower thigh folds toward the torso:", "options": [
-        {"id": "half_tuck_thigh_slightly_folded", "label": "Slightly folded and angled away along the support", "updates": {"sitting_half_tuck_thigh_angle": "slightly_folded"}},
-        {"id": "half_tuck_thigh_moderately_folded", "label": "Moderately folded; approximately perpendicular to the pelvis", "updates": {"sitting_half_tuck_thigh_angle": "moderately_folded"}},
-        {"id": "half_tuck_thigh_sharply_folded", "label": "Sharply folded and drawn up toward the torso", "updates": {"sitting_half_tuck_thigh_angle": "sharply_folded"}},
+            "prompt": f"The upper leg stays extended along the {_sitting_crossed_surface_noun(state)}. Choose how the lower thigh folds towards the torso:", "options": [
+        {"id": "half_tuck_thigh_slightly_folded", "label": f"Slightly folded upwards towards the pelvis; resting along the {_sitting_crossed_surface_noun(state)}", "updates": {"sitting_half_tuck_thigh_angle": "slightly_folded"}},
+        {"id": "half_tuck_thigh_moderately_folded", "label": "Moderately folded upwards and approximately perpendicular to the pelvis", "updates": {"sitting_half_tuck_thigh_angle": "moderately_folded"}},
+        {"id": "half_tuck_thigh_drawn_up", "label": "Drawn upwards towards the torso", "updates": {"sitting_half_tuck_thigh_angle": "drawn_up"}},
     ]}
 
 
@@ -13572,19 +13572,21 @@ def _build_sitting_half_tuck_shin_visibility_node(state: dict) -> dict:
 
 def _compile_sitting_half_tuck_legs(state: dict) -> str:
     raw_angle = state.get("sitting_half_tuck_thigh_angle", "moderately_folded")
+    support = _sitting_crossed_surface_noun(state)
     angle = {
-        "slightly_folded": "slightly folded and angled away from the torso along the support",
-        "moderately_folded": "moderately folded and approximately perpendicular to the pelvis",
-        "sharply_folded": "sharply folded and drawn up toward the torso",
-        # Interpret pre-refactor saved values through the closest new tier.
-        "downward": "slightly folded and angled away from the torso along the support",
-        "level": "moderately folded and approximately perpendicular to the pelvis",
-        "upward": "sharply folded and drawn up toward the torso",
-    }.get(raw_angle, "moderately folded and approximately perpendicular to the pelvis")
+        "slightly_folded": f"slightly folded upwards towards the pelvis and resting along the {support}",
+        "moderately_folded": "moderately folded upwards and approximately perpendicular to the pelvis",
+        "drawn_up": "drawn upwards towards the torso",
+        # Interpret values from both previous tier revisions in saved workspaces.
+        "downward": f"slightly folded upwards towards the pelvis and resting along the {support}",
+        "level": "moderately folded upwards and approximately perpendicular to the pelvis",
+        "upward": "drawn upwards towards the torso",
+        "sharply_folded": "drawn upwards towards the torso",
+    }.get(raw_angle, "moderately folded upwards and approximately perpendicular to the pelvis")
     bend = {"moderate": "moderately bent", "sharp": "sharply bent", "folded": "tightly folded"}.get(
         state.get("sitting_half_tuck_knee_bend", "moderate"), "moderately bent")
     vis = compute_visibility_flags(state)
-    caption = (f"The legs are asymmetrical: the upper leg is extended along the support, "
+    caption = (f"The legs are asymmetrical: the upper leg is extended along the {support}, "
                f"while the lower thigh is {angle}")
     if vis["knees_visible"]:
         caption += f", and its knee is {bend}"
@@ -13595,7 +13597,7 @@ def _compile_sitting_half_tuck_legs(state: dict) -> str:
             direction = state.get("sitting_half_tuck_shin_angle", "level")
             degree = state.get("sitting_half_tuck_shin_degree", "moderately")
             if direction in ("level", "vertical"):
-                shin = "vertical" if direction == "vertical" or state.get("sitting_surface_type") == "raised_surface" else "level along the support"
+                shin = "vertical" if direction == "vertical" or state.get("sitting_surface_type") == "raised_surface" else f"level along the {support}"
             elif direction == "backward":
                 shin = {"slightly": "angled slightly backward", "moderately": "angled moderately backward",
                         "sharply": "sharply folded backward", "sharply_folded": "sharply folded backward"}.get(degree, "angled moderately backward")
@@ -13613,7 +13615,8 @@ def _build_sitting_leg_details_node(state: dict) -> dict:
     pair_labels = get_leg_pair_labels(state)
     archetype = state.get("pose_archetype", "sitting_standard")
     surf_type = state.get("sitting_surface_type", "floor")
-    surf_noun = "raised surface" if surf_type == "raised_surface" else "ground"
+    surf_noun = (_sitting_crossed_surface_noun(state) if archetype == "sitting_l_tuck"
+                 else "raised surface" if surf_type == "raised_surface" else "ground")
     # Do not bundle or restrict downward thigh pitches by surface or rear-braced archetype:
     # seated subjects on slopes, steps, cropped/unnamed seats, or rear-braced poses can still angle thighs downward.
     can_lower_thigh = True
@@ -13760,15 +13763,15 @@ def _build_sitting_leg_details_node(state: dict) -> dict:
     # 5. Seated L-Tuck (Upright or Semi-Reclined)
     elif archetype == "sitting_l_tuck":
         for tier_id, tier_txt in [
-            ("slightly_folded", "slightly folded and angled away from the torso along the support"),
-            ("moderately_folded", "moderately folded and approximately perpendicular to the pelvis"),
-            ("sharply_folded", "sharply folded and drawn up toward the torso"),
+            ("slightly_folded", f"slightly folded upwards towards the pelvis and resting along the {surf_noun}"),
+            ("moderately_folded", "moderately folded upwards and approximately perpendicular to the pelvis"),
+            ("drawn_up", "drawn upwards towards the torso"),
         ]:
             # State 1: Flush Stacked, State 2: Overlapped, State 3: Offset, State 4: Staggered (mod), State 5: Staggered (wide)
             stack_templates = [
                 (
                     "flush",
-                    f"The legs are held together and bent at the knees, with the thighs {tier_txt} and the shins held roughly horizontal along the ground.",
+                    f"The legs are held together and bent at the knees, with the thighs {tier_txt} and the shins held roughly horizontal along the {surf_noun}.",
                 ),
                 (
                     "flush_tucked",
@@ -13776,23 +13779,23 @@ def _build_sitting_leg_details_node(state: dict) -> dict:
                 ),
                 (
                     "overlapped",
-                    f"The legs are partially overlapped and bent at the knees, with the thighs {tier_txt} and the shins held roughly horizontal along the ground.",
+                    f"The legs are partially overlapped and bent at the knees, with the thighs {tier_txt} and the shins held roughly horizontal along the {surf_noun}.",
                 ),
                 (
                     "offset_higher",
-                    f"The legs are bent at the knees, with the thighs {tier_txt} and the upper leg raised slightly higher than the lower leg, with the shins held roughly horizontal along the ground.",
+                    f"The legs are bent at the knees, with the thighs {tier_txt} and the upper leg raised slightly higher than the lower leg, with the shins held roughly horizontal along the {surf_noun}.",
                 ),
                 (
                     "offset_fwd",
-                    f"The legs are bent at the knees, with the thighs {tier_txt} and the upper leg shifted slightly forward of the lower leg, with the shins held roughly horizontal along the ground.",
+                    f"The legs are bent at the knees, with the thighs {tier_txt} and the upper leg shifted slightly forward of the lower leg, with the shins held roughly horizontal along the {surf_noun}.",
                 ),
                 (
                     "stagger_mod",
-                    f"The legs are staggered and bent at the knees, with the thighs {tier_txt} and the upper leg shifted forward of the lower leg, with the shins held roughly horizontal along the ground.",
+                    f"The legs are staggered and bent at the knees, with the thighs {tier_txt} and the upper leg shifted forward of the lower leg, with the shins held roughly horizontal along the {surf_noun}.",
                 ),
                 (
                     "stagger_wide",
-                    f"The legs are widely staggered and bent at the knees, with the upper thigh drawn up toward the chest and the lower thigh perpendicular to the torso along the {surf_noun}, with the shins held roughly horizontal along the ground.",
+                    f"The legs are widely staggered and bent at the knees, with the upper thigh drawn up toward the chest and the lower thigh perpendicular to the torso along the {surf_noun}, with the shins held roughly horizontal along the {surf_noun}.",
                 ),
             ]
             for st_id, clause in stack_templates:
@@ -13822,8 +13825,8 @@ def _build_sitting_leg_details_node(state: dict) -> dict:
             ("t1_str", "raised, with the thigh angled upward and the shin extended upward"),
             ("t2_str", "raised, with the thigh angled steeply upward and the shin extended upward"),
             ("t3_str", "raised, with the thigh raised vertically and the shin vertical in the air"),
-            ("t4_str", "raised, with the thigh angled steeply upward toward the torso and the shin extended upward"),
-            ("t4_fwd_bent", "raised and bent at the knee, with the thigh angled forward and steeply upward toward the torso and the shin angled upward"),
+            ("t4_str", "raised, with the thigh angled steeply upward towards the torso and the shin extended upward"),
+            ("t4_fwd_bent", "raised and bent at the knee, with the thigh angled forward and steeply upward towards the torso and the shin angled upward"),
             ("t2_bent_lvl", "raised and bent at the knee, with the thigh angled steeply upward and the shin level in the air"),
             ("t5_chest", "raised and bent at the knee, with the thigh drawn up against the side of the chest and the shin vertical"),
         ]:
@@ -14326,14 +14329,14 @@ def _build_sitting_leg_details_node(state: dict) -> dict:
     if archetype == "sitting_l_tuck" and can_lower_thigh:
         # Preserve the side-stack and the other thigh's original L-tuck axis
         # while independently choosing the pitch of either staggered thigh.
-        for tier_id, other_pitch in (("slightly_folded", "slightly folded and angled away from the torso along the support"),
-                                     ("moderately_folded", "moderately folded and approximately perpendicular to the pelvis"),
-                                     ("sharply_folded", "sharply folded and drawn up toward the torso")):
+        for tier_id, other_pitch in (("slightly_folded", f"slightly folded upwards towards the pelvis and resting along the {surf_noun}"),
+                                     ("moderately_folded", "moderately folded upwards and approximately perpendicular to the pelvis"),
+                                     ("drawn_up", "drawn upwards towards the torso")):
             for target, other in (("upper", "lower"), ("lower", "upper")):
                 for pitch_id, pitch in (("mild_down", "angled mildly downwards"),
                                         ("down", "angled downwards towards the ground")):
                     knee = " and bent at the knees" if vis["knees_visible"] else ""
-                    shin = ", with the shins held roughly horizontal along the ground" if shins_visible else ""
+                    shin = f", with the shins held roughly horizontal along the {surf_noun}" if shins_visible else ""
                     clause = (f"The legs are staggered{knee}, with the upper leg shifted forward of the lower leg, "
                               f"the {target} thigh {pitch} and the {other} thigh {other_pitch}{shin}.")
                     options.append({"id": f"ltuck_{tier_id}_stagger_{target}_{pitch_id}",
@@ -14344,7 +14347,7 @@ def _build_sitting_leg_details_node(state: dict) -> dict:
                 upper_pitch = pitch if target == "upper" else "drawn up toward the chest"
                 lower_pitch = pitch if target == "lower" else f"perpendicular to the torso along the {surf_noun}"
                 knee = " and bent at the knees" if vis["knees_visible"] else ""
-                shin = ", with the shins held roughly horizontal along the ground" if shins_visible else ""
+                shin = f", with the shins held roughly horizontal along the {surf_noun}" if shins_visible else ""
                 clause = (f"The legs are widely staggered{knee}, with the upper thigh {upper_pitch} "
                           f"and the lower thigh {lower_pitch}{shin}.")
                 options.append({"id": f"ltuck_stagger_wide_{target}_{pitch_id}",
@@ -15455,8 +15458,8 @@ def _build_lying_on_side_leg_details_node(state: dict) -> dict:
                 ("t1", "angled upward"),
                 ("t2", "angled steeply upward"),
                 ("t3", "raised vertically"),
-                ("t4", "angled steeply upward toward the torso"),
-                ("t4_fwd", "angled forward and steeply upward toward the torso"),
+                ("t4", "angled steeply upward towards the torso"),
+                ("t4_fwd", "angled forward and steeply upward towards the torso"),
                 ("t5", "drawn up against the side of the chest"),
             ]:
                 for low_id, low_txt in [
@@ -15483,8 +15486,8 @@ def _build_lying_on_side_leg_details_node(state: dict) -> dict:
                 ("t2_bent", "raised and bent at the knee, with the thigh angled steeply upward and the shin level in the air"),
                 ("t3_str", "raised, with the thigh raised vertically and the shin vertical in the air"),
                 ("t3_bent", "raised and bent at the knee, with the thigh raised vertically and the shin angled downward"),
-                ("t4_str", "raised, with the thigh angled steeply upward toward the torso and the shin extended upward"),
-                ("t4_fwd_bent", "raised and bent at the knee, with the thigh angled forward and steeply upward toward the torso and the shin angled upward"),
+                ("t4_str", "raised, with the thigh angled steeply upward towards the torso and the shin extended upward"),
+                ("t4_fwd_bent", "raised and bent at the knee, with the thigh angled forward and steeply upward towards the torso and the shin angled upward"),
                 ("t5_chest", "raised and bent at the knee, with the thigh drawn up against the side of the chest and the shin vertical"),
             ]:
                 for low_id, low_txt in [

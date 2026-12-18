@@ -21,9 +21,9 @@ class SittingLTuckWorkflowTests(unittest.TestCase):
         options = [o for o in node["options"] if o["id"].startswith("ltuck_")]
         labels = [o["label"] for o in options]
         for phrase in (
-            "slightly folded and angled away from the torso along the support",
-            "moderately folded and approximately perpendicular to the pelvis",
-            "sharply folded and drawn up toward the torso",
+            "slightly folded upwards towards the pelvis and resting along the ground",
+            "moderately folded upwards and approximately perpendicular to the pelvis",
+            "drawn upwards towards the torso",
         ):
             with self.subTest(phrase=phrase):
                 self.assertTrue(any(phrase in label for label in labels), phrase)
@@ -35,10 +35,21 @@ class SittingLTuckWorkflowTests(unittest.TestCase):
         tier_node = app.get_tab_node("pose", "seated_leg_tier__sitting_leg_details__1", state)
         display_buckets = tier_node.get("ui_buckets") or tier_node.get("buckets") or []
         display_labels = [o.get("display_label", "") for o in display_buckets]
-        for label in ("Slightly folded — thigh angled away along support",
-                      "Moderately folded — thigh approximately perpendicular to pelvis",
-                      "Sharply folded — thigh drawn up toward torso"):
+        for label in ("Slightly folded upwards towards the pelvis",
+                      "Moderately folded upwards — thigh approximately perpendicular to the pelvis",
+                      "Drawn upwards towards the torso"):
             self.assertIn(label, display_labels)
+
+    def test_selected_support_surface_is_named_in_thigh_and_shin_clauses(self):
+        table_state = {**self.state(), "sitting_surface_type": "raised_surface",
+                       "support_surface_sitting_surface": "table"}
+        node = app.get_tab_node("pose", "sitting_leg_details", table_state)
+        low_tier = next(o for o in node["options"] if o["id"] == "ltuck_slightly_folded_flush")
+        self.assertIn("resting along the table", low_tier["label"])
+        table_state.update(low_tier["updates"])
+        caption = trees.compile_all_fields(table_state)["LEG CONFIGURATION"]
+        self.assertIn("resting along the table", caption)
+        self.assertIn("shins held roughly horizontal along the table", caption)
 
     def test_selected_tier_survives_into_caption(self):
         state = self.state()

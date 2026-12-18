@@ -145,7 +145,7 @@ class SittingThighLiftWorkflowTests(unittest.TestCase):
             sitting_thigh_lift_other_shin_degree="sharply_folded_backward",
         ))
         self.assertIn("left leg is sharply bent", single)
-        self.assertIn("left thigh drawn up toward the torso", single)
+        self.assertIn("left thigh drawn up towards the torso", single)
         self.assertIn("right thigh is level and the right shin is sharply folded backward", single)
         self.assertNotIn("left shin", single)
 

@@ -830,10 +830,10 @@ def _concise_bucket_label(tab: str, node_id: str, node: dict, opt: dict, state: 
         return _concise_silent(node_id, raw_label, state)
 
     if node_id == "sitting_leg_details" and oid.startswith("ltuck_"):
-        match = re.match(r"ltuck_(slightly_folded|moderately_folded|sharply_folded)_(.+)$", oid)
+        match = re.match(r"ltuck_(slightly_folded|moderately_folded|drawn_up)_(.+)$", oid)
         if match:
-            tiers = {"slightly_folded": "Slightly folded", "moderately_folded": "Moderately folded",
-                     "sharply_folded": "Sharply folded"}
+            tiers = {"slightly_folded": "Slightly folded upward", "moderately_folded": "Moderately folded upward",
+                     "drawn_up": "Drawn upward"}
             patterns = {"flush": "Stacked", "flush_tucked": "Tucked", "overlapped": "Overlapped",
                         "offset_higher": "Offset higher", "offset_fwd": "Offset forward",
                         "stagger_mod": "Moderate stagger", "stagger_wide": "Wide stagger"}

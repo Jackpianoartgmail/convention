@@ -43,14 +43,14 @@ class SittingHalfTuckWorkflowTests(unittest.TestCase):
                 self.assertEqual(keys, {owner}, (node_id, option["id"]))
 
         thigh = app.get_tab_node("pose", "sitting_half_tuck_thigh_angle", self.state())
-        self.assertIn("upper leg stays extended", thigh["prompt"])
+        self.assertIn("upper leg stays extended along the ground", thigh["prompt"])
         thigh_options = [o for o in thigh["options"] if o["id"] != "__silent_default__"]
         self.assertEqual([o["updates"]["sitting_half_tuck_thigh_angle"] for o in thigh_options],
-                         ["slightly_folded", "moderately_folded", "sharply_folded"])
+                         ["slightly_folded", "moderately_folded", "drawn_up"])
         self.assertEqual([o["label"] for o in thigh_options], [
-            "Slightly folded and angled away along the support",
-            "Moderately folded; approximately perpendicular to the pelvis",
-            "Sharply folded and drawn up toward the torso",
+            "Slightly folded upwards towards the pelvis; resting along the ground",
+            "Moderately folded upwards and approximately perpendicular to the pelvis",
+            "Drawn upwards towards the torso",
         ])
         knee = app.get_tab_node("pose", "sitting_half_tuck_knee_bend", self.state())
         labels = [o["label"] for o in knee["options"] if o["id"] != "__silent_default__"]
@@ -82,11 +82,22 @@ class SittingHalfTuckWorkflowTests(unittest.TestCase):
         self.assertNotIn("knee", cropped_caption)
         self.assertNotIn("shin", cropped_caption)
 
+    def test_selected_support_surface_is_named_in_half_tuck(self):
+        table = self.state(sitting_surface_type="raised_surface",
+                           support_surface_sitting_surface="table",
+                           sitting_half_tuck_thigh_angle="slightly_folded")
+        node = app.get_tab_node("pose", "sitting_half_tuck_thigh_angle", table)
+        low = next(o for o in node["options"] if o["id"] == "half_tuck_thigh_slightly_folded")
+        self.assertIn("resting along the table", low["label"])
+        caption = trees._compile_sitting_half_tuck_legs(table)
+        self.assertIn("upper leg is extended along the table", caption)
+        self.assertIn("resting along the table", caption)
+
     def test_legacy_lower_thigh_values_map_to_closest_fold_tier(self):
         cases = {
-            "downward": "slightly folded and angled away",
-            "level": "moderately folded and approximately perpendicular",
-            "upward": "sharply folded and drawn up",
+            "downward": "slightly folded upwards towards the pelvis",
+            "level": "moderately folded upwards and approximately perpendicular",
+            "upward": "drawn upwards towards the torso",
         }
         for old_value, phrase in cases.items():
             with self.subTest(old_value=old_value):
@@ -113,8 +124,8 @@ class SittingHalfTuckWorkflowTests(unittest.TestCase):
         )
         caption = trees.compile_all_fields(s)["LEG CONFIGURATION"]
         self.assertIn("asymmetrical", caption)
-        self.assertIn("upper leg is extended along the support", caption)
-        self.assertIn("lower thigh is sharply folded and drawn up toward the torso", caption)
+        self.assertIn("upper leg is extended along the ground", caption)
+        self.assertIn("lower thigh is drawn upwards towards the torso", caption)
         self.assertIn("its knee is sharply bent", caption)
         self.assertIn("its shin is sharply folded backward", caption)
 
