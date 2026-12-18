@@ -159,7 +159,8 @@ _NODE_HEADERS: dict[str, tuple[str, str | None]] = {
     "torso_support_arm_target": ("Arm Support — Placement / Target", "Where the braced limb(s) make contact:"),
     "torso_slouch_arch": ("Torso — Slouch & Lumbar Arch", "Spine slouch or lower-back arch:"),
     "torso_chest_and_twist": ("Torso — Upper Chest & Twist", "Decoupled chest pitch and axial twist:"),
-    "shoulder_tilt": ("Shoulders — Tilt & Rotation", "Lower-shoulder side:"),
+    "shoulder_tilt": ("Shoulder Tilt", "Lower-shoulder side:"),
+    "shoulder_rotation": ("Upper Torso — Camera-Relative Rotation", "Rotation relative to the model’s underlying body orientation:"),
     "pelvis_orientation": ("Pelvis — Orientation", "Select base pelvic family:"),
 
     # Production

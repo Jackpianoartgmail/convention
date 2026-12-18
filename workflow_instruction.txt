@@ -191,3 +191,64 @@ TILTED V REFERENCE STATUS / FOLLOW-UP
 The initial Tilted V correction replaced the bundled `sitting_tilted_v_choice` path with independent width, raised-thigh pitch, raised-thigh direction, raised-shin direction, lower-thigh direction, and lower-leg fold state fields. Its caption compiler composes the complete bilateral description from these fields, and tests cover separate update ownership plus cropped-shin behavior.
 
 Do not treat this as a finished gold standard without follow-up: raised-shin Forward/Backward are currently un-tiered. Inspect the generated workflow and add an independent shin-angle degree step if the pose set supports meaningful angle amounts. The user also requested a later distinct “thigh open or not” decision; define and add it as a separate state/node dimension rather than encoding it in spread width or thigh direction. Re-run the Tilted V cross-product and complete-caption tests after those additions.
+
+9. PRESERVE EXISTING ANATOMICAL RESOLUTION AND TIER CONVENTIONS
+
+The application has established conventions for representing anatomical variation. These are part of the intended design and must not be simplified or discarded during refactoring.
+
+In particular:
+
+- Preserve existing three-tier systems wherever the underlying visual dimension supports them.
+- A directional decision (forward/backward, upward/downward, inward/outward) must remain separate from its magnitude.
+- Where three meaningful degrees exist, retain all three. Do not replace them with a binary direction choice.
+- Inspect existing tier generators, drawings, option groupings and caption conventions before implementing a replacement.
+- Reuse established tiering patterns rather than inventing a simplified alternative.
+
+A dimension is not complete merely because its direction is selectable. Its meaningful degree of variation must also be represented.
+
+If an existing family has a three-tier system, preserve its full resolution unless there is a documented anatomical reason not to.
+
+10. PRESERVE VISUAL COVERAGE AND ANATOMICAL DISTINCTIONS
+
+Refactoring must not reduce the application's existing pose vocabulary.
+
+Before removing or replacing bundled options:
+
+- Identify the distinct anatomical configurations represented by the existing options.
+- Determine which independent combinations those options currently permit.
+- Preserve those configurations in the new workflow wherever anatomically meaningful.
+- Inspect existing visual plates and source drawings rather than inferring anatomical distinctions from labels alone.
+
+Do not treat visually related anatomical dimensions as interchangeable.
+
+For example:
+
+- Thigh opening is not thigh pitch.
+- Thigh opening is not outward direction.
+- Thigh direction is not spread width.
+- Knee bend is not lower-leg fold.
+- Shin direction is not shin angle magnitude.
+
+These distinctions must remain independently representable wherever the visual material supports them.
+
+Do not silently remove configurations simply because they are difficult to represent in the new workflow.
+
+11. VERIFY THE ACTUAL USER INTERFACE
+
+Backend correctness is necessary but insufficient.
+
+For each completed family, verify the actual rendered plate sequence.
+
+Confirm:
+
+- All intended decision steps appear.
+- The steps appear in the correct order.
+- Existing tier stages have not been bypassed.
+- Dynamic nodes are actually surfaced by the UI.
+- Concise labels are what the user actually sees.
+- Different visibility branches show the appropriate decisions.
+- No duplicate, unreachable or missing options have been introduced.
+
+Where possible, use automated UI-level tests or inspect a live application session.
+
+A family must not be declared complete solely because its state variables, node builders or caption compiler pass isolated unit tests.

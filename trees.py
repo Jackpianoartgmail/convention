@@ -4215,12 +4215,24 @@ def _build_shoulder_tilt_node(state: Dict[str, Any]) -> Dict[str, Any]:
                    for side in anchors)
     modifiers = [{"id": "head_tilted", "label": "Tilted head",
                   "description": "Optionally note a tilted head independently of shoulder tilt; no direction is inferred."}]
-    if _shoulder_tilt_available(state):
-        modifiers.append({"id": "shoulder_rotated", "label": "Subtle shoulder rotation",
-                          "description": "Shoulders rotated slightly to the side, independently of tilt; does not imply a chest twist."})
-    return {"id": "shoulder_tilt", "title": "Shoulder Tilt & Rotation",
-            "prompt": "Choose the side toward the lower shoulder. Optionally add subtle shoulder rotation independently of tilt and chest twist.",
+    return {"id": "shoulder_tilt", "title": "Shoulder Tilt",
+            "prompt": "Choose the side toward the lower shoulder.",
             "options": options, "modifiers": modifiers}
+
+
+def _build_shoulder_rotation_node(state: Dict[str, Any]) -> Dict[str, Any]:
+    options = [{"id": "shoulder_rotation_none", "label": "No rotation",
+                "updates": {"shoulder_rotation_direction": "none", "shoulder_rotation_degree": "none"}}]
+    for direction, direction_label in (("towards_camera", "Towards the camera"), ("away_from_camera", "Away from the camera")):
+        for degree, degree_label in (("slight", "Slight"), ("moderate", "Moderate"), ("strong", "Strong")):
+            options.append({
+                "id": f"shoulder_rotation_{direction}_{degree}",
+                "label": f"{direction_label} — {degree_label.lower()}",
+                "updates": {"shoulder_rotation_direction": direction, "shoulder_rotation_degree": degree},
+            })
+    return {"id": "shoulder_rotation", "title": "Upper Torso — Camera-Relative Rotation",
+            "prompt": "Choose upper-torso rotation relative to the model’s underlying body orientation. This is rotation direction, not which surface faces the camera.",
+            "options": options}
 
 
 def _append_head_tilt(state: Dict[str, Any], text: str) -> str:
@@ -4238,12 +4250,23 @@ def _append_shoulder_tilt(state: Dict[str, Any], text: str) -> str:
 
 
 def _append_shoulder_rotation(state: Dict[str, Any], text: str) -> str:
-    if not state.get("shoulder_rotated") or not _needs_shoulder_tilt(state):
+    if not _needs_shoulder_tilt(state):
         return text
-    side = state.get("shoulder_tilt_side", "")
-    if side and text.lower().endswith("with the shoulders tilted " + side):
-        return text + " and rotated slightly to the side"
-    return (text + ", with the shoulders rotated slightly to the side") if text else "With the shoulders rotated slightly to the side"
+    direction = state.get("shoulder_rotation_direction", "")
+    degree = state.get("shoulder_rotation_degree", "")
+    degree_word = {"slight": "slightly", "moderate": "moderately", "strong": "strongly"}.get(degree)
+    direction_phrase = {"towards_camera": "towards", "away_from_camera": "away from"}.get(direction)
+    if degree_word and direction_phrase:
+        rotation = (f"the upper torso rotated {degree_word} {direction_phrase} the camera "
+                    "relative to the model’s underlying body orientation")
+        details = [text[5:] if text.startswith("With ") else text, rotation]
+        details = [item for item in details if item]
+        return "With " + _join_parallel_details(details)
+    # Preserve captions in older saved workspaces created with the former toggle.
+    if state.get("shoulder_rotated"):
+        legacy = "the shoulders rotated slightly to the side"
+        return "With " + _join_parallel_details([text[5:] if text.startswith("With ") else text, legacy])
+    return text
 
 
 def _build_pelvis_orientation_node(state: Dict[str, Any]) -> Dict[str, Any]:
@@ -15869,6 +15892,7 @@ NODE_BUILDERS = {
     "torso_slouch_arch": _build_torso_slouch_arch_node,
     "torso_chest_and_twist": _build_torso_chest_and_twist_node,
     "shoulder_tilt": _build_shoulder_tilt_node,
+    "shoulder_rotation": _build_shoulder_rotation_node,
     "pelvis_orientation": _build_pelvis_orientation_node,
     "secondary_figure": _build_secondary_figure_node,
     "secondary_figure_detail": _build_secondary_figure_rule_b_detail_node,
@@ -16899,6 +16923,9 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
         return "shoulder_tilt" if _needs_shoulder_tilt(state) else _resolve_pelvis_or_next(state)
 
     if current_node_id == "shoulder_tilt":
+        return "shoulder_rotation" if _needs_shoulder_tilt(state) else _resolve_pelvis_or_next(state)
+
+    if current_node_id == "shoulder_rotation":
         return _resolve_pelvis_or_next(state)
 
     if current_node_id == "pelvis_orientation":
