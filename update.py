@@ -72,24 +72,56 @@ def run_git(directory, *args, timeout=90):
         return None
 
 
-def update_refs(directory):
-    """Fetch both repositories, tolerating one remote being temporarily down."""
-    origin_url = git_text(directory, "remote", "get-url", "origin")
-    remotes = []
-    if origin_url:
-        remotes.append("origin")
+def normalized_url(url):
+    return url.rstrip("/").removesuffix(".git").lower() if url else ""
 
-    current_url = git_text(directory, "remote", "get-url", CURRENT_REMOTE)
-    if current_url is None:
-        added = run_git(directory, "remote", "add", CURRENT_REMOTE, CURRENT_REPOSITORY)
-        if not added or added.returncode:
-            return False, "Could not configure the current Convention remote"
-    elif current_url.rstrip("/").removesuffix(".git") != CURRENT_REPOSITORY.rstrip("/").removesuffix(".git"):
-        changed = run_git(directory, "remote", "set-url", CURRENT_REMOTE, CURRENT_REPOSITORY)
-        if not changed or changed.returncode:
-            return False, "Could not update the current Convention remote"
-    if CURRENT_REMOTE not in remotes and (not origin_url or origin_url.rstrip("/").removesuffix(".git") != CURRENT_REPOSITORY.rstrip("/").removesuffix(".git")):
-        remotes.append(CURRENT_REMOTE)
+
+def update_directory():
+    """Update the checkout containing this script; use the old path only as fallback."""
+    root = git_text(HERE, "rev-parse", "--show-toplevel")
+    if root:
+        return root
+    legacy = os.path.dirname(BAT)
+    return git_text(legacy, "rev-parse", "--show-toplevel") or legacy
+
+
+def ensure_remote(directory, name, url):
+    existing = git_text(directory, "remote", "get-url", name)
+    if existing is None:
+        result = run_git(directory, "remote", "add", name, url)
+    elif normalized_url(existing) != normalized_url(url):
+        result = run_git(directory, "remote", "set-url", name, url)
+    else:
+        return True
+    return bool(result and result.returncode == 0)
+
+
+def update_refs(directory):
+    """Fetch from the old project's configured origin and the current repository."""
+    legacy_directory = os.path.dirname(BAT)
+    target_origin = git_text(directory, "remote", "get-url", "origin")
+    legacy_origin = git_text(legacy_directory, "remote", "get-url", "origin")
+
+    # Reuse a target checkout's origin when present. If the legacy installation
+    # still exists, also import its origin URL into this checkout under its own
+    # remote name, rather than updating the legacy folder by mistake.
+    remotes = []
+    if target_origin:
+        remotes.append(("origin", target_origin))
+    if legacy_origin and normalized_url(legacy_origin) not in {
+        normalized_url(target_origin), normalized_url(CURRENT_REPOSITORY)
+    }:
+        remotes.append(("_legacy_source", legacy_origin))
+    if normalized_url(CURRENT_REPOSITORY) not in {
+        normalized_url(url) for _, url in remotes
+    }:
+        remotes.append((CURRENT_REMOTE, CURRENT_REPOSITORY))
+    if not remotes:
+        remotes.append((CURRENT_REMOTE, CURRENT_REPOSITORY))
+
+    for name, url in remotes:
+        if not ensure_remote(directory, name, url):
+            return False, f"Could not configure remote {name}"
 
     fetched = []
     errors = []
@@ -174,7 +206,7 @@ class UpdateButton(tk.Tk):
 
         self._last_text = load_last()
         if not self._last_text:
-            directory = os.path.dirname(BAT)
+            directory = update_directory()
             self._last_text = commit_summary(directory, None, current_revision(directory)) or ""
             if self._last_text:
                 save_last(self._last_text)
@@ -218,11 +250,11 @@ class UpdateButton(tk.Tk):
         threading.Thread(target=self._worker, daemon=True).start()
 
     def _worker(self):
-        directory = os.path.dirname(BAT)
+        directory = update_directory()
         before = current_revision(directory)
         ok, msg = update_refs(directory)
         after = current_revision(directory) if ok else None
-        summary = commit_summary(directory, before, after) if ok else None
+        summary = (commit_summary(directory, before, after) or commit_summary(directory, None, after)) if ok else None
         git_available = bool(after) and (before == after or bool(summary))
         self.after(0, self._done, ok, msg, summary, git_available)
 
