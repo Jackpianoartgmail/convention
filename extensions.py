@@ -234,10 +234,20 @@ def _build_silent_updates(node_id: str, state: Dict[str, Any]) -> Dict[str, Any]
         u["sitting_half_tuck_knee_bend"] = "moderately_folded"
     elif node_id == "sitting_half_tuck_shin_angle":
         u["sitting_half_tuck_shin_angle"] = "level"
-    elif node_id == "sitting_half_tuck_shin_degree":
-        u["sitting_half_tuck_shin_degree"] = "moderately"
     elif node_id == "sitting_half_tuck_shin_visibility":
         u["sitting_half_tuck_shin_visibility"] = "occluded"
+    elif node_id == "sitting_l_tuck_thigh_fold":
+        u["sitting_l_tuck_thigh_fold"] = "moderately_folded"
+    elif node_id == "sitting_l_tuck_thigh_relation":
+        u["sitting_l_tuck_thigh_relation"] = "stacked"
+    elif node_id == "sitting_l_tuck_cross_depth":
+        u["sitting_l_tuck_cross_depth"] = "moderate"
+    elif node_id == "sitting_l_tuck_thigh_occlusion":
+        u["sitting_l_tuck_thigh_occlusion"] = "partially_occluded"
+    elif node_id == "sitting_l_tuck_knee_bend":
+        u["sitting_l_tuck_knee_bend"] = "moderately_bent"
+    elif node_id == "sitting_l_tuck_shin_relation":
+        u["sitting_l_tuck_shin_relation"] = "perfectly_together"
     elif node_id == "sitting_splay_mode":
         u.update({"sitting_splay_mode": "symmetrical", "sitting_splay_side": "", "sitting_splay_choice": "", "sitting_splay_thigh_spacing": "", "sitting_splay_thigh_angle": "", "sitting_splay_pattern": "", "sitting_splay_degree": "", "sitting_splay_knee_rotation": "neutral"})
     elif node_id == "sitting_splay_side":
@@ -1247,6 +1257,20 @@ def resolve_next_node_id_extended(current_node_id: Optional[str], state: dict) -
     if current_node_id == "sitting_crossed_over_foot":
         return _resolve_post_leg_phase3_entry_ext(state)
 
+    if current_node_id == "sitting_l_tuck_thigh_fold":
+        return "sitting_l_tuck_thigh_relation"
+    if current_node_id == "sitting_l_tuck_thigh_relation":
+        return ("sitting_l_tuck_cross_depth" if state.get("sitting_l_tuck_thigh_relation") == "crossed"
+                else "sitting_l_tuck_thigh_occlusion")
+    if current_node_id == "sitting_l_tuck_cross_depth":
+        return "sitting_l_tuck_thigh_occlusion"
+    if current_node_id == "sitting_l_tuck_thigh_occlusion":
+        return "sitting_l_tuck_knee_bend"
+    if current_node_id == "sitting_l_tuck_knee_bend":
+        return "sitting_l_tuck_shin_relation"
+    if current_node_id == "sitting_l_tuck_shin_relation":
+        return trees._resolve_sitting_post_leg_entry(state, _resolve_post_leg_phase3_entry_ext)
+
     if current_node_id == "sitting_half_tuck_thigh_angle":
         return "sitting_half_tuck_knee_bend"
     if current_node_id == "sitting_half_tuck_knee_bend":
@@ -1259,10 +1283,6 @@ def resolve_next_node_id_extended(current_node_id: Optional[str], state: dict) -
                 and state.get("sitting_half_tuck_shin_visibility") == "visible"
                 else trees._resolve_sitting_post_leg_entry(state, _resolve_post_leg_phase3_entry_ext))
     if current_node_id == "sitting_half_tuck_shin_angle":
-        return ("sitting_half_tuck_shin_degree"
-                if state.get("sitting_half_tuck_shin_angle") in ("forward", "backward")
-                else trees._resolve_sitting_post_leg_entry(state, _resolve_post_leg_phase3_entry_ext))
-    if current_node_id == "sitting_half_tuck_shin_degree":
         return trees._resolve_sitting_post_leg_entry(state, _resolve_post_leg_phase3_entry_ext)
 
     if current_node_id == "sitting_leg_details":

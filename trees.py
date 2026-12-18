@@ -12458,6 +12458,10 @@ def _is_sitting_structured_legs_active(state: dict) -> bool:
     if state.get("root_posture") != "sitting":
         return False
     arch = state.get("pose_archetype", "")
+    if arch == "sitting_l_tuck":
+        return any(key in state for key in ("sitting_l_tuck_thigh_fold", "sitting_l_tuck_thigh_relation",
+                                            "sitting_l_tuck_thigh_occlusion", "sitting_l_tuck_knee_bend",
+                                            "sitting_l_tuck_shin_relation"))
     if arch == "sitting_half_tuck":
         return any(key in state for key in ("sitting_half_tuck_thigh_angle", "sitting_half_tuck_knee_bend",
                                             "sitting_half_tuck_shin_angle", "sitting_half_tuck_shin_visibility"))
@@ -12612,6 +12616,10 @@ def _compile_tilted_v_from_dimensions(state: dict, toe_str: str = "") -> str:
 
 def _compile_sitting_structured_legs(state: dict, toe_str: str = "") -> str:
     arch = state.get("pose_archetype", "")
+    if arch == "sitting_l_tuck" and any(key in state for key in (
+            "sitting_l_tuck_thigh_fold", "sitting_l_tuck_thigh_relation", "sitting_l_tuck_thigh_occlusion",
+            "sitting_l_tuck_knee_bend", "sitting_l_tuck_shin_relation")):
+        return _compile_sitting_l_tuck_dimensions(state)
     if arch == "sitting_tilted_v":
         return _compile_tilted_v_from_dimensions(state, toe_str)
     if arch == "sitting_thigh_lift":
@@ -12660,6 +12668,8 @@ def _raw_sitting_leg_entry(state: dict, phase3_fn=None) -> str:
         return "sitting_crossed_over_leg"
     if arch == "sitting_rear_braced" and state.get("sitting_rear_braced_flow") and state.get("sitting_rear_braced_module") == "knee-pop":
         return "sitting_knee_pop_side"
+    if arch == "sitting_l_tuck":
+        return "sitting_l_tuck_thigh_fold"
     if arch == "sitting_half_tuck":
         return "sitting_half_tuck_thigh_angle"
     if arch == "sitting_spread":
@@ -13521,6 +13531,79 @@ def _append_sitting_foot_stance(state: dict, clause: str) -> str:
     return f"{clause.rstrip('.')}{suffix}."
 
 
+def _build_sitting_l_tuck_thigh_fold_node(state: dict) -> dict:
+    support = _sitting_crossed_surface_noun(state)
+    return {"id": "sitting_l_tuck_thigh_fold", "title": "L-Tuck — Shared Thigh Fold",
+            "prompt": "Choose one shared thigh fold for both thighs:", "options": [
+        {"id": "ltuck_fold_slight", "label": f"Slightly folded upwards towards the pelvis, resting along the {support}", "updates": {"sitting_l_tuck_thigh_fold": "slightly_folded"}},
+        {"id": "ltuck_fold_moderate", "label": "Moderately folded upwards and approximately perpendicular to the pelvis", "updates": {"sitting_l_tuck_thigh_fold": "moderately_folded"}},
+        {"id": "ltuck_fold_drawn", "label": "Drawn upwards towards the torso", "updates": {"sitting_l_tuck_thigh_fold": "drawn_up"}},
+    ]}
+
+
+def _build_sitting_l_tuck_thigh_relation_node(state: dict) -> dict:
+    return {"id": "sitting_l_tuck_thigh_relation", "title": "L-Tuck — Thigh Relationship",
+            "prompt": "Are the thighs stacked perfectly together or crossed?", "options": [
+        {"id": "ltuck_thighs_stacked", "label": "Stacked perfectly together", "updates": {"sitting_l_tuck_thigh_relation": "stacked"}},
+        {"id": "ltuck_thighs_crossed", "label": "Crossed", "updates": {"sitting_l_tuck_thigh_relation": "crossed"}},
+    ]}
+
+
+def _build_sitting_l_tuck_cross_depth_node(state: dict) -> dict:
+    return {"id": "sitting_l_tuck_cross_depth", "title": "L-Tuck — Thigh Cross Depth",
+            "prompt": "How deeply do the thighs cross?", "options": [
+        {"id": "ltuck_cross_partial", "label": "Partially crossed", "updates": {"sitting_l_tuck_cross_depth": "partial"}},
+        {"id": "ltuck_cross_moderate", "label": "Moderately crossed", "updates": {"sitting_l_tuck_cross_depth": "moderate"}},
+        {"id": "ltuck_cross_deep", "label": "Deeply crossed", "updates": {"sitting_l_tuck_cross_depth": "deep"}},
+    ]}
+
+
+def _build_sitting_l_tuck_thigh_occlusion_node(state: dict) -> dict:
+    return {"id": "sitting_l_tuck_thigh_occlusion", "title": "L-Tuck — Thigh Occlusion",
+            "prompt": "In the bottom-end view, how much are the thighs occluded?", "options": [
+        {"id": "ltuck_thighs_partially_occluded", "label": "Thighs partially occluded", "updates": {"sitting_l_tuck_thigh_occlusion": "partially_occluded"}},
+        {"id": "ltuck_thighs_fully_occluded", "label": "Thighs fully occluded", "updates": {"sitting_l_tuck_thigh_occlusion": "fully_occluded"}},
+    ]}
+
+
+def _build_sitting_l_tuck_knee_bend_node(state: dict) -> dict:
+    return {"id": "sitting_l_tuck_knee_bend", "title": "L-Tuck — Shared Knee Bend",
+            "prompt": "Choose the shared knee-bend tier:", "options": [
+        {"id": "ltuck_knees_slight", "label": "Slightly bent", "updates": {"sitting_l_tuck_knee_bend": "slightly_bent"}},
+        {"id": "ltuck_knees_moderate", "label": "Moderately bent", "updates": {"sitting_l_tuck_knee_bend": "moderately_bent"}},
+        {"id": "ltuck_knees_sharp", "label": "Sharply bent", "updates": {"sitting_l_tuck_knee_bend": "sharply_bent"}},
+    ]}
+
+
+def _build_sitting_l_tuck_shin_relation_node(state: dict) -> dict:
+    return {"id": "sitting_l_tuck_shin_relation", "title": "L-Tuck — Shin Alignment",
+            "prompt": "Are the shins perfectly together?", "options": [
+        {"id": "ltuck_shins_together", "label": "Perfectly together", "updates": {"sitting_l_tuck_shin_relation": "perfectly_together"}},
+        {"id": "ltuck_shins_not_together", "label": "Not perfectly together", "updates": {"sitting_l_tuck_shin_relation": "not_perfectly_together"}},
+    ]}
+
+
+def _compile_sitting_l_tuck_dimensions(state: dict) -> str:
+    support = _sitting_crossed_surface_noun(state)
+    fold = {"slightly_folded": f"slightly folded upwards towards the pelvis, resting along the {support}",
+            "moderately_folded": "moderately folded upwards and approximately perpendicular to the pelvis",
+            "drawn_up": "drawn upwards towards the torso"}.get(
+                state.get("sitting_l_tuck_thigh_fold", "moderately_folded"),
+                "moderately folded upwards and approximately perpendicular to the pelvis")
+    if state.get("sitting_l_tuck_thigh_relation") == "crossed":
+        relation = {"partial": "partially crossed", "moderate": "moderately crossed", "deep": "deeply crossed"}.get(
+            state.get("sitting_l_tuck_cross_depth", "moderate"), "moderately crossed")
+    else:
+        relation = "stacked perfectly together"
+    occlusion = {"partially_occluded": "partially occluded", "fully_occluded": "fully occluded"}.get(
+        state.get("sitting_l_tuck_thigh_occlusion", "partially_occluded"), "partially occluded")
+    knee = {"slightly_bent": "slightly bent", "moderately_bent": "moderately bent", "sharply_bent": "sharply bent"}.get(
+        state.get("sitting_l_tuck_knee_bend", "moderately_bent"), "moderately bent")
+    shins = "perfectly together" if state.get("sitting_l_tuck_shin_relation", "perfectly_together") == "perfectly_together" else "not perfectly together"
+    return (f"The thighs are {fold} and {relation}. In the bottom-end view, they are {occlusion}. "
+            f"Both knees are {knee}, and the shins are {shins}.")
+
+
 def _build_sitting_half_tuck_thigh_angle_node(state: dict) -> dict:
     return {"id": "sitting_half_tuck_thigh_angle", "title": "Half-Tuck — Lower Thigh Fold",
             "prompt": f"The upper leg stays extended along the {_sitting_crossed_surface_noun(state)}. Choose how the lower thigh folds towards the torso:", "options": [
@@ -13540,26 +13623,16 @@ def _build_sitting_half_tuck_knee_bend_node(state: dict) -> dict:
 
 
 def _build_sitting_half_tuck_shin_angle_node(state: dict) -> dict:
-    return {"id": "sitting_half_tuck_shin_angle", "title": "Half-Tuck — Lower Shin Direction",
-            "prompt": "Choose the visible lower shin direction:", "options": [
-        {"id": "half_tuck_shins_vertical", "label": "Vertical", "updates": {"sitting_half_tuck_shin_angle": "vertical"}},
-        {"id": "half_tuck_shins_forward", "label": "Forward", "updates": {"sitting_half_tuck_shin_angle": "forward"}},
-        {"id": "half_tuck_shins_backward", "label": "Backward", "updates": {"sitting_half_tuck_shin_angle": "backward"}},
+    support = _sitting_crossed_surface_noun(state)
+    return {"id": "sitting_half_tuck_shin_angle", "title": "Half-Tuck — Lower Shin Fold",
+            "prompt": "Choose the visible lower-shin fold relative to the pelvis:", "options": [
+        {"id": "half_tuck_shin_slightly_folded", "label": f"Slightly folded upwards towards the pelvis, resting along the {support}", "updates": {"sitting_half_tuck_shin_angle": "slightly_folded"}},
+        {"id": "half_tuck_shin_moderately_folded", "label": "Moderately folded upwards and approximately perpendicular to the pelvis", "updates": {"sitting_half_tuck_shin_angle": "moderately_folded"}},
+        {"id": "half_tuck_shin_drawn_up", "label": "Drawn upwards towards the torso", "updates": {"sitting_half_tuck_shin_angle": "drawn_up"}},
     ]}
 
 
-def _build_sitting_half_tuck_shin_degree_node(state: dict) -> dict:
-    direction = state.get("sitting_half_tuck_shin_angle", "level")
-    if direction == "backward":
-        values = [("slightly", "Slightly backward"), ("moderately", "Moderately backward"),
-                  ("sharply", "Sharply folded backward")]
-    else:
-        values = [("slightly", "Slightly forward"), ("moderately", "Moderately forward"),
-                  ("sharply", "Sharply forward")]
-    return {"id": "sitting_half_tuck_shin_degree", "title": "Half-Tuck — Lower Shin Angle Degree",
-            "prompt": "Choose the magnitude of the lower shin angle:", "options": [
-        {"id": f"half_tuck_shin_{value}", "label": label,
-         "updates": {"sitting_half_tuck_shin_degree": value}} for value, label in values]}
+
 
 
 def _build_sitting_half_tuck_shin_visibility_node(state: dict) -> dict:
@@ -13599,16 +13672,23 @@ def _compile_sitting_half_tuck_legs(state: dict) -> str:
         if state.get("sitting_half_tuck_shin_visibility", "occluded") == "occluded":
             caption += "; its shin is occluded beneath the upper thigh"
         else:
-            direction = state.get("sitting_half_tuck_shin_angle", "level")
-            degree = state.get("sitting_half_tuck_shin_degree", "moderately")
-            if direction in ("level", "vertical"):
-                shin = "vertical" if direction == "vertical" or state.get("sitting_surface_type") == "raised_surface" else f"level along the {support}"
-            elif direction == "backward":
-                shin = {"slightly": "angled slightly backward", "moderately": "angled moderately backward",
-                        "sharply": "sharply folded backward", "sharply_folded": "sharply folded backward"}.get(degree, "angled moderately backward")
+            direction = state.get("sitting_half_tuck_shin_angle", "moderately_folded")
+            # Legacy compass labels are translated into pelvis-relative fold tiers.
+            if direction in ("slightly_folded", "downward"):
+                shin = f"slightly folded upwards towards the pelvis, resting along the {support}"
+            elif direction in ("drawn_up", "backward", "upward", "vertical"):
+                shin = "drawn upwards towards the torso"
+            elif direction in ("forward",):
+                shin = "moderately folded upwards and approximately perpendicular to the pelvis"
             else:
-                shin = {"slightly": "angled slightly forward", "moderately": "angled moderately forward",
-                        "sharply": "angled sharply forward"}.get(degree, "angled moderately forward")
+                shin = "moderately folded upwards and approximately perpendicular to the pelvis"
+            # Legacy degree selection refines old saved direction values only.
+            if direction in ("forward", "backward"):
+                degree = state.get("sitting_half_tuck_shin_degree", "moderately")
+                if degree == "slightly":
+                    shin = f"slightly folded upwards towards the pelvis, resting along the {support}"
+                elif degree in ("sharply", "sharply_folded"):
+                    shin = "drawn upwards towards the torso"
             caption += f"; its shin is {shin}"
     return caption + "."
 
@@ -13806,6 +13886,17 @@ def _build_sitting_leg_details_node(state: dict) -> dict:
             for st_id, clause in stack_templates:
                 options.append({
                     "id": f"ltuck_{tier_id}_{st_id}",
+                    "label": clause,
+                    "updates": {"sitting_leg_clause": clause},
+                })
+            # Explicitly offer crossed-thigh L-tuck variants at each shared fold tier.
+            for cross_id, cross_label in (("partial", "partially crossed"),
+                                          ("moderate", "moderately crossed"),
+                                          ("deep", "deeply crossed")):
+                clause = (f"The thighs are {cross_label}, with both thighs {tier_txt} "
+                          f"and the shins held roughly horizontal along the {surf_noun}.")
+                options.append({
+                    "id": f"ltuck_{tier_id}_cross_{cross_id}",
                     "label": clause,
                     "updates": {"sitting_leg_clause": clause},
                 })
@@ -16138,10 +16229,15 @@ NODE_BUILDERS = {
     "sitting_crossed_under_shin": _build_sitting_crossed_under_shin_node,
     "sitting_crossed_over_shin": _build_sitting_crossed_over_shin_node,
     "sitting_crossed_over_foot": _build_sitting_crossed_over_foot_node,
+    "sitting_l_tuck_thigh_fold": _build_sitting_l_tuck_thigh_fold_node,
+    "sitting_l_tuck_thigh_relation": _build_sitting_l_tuck_thigh_relation_node,
+    "sitting_l_tuck_cross_depth": _build_sitting_l_tuck_cross_depth_node,
+    "sitting_l_tuck_thigh_occlusion": _build_sitting_l_tuck_thigh_occlusion_node,
+    "sitting_l_tuck_knee_bend": _build_sitting_l_tuck_knee_bend_node,
+    "sitting_l_tuck_shin_relation": _build_sitting_l_tuck_shin_relation_node,
     "sitting_half_tuck_thigh_angle": _build_sitting_half_tuck_thigh_angle_node,
     "sitting_half_tuck_knee_bend": _build_sitting_half_tuck_knee_bend_node,
     "sitting_half_tuck_shin_angle": _build_sitting_half_tuck_shin_angle_node,
-    "sitting_half_tuck_shin_degree": _build_sitting_half_tuck_shin_degree_node,
     "sitting_half_tuck_shin_visibility": _build_sitting_half_tuck_shin_visibility_node,
     "sitting_leg_details": _build_sitting_leg_details_node,
     "straddling_archetype": _build_straddling_archetype_node,
@@ -17150,6 +17246,20 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
     if current_node_id == "sitting_crossed_over_foot":
         return _resolve_post_leg_phase3_entry(state)
 
+    if current_node_id == "sitting_l_tuck_thigh_fold":
+        return "sitting_l_tuck_thigh_relation"
+    if current_node_id == "sitting_l_tuck_thigh_relation":
+        return ("sitting_l_tuck_cross_depth" if state.get("sitting_l_tuck_thigh_relation") == "crossed"
+                else "sitting_l_tuck_thigh_occlusion")
+    if current_node_id == "sitting_l_tuck_cross_depth":
+        return "sitting_l_tuck_thigh_occlusion"
+    if current_node_id == "sitting_l_tuck_thigh_occlusion":
+        return "sitting_l_tuck_knee_bend"
+    if current_node_id == "sitting_l_tuck_knee_bend":
+        return "sitting_l_tuck_shin_relation"
+    if current_node_id == "sitting_l_tuck_shin_relation":
+        return _resolve_sitting_post_leg_entry(state)
+
     if current_node_id == "sitting_half_tuck_thigh_angle":
         return "sitting_half_tuck_knee_bend"
     if current_node_id == "sitting_half_tuck_knee_bend":
@@ -17162,10 +17272,6 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
                 and state.get("sitting_half_tuck_shin_visibility") == "visible"
                 else _resolve_sitting_post_leg_entry(state))
     if current_node_id == "sitting_half_tuck_shin_angle":
-        return ("sitting_half_tuck_shin_degree"
-                if state.get("sitting_half_tuck_shin_angle") in ("forward", "backward")
-                else _resolve_sitting_post_leg_entry(state))
-    if current_node_id == "sitting_half_tuck_shin_degree":
         return _resolve_sitting_post_leg_entry(state)
 
     if current_node_id == "sitting_leg_details":

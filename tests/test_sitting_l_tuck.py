@@ -29,6 +29,9 @@ class SittingLTuckWorkflowTests(unittest.TestCase):
                 self.assertTrue(any(phrase in label for label in labels), phrase)
         for pattern in ("flush", "flush_tucked", "overlapped", "offset_higher", "offset_fwd", "stagger_mod", "stagger_wide"):
             self.assertTrue(any(o["id"].startswith("ltuck_moderately_folded_" + pattern) for o in options), pattern)
+        for depth, phrase in (("partial", "partially crossed"), ("moderate", "moderately crossed"), ("deep", "deeply crossed")):
+            crossed = next(o for o in options if o["id"] == f"ltuck_moderately_folded_cross_{depth}")
+            self.assertIn(phrase, crossed["label"])
         first_step = node.get("ui_buckets") or node.get("buckets") or []
         held_together = next(o for o in first_step if o.get("display_label") == "Held together")
         state.update(held_together["updates"])
@@ -50,6 +53,33 @@ class SittingLTuckWorkflowTests(unittest.TestCase):
         caption = trees.compile_all_fields(table_state)["LEG CONFIGURATION"]
         self.assertIn("resting along the table", caption)
         self.assertIn("shins held roughly horizontal along the table", caption)
+
+    def test_thigh_crossing_is_offered_and_cross_depth_is_conditional(self):
+        state = self.state()
+        self.assertEqual(app.advance_tab_node("pose", "sitting_surface", state), "sitting_l_tuck_thigh_fold")
+        self.assertEqual(app.advance_tab_node("pose", "sitting_l_tuck_thigh_fold", state), "sitting_l_tuck_thigh_relation")
+        self.assertEqual(app.advance_tab_node("pose", "sitting_l_tuck_thigh_relation", state), "sitting_l_tuck_thigh_occlusion")
+        crossed = {**state, "sitting_l_tuck_thigh_relation": "crossed"}
+        self.assertEqual(app.advance_tab_node("pose", "sitting_l_tuck_thigh_relation", crossed), "sitting_l_tuck_cross_depth")
+        self.assertEqual(app.advance_tab_node("pose", "sitting_l_tuck_cross_depth", crossed), "sitting_l_tuck_thigh_occlusion")
+        cross_node = app.get_tab_node("pose", "sitting_l_tuck_cross_depth", crossed)
+        self.assertEqual({o["updates"]["sitting_l_tuck_cross_depth"] for o in cross_node["options"] if "sitting_l_tuck_cross_depth" in o.get("updates", {})},
+                         {"partial", "moderate", "deep"})
+
+    def test_new_shared_dimensions_compile_with_thigh_occlusion_and_shin_alignment(self):
+        state = {**self.state(),
+                 "sitting_l_tuck_thigh_fold": "drawn_up",
+                 "sitting_l_tuck_thigh_relation": "crossed",
+                 "sitting_l_tuck_cross_depth": "deep",
+                 "sitting_l_tuck_thigh_occlusion": "fully_occluded",
+                 "sitting_l_tuck_knee_bend": "sharply_bent",
+                 "sitting_l_tuck_shin_relation": "not_perfectly_together"}
+        caption = trees.compile_all_fields(state)["LEG CONFIGURATION"]
+        self.assertIn("thighs are drawn upwards towards the torso and deeply crossed", caption)
+        self.assertIn("bottom-end view", caption)
+        self.assertIn("fully occluded", caption)
+        self.assertIn("Both knees are sharply bent", caption)
+        self.assertIn("shins are not perfectly together", caption)
 
     def test_selected_tier_survives_into_caption(self):
         state = self.state()
