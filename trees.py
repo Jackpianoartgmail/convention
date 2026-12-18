@@ -13752,9 +13752,11 @@ def _build_sitting_leg_details_node(state: dict) -> dict:
     # 5. Seated L-Tuck (Upright or Semi-Reclined)
     elif archetype == "sitting_l_tuck":
         for tier_id, tier_txt in [
-            ("perp", f"perpendicular to the torso along the {surf_noun}"),
-            ("perp_air", "perpendicular to the torso"),
-            ("drawn", "drawn up toward the chest"),
+            ("neutral", "approximately perpendicular to the pelvis"),
+            ("slightly_extended", "slightly extended beyond neutral while retaining a subtle bend at the pelvis"),
+            ("fully_extended", "fully extended and in-line with the torso"),
+            ("slightly_folded", "slightly folded toward the torso"),
+            ("deeply_folded", "deeply folded toward the torso"),
         ]:
             # State 1: Flush Stacked, State 2: Overlapped, State 3: Offset, State 4: Staggered (mod), State 5: Staggered (wide)
             stack_templates = [
@@ -14318,9 +14320,11 @@ def _build_sitting_leg_details_node(state: dict) -> dict:
     if archetype == "sitting_l_tuck" and can_lower_thigh:
         # Preserve the side-stack and the other thigh's original L-tuck axis
         # while independently choosing the pitch of either staggered thigh.
-        for tier_id, other_pitch in (("perp", f"perpendicular to the torso along the {surf_noun}"),
-                                     ("perp_air", "perpendicular to the torso"),
-                                     ("drawn", "drawn up toward the chest")):
+        for tier_id, other_pitch in (("neutral", "approximately perpendicular to the pelvis"),
+                                     ("slightly_extended", "slightly extended beyond neutral while retaining a subtle bend at the pelvis"),
+                                     ("fully_extended", "fully extended and in-line with the torso"),
+                                     ("slightly_folded", "slightly folded toward the torso"),
+                                     ("deeply_folded", "deeply folded toward the torso")):
             for target, other in (("upper", "lower"), ("lower", "upper")):
                 for pitch_id, pitch in (("mild_down", "angled mildly downwards"),
                                         ("down", "angled downwards towards the ground")):

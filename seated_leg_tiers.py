@@ -146,6 +146,15 @@ def _opening(bucket, origin):
 def _module(bucket):
     ident = _identity(bucket)
     for prefix, label in (
+        ('ltuck_neutral_', 'Neutral — thigh approximately perpendicular to pelvis'),
+        ('ltuck_slightly_extended_', 'Slightly extended — subtle bend at pelvis'),
+        ('ltuck_fully_extended_', 'Fully extended — thigh in-line with torso'),
+        ('ltuck_slightly_folded_', 'Slightly folded toward torso'),
+        ('ltuck_deeply_folded_', 'Deeply folded toward torso'),
+    ):
+        if ident.startswith(prefix):
+            return label
+    for prefix, label in (
         ('sit_wedge_both_', 'Both visible thighs (knees/shins cropped or occluded)'),
         ('sit_low_', 'Low-surface seated legs'),
         ('sit_raised_', 'Bent seated legs'),
@@ -305,7 +314,7 @@ def _prompt_for(dimension, buckets):
         if all(i.startswith('sit_reg') or i == 'sit_enter_knee_cross' for i in idents):
             return 'Choose crossed-leg style'
         if all(i.startswith('ltuck_') for i in idents):
-            return 'Choose base thigh orientation'
+            return 'Choose thigh attitude'
         return 'Choose the seated leg style'
     if dimension == 'detail' and all(i.startswith('hbf_') for i in idents):
         return 'Choose second-leg geometry'

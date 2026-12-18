@@ -829,6 +829,19 @@ def _concise_bucket_label(tab: str, node_id: str, node: dict, opt: dict, state: 
     if oid == "__silent_default__":
         return _concise_silent(node_id, raw_label, state)
 
+    if node_id == "sitting_leg_details" and oid.startswith("ltuck_"):
+        match = re.match(r"ltuck_(neutral|slightly_extended|fully_extended|slightly_folded|deeply_folded)_(.+)$", oid)
+        if match:
+            tiers = {"neutral": "Neutral", "slightly_extended": "Slightly extended",
+                     "fully_extended": "Fully extended", "slightly_folded": "Slightly folded",
+                     "deeply_folded": "Deeply folded"}
+            patterns = {"flush": "Stacked", "flush_tucked": "Tucked", "overlapped": "Overlapped",
+                        "offset_higher": "Offset higher", "offset_fwd": "Offset forward",
+                        "stagger_mod": "Moderate stagger", "stagger_wide": "Wide stagger"}
+            suffix = match.group(2)
+            pattern = next((label for key, label in patterns.items() if suffix == key or suffix.startswith(key + "_")), "L-tuck")
+            return f"{tiers[match.group(1)]} · {pattern}"
+
     if oid.startswith("seated_group__"):
         return _concise_seated_tier(node_id, node.get("prompt", ""), oid, raw_label, opt.get("display_label"))
 
