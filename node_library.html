@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Convention node library</title>
+<style>
+*{box-sizing:border-box} body{margin:0;background:#111720;color:#eef2f8;font:14px system-ui,sans-serif} header{position:sticky;top:0;z-index:2;background:#222b37;padding:12px;border-bottom:1px solid #627186} h1{font-size:18px;margin:0 0 8px} input{width:100%;padding:10px;border:1px solid #9bb2cb;border-radius:5px;background:#101722;color:#fff;font:inherit} .tabs{display:flex;gap:5px;flex-wrap:wrap;margin-top:9px} button{font:inherit;color:#fff;background:#34465a;border:1px solid #849ab0;border-radius:5px;padding:6px 9px;cursor:pointer} button[aria-pressed=true]{background:#226685;border-color:#b8e2fc} #status{color:#d5e8f4;font-size:12px;margin:8px 0 0} main{padding:12px} details{border:1px solid #465466;border-radius:6px;margin-bottom:8px;background:#1c2530} summary{cursor:pointer;padding:10px;font-weight:650} .items{display:flex;flex-wrap:wrap;gap:6px;padding:0 10px 10px} .plate{background:#315f55;border:1px solid #85c3ab;text-align:left} .plate[draggable=true]{cursor:grab} .plate.unavailable{background:#3a414d;border-color:#687586;color:#d8dce1;cursor:not-allowed} small{display:block;color:#c7d5e1;font-size:11px;margin-top:3px} #empty{color:#c9d6e3} .result{margin:0 0 8px} .result .plate{width:100%} .category{font-size:11px;color:#adc7dd;margin:3px 0} #lexical-context{border:1px solid #7ea6a3;border-radius:6px;padding:10px;margin-bottom:12px;background:#1a3030} #lexical-context h2{font-size:16px;margin:0 0 6px} #lexical-context p{margin:8px 0} .lexical-row{margin:12px 0}.lexical-row button{margin-right:5px}
+</style></head><body><header><h1>Node library</h1><input id="search" type="search" placeholder="Search nodes, choices or modifiers" aria-label="Search node library"><div id="tabs" class="tabs" aria-label="Library tabs"></div><p id="status" role="status">Loading library…</p></header><main><section id="lexical-context" aria-label="Lexical suggestions"><h2>Lexical suggestions</h2><p>Select one image and choose or lock a phrase in Head Start.</p></section><div id="results"></div></main>
+<script>
+'use strict';
+let library=null, selected='All', lexicalContext=null, pendingLexicalContext=null, lexicalPointerDown=false; const lexicalIndexes=new Map();
+const search=document.getElementById('search'), results=document.getElementById('results'), status=document.getElementById('status');
+const clean=s=>String(s||'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim().replace(/\s+/g,' ');
+function distance(a,b){let prev=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const next=[i];for(let j=1;j<=b.length;j++)next[j]=Math.min(next[j-1]+1,prev[j]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));prev=next;}return prev[b.length];}
+function score(query,item,section){
+  const q=clean(query), name=clean(item.label), body=clean(`${item.label} ${section.title} ${item.description}`);
+  if(!q)return 0;
+  let score=name===q?0:name.startsWith(q)?1:body.includes(q)?2:8;
+  const words=body.split(' '), nameWords=name.split(' ');
+  for(const token of q.split(' ')){
+    if(nameWords.some(w=>w.startsWith(token)))continue;
+    if(words.some(w=>w.startsWith(token))){score+=2;continue;}
+    if(token.length<4)return Infinity;
+    const threshold=token.length>=7?2:1;
+    const nameDistance=Math.min(...nameWords.map(w=>distance(token,w)));
+    if(nameDistance<=threshold){score+=2+nameDistance;continue;}
+    const d=Math.min(...words.map(w=>distance(token,w)));
+    if(d>threshold)return Infinity;
+    score+=4+d;
+  }
+  return score+Math.min(name.length,200)/1000;
+}
+function plate(section,item){
+  const button=document.createElement('button'); button.type='button'; button.className='plate'; button.textContent=item.label;
+  if(item.kind==='side_sway' || item.kind==='dutch_angle'){
+    button.draggable=true; button.title='Drag to an image in Head Start to apply this choice';
+    button.ondragstart=e=>{e.dataTransfer.effectAllowed='copy';e.dataTransfer.setData('application/x-convention-node',item.id);e.dataTransfer.setData('text/plain','Convention node: '+item.id);
+      if(window.opener)window.opener.postMessage({type:'convention-node-drag-start',id:item.id},location.origin); status.textContent='Drop this choice on a Head Start image.';};
+    button.ondragend=()=>{if(window.opener)window.opener.postMessage({type:'convention-node-drag-end'},location.origin);};
+    const note=document.createElement('small');note.textContent='Drag onto an image';button.appendChild(note);
+  } else {
+    button.classList.add('unavailable'); button.setAttribute('aria-disabled','true');
+    button.title='Browsing only for now; this choice needs its workflow-specific application support.';
+    button.onclick=()=>{status.textContent='This choice is browse-only for now. Use its original tab to apply it.';};
+    const note=document.createElement('small');note.textContent='Browse only — apply in original tab';button.appendChild(note);
+  }
+  return button;
+}
+function render(){
+  results.replaceChildren();if(!library)return;
+  const q=search.value.trim();let sections=library.sections.filter(s=>selected==='All'||s.tab===selected);
+  if(q){
+    const matches=sections.flatMap((section,index)=>section.items.map((item,order)=>({section,item,index,order,score:score(q,item,section)}))).filter(r=>Number.isFinite(r.score));
+    matches.sort((a,b)=>a.score-b.score||a.index-b.index||a.order-b.order);
+    for(const r of matches.slice(0,150)){const box=document.createElement('div');box.className='result';const category=document.createElement('div');category.className='category';category.textContent=`${r.section.tab} · ${r.section.title}`;box.append(category,plate(r.section,r.item));results.appendChild(box);}
+    if(!matches.length)results.textContent='No matching choices.';
+    else if(matches.length>150){const more=document.createElement('p');more.id='empty';more.textContent=`Showing the closest 150 of ${matches.length} matches. Refine the search to narrow them.`;results.appendChild(more);}
+  } else {
+    for(const section of sections){const details=document.createElement('details'), summary=document.createElement('summary'), row=document.createElement('div');
+      summary.textContent=`${section.title} (${section.items.length})`;row.className='items';for(const item of section.items)row.appendChild(plate(section,item));
+      if(!section.items.length){const note=document.createElement('small');note.textContent='Choices depend on the image’s workflow context.';row.appendChild(note);}
+      details.append(summary,row);results.appendChild(details);}
+  }
+}
+function renderTabs(){const tabs=document.getElementById('tabs');tabs.replaceChildren();for(const tab of ['All',...library.tabs]){const b=document.createElement('button');b.type='button';b.textContent=tab;b.setAttribute('aria-pressed',String(tab===selected));b.onclick=()=>{selected=tab;renderTabs();render();};tabs.appendChild(b);}}
+search.addEventListener('input',render);
+function renderLexical(){
+ const box=document.getElementById('lexical-context'),h=document.createElement('h2');h.textContent='Lexical suggestions';box.replaceChildren(h);
+ const c=lexicalContext, p=document.createElement('p');
+ if(!c?.image){p.textContent=c?.count>1?'Select one image in Head Start to see its lexical suggestions.':'Select one image and choose or lock a phrase in Head Start.';box.appendChild(p);return;}
+ p.textContent=`Selected: ${c.image}. Suggestions are based on registered caption snapshots and are never locked automatically.`;box.appendChild(p);
+ if(c.loading && c.groups.length){const notice=document.createElement('p');notice.setAttribute('role','status');notice.textContent='Updating lexical suggestions… Current cards are from the previous choices.';box.appendChild(notice);}
+ if(!c.groups.length){const msg=document.createElement('p');msg.textContent=c.loading ? 'Checking caption correlations…' : c.allLocked ? 'All lexical suggestions are already locked.' : c.warning || 'No lexical matches at or above 40% for the current choices. Add captioned folders to the learning pool.';box.appendChild(msg);return;}
+ const pct=(count,total)=>(100*count/total).toLocaleString(undefined,{maximumFractionDigits:2})+'%';
+ const byField=new Map();for(const group of c.groups){if(!byField.has(group.field))byField.set(group.field,[]);byField.get(group.field).push(group);}
+ for(const [field,groups] of byField){const gkey='group\u0000'+field+'\u0000'+c.mode, gi=Math.min(lexicalIndexes.get(gkey)||0,groups.length-1),group=groups[gi];
+  const row=document.createElement('div');row.className='lexical-row';const title=document.createElement('p');title.textContent=group.match_basis==='main_pose'?`${field} · matched main pose: ${group.matched_trigger} (attached details ignored)`: `${field} · closest recorded phrase: ${group.matched_trigger} (${pct(group.match_score,1)} text match)`;row.appendChild(title);
+  const key=group.id+'\u0000'+c.mode, i=Math.min(lexicalIndexes.get(key)||0,group.choices.length-1),set=group.choices[i];
+  if(!set)continue;const variantKey=key+'\u0000'+set.key, vi=Math.min(lexicalIndexes.get(variantKey)||0,set.options.length-1),opt=set.options[vi];const choose=document.createElement('button');choose.type='button';choose.className='plate';choose.textContent=opt.text;const basis=group.match_basis==='main_pose'?`Matched main pose: “${group.matched_trigger}”; attached details ignored.`:`Closest recorded phrase: “${group.matched_trigger}”.`;choose.title=opt.derived?`Source: “${group.trigger}”. ${basis} Manually selected workflow tier; not a recorded lexical option or image prediction. Click to lock.`:`Source: “${group.trigger}”. ${basis} This wording appeared in ${opt.count}/${group.total} captions (${pct(opt.count,group.total)}). This is not an image probability. Click to lock.`;if(group.triggerValid===false){choose.disabled=true;choose.title='The source choice changed. Wait for the lexical update.';}choose.onclick=()=>window.opener?.postMessage({type:'convention-lexical-apply',image:c.image,group:group.id,field:group.field,text:opt.text},location.origin);row.appendChild(choose);
+  if(group.choices.length>1)for(const [delta,label] of [[-1,'Previous'],[1,'Next']]){const b=document.createElement('button');b.type='button';b.textContent=delta<0?'◀':'▶';b.setAttribute('aria-label',`${label} lexical alternative for ${group.field}`);b.onclick=()=>{lexicalIndexes.set(key,(i+delta+group.choices.length)%group.choices.length);renderLexical();};row.appendChild(b);}
+  if(set.options.length>1)for(const [delta,label] of [[-1,'Previous'],[1,'Next']]){const b=document.createElement('button');b.type='button';b.textContent=delta<0?'‹':'›';b.setAttribute('aria-label',`${label} lexical side or wording for ${group.field}`);b.onclick=()=>{lexicalIndexes.set(variantKey,(vi+delta+set.options.length)%set.options.length);renderLexical();};row.appendChild(b);}
+  if(groups.length>1)for(const [delta,label] of [[-1,'Previous'],[1,'Next']]){const b=document.createElement('button');b.type='button';b.textContent=delta<0?'←':'→';b.setAttribute('aria-label',`${label} lexical match for ${field}`);b.title='Browse other correlated matches';b.onclick=()=>{lexicalIndexes.set(gkey,(gi+delta+groups.length)%groups.length);renderLexical();};row.appendChild(b);}
+  box.appendChild(row);
+ }
+ if(c.warning){const warning=document.createElement('p');warning.textContent=c.warning;box.appendChild(warning);}
+}
+function advanceRemovedLexical(oldContext,newContext){
+ if(!oldContext || oldContext.image!==newContext.image || oldContext.mode!==newContext.mode)return;
+ // Preserve the selected correlation by identity when refreshed groups reorder.
+ for(const field of new Set(oldContext.groups.map(g=>g.field))){
+  const previous=oldContext.groups.filter(g=>g.field===field), next=newContext.groups.filter(g=>g.field===field);
+  const key='group\u0000'+field+'\u0000'+oldContext.mode, i=Math.min(lexicalIndexes.get(key)||0,previous.length-1);
+  const index=next.findIndex(g=>g.id===previous[i]?.id);if(index>=0)lexicalIndexes.set(key,index);
+ }
+ for(const old of oldContext.groups){
+  const updated=newContext.groups.find(g=>g.id===old.id && g.field===old.field);if(!updated)continue;
+  const key=old.id+'\u0000'+oldContext.mode, i=Math.min(lexicalIndexes.get(key)||0,old.choices.length-1),set=old.choices[i];if(!set)continue;
+  const vkey=key+'\u0000'+set.key, vi=Math.min(lexicalIndexes.get(vkey)||0,set.options.length-1),opt=set.options[vi];
+  const stillExists=updated.choices.some(choice=>choice.options.some(item=>item.text===opt?.text));
+  const sameSet=updated.choices.findIndex(choice=>choice.key===set.key);
+  if(!stillExists && vi===set.options.length-1 && vi>0 && i+1<old.choices.length && sameSet>=0){
+    const nextKey=old.choices[i+1].key, next=updated.choices.findIndex(choice=>choice.key===nextKey);
+    if(next>=0)lexicalIndexes.set(key,next);
+  }
+ }
+}
+function applyLexicalContext(data){advanceRemovedLexical(lexicalContext,data);lexicalContext=data;renderLexical();}
+function flushLexicalContext(){
+ if(!pendingLexicalContext || lexicalPointerDown || document.querySelector('#lexical-context button:focus-visible'))return;
+ const next=pendingLexicalContext;pendingLexicalContext=null;applyLexicalContext(next);
+}
+document.getElementById('lexical-context').addEventListener('pointerdown',e=>{if(e.target.closest('button'))lexicalPointerDown=true;});
+document.getElementById('lexical-context').addEventListener('focusout',()=>setTimeout(flushLexicalContext,0));
+for(const event of ['pointerup','pointercancel'])window.addEventListener(event,()=>{lexicalPointerDown=false;setTimeout(flushLexicalContext,0);});
+window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==window.opener)return;
+ if(e.data?.type==='convention-node-result'&&typeof e.data.message==='string')status.textContent=e.data.message;
+ else if(e.data?.type==='convention-lexical-context'){
+  if(lexicalPointerDown || document.querySelector('#lexical-context button:focus-visible'))pendingLexicalContext=e.data;
+  else {pendingLexicalContext=null;applyLexicalContext(e.data);}
+ }
+});
+if(window.opener)window.opener.postMessage({type:'convention-library-ready'},location.origin);
+fetch('/api/node_library_catalog',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(async response=>{if(!response.ok)throw new Error(await response.text());return response.json();}).then(data=>{library=data;renderTabs();render();status.textContent='Side-sway and Dutch angles can be dragged to images. Other workflow choices are browse-only; context-dependent choices are sampled.';}).catch(error=>{status.textContent='Could not load the library: '+error.message;});
+</script></body></html>

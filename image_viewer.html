@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Convention image viewer</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: #10141b; color: #edf2f7; font: 14px system-ui, sans-serif; }
+  header { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 7px; background: #252c38; }
+  button { background: #394657; border: 1px solid #74869d; border-radius: 4px; color: white; padding: 5px 9px; cursor: pointer; }
+  button:focus-visible { outline: 2px solid white; }
+  #filename { flex: 1 1 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #view { flex: 1; min-height: 0; display: flex; overflow: auto; }
+  #image { display: block; flex: none; margin: auto; object-fit: contain; }
+  #image.fit { max-width: 100%; max-height: 100%; width: auto; height: auto; }
+  #message { margin: auto; color: #bac7d8; padding: 20px; text-align: center; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <button type="button" id="fit">Fit</button>
+  <button type="button" id="actual">100%</button>
+  <button type="button" id="smaller" aria-label="Zoom out">−</button>
+  <button type="button" id="larger" aria-label="Zoom in">+</button>
+  <span id="filename" title=""></span>
+</header>
+<div id="view"><img id="image" alt="" hidden><div id="message" role="status">Click an image in Pose, Head Start, Pose Actions or Photo &amp; Shoot.</div></div>
+<script>
+const image = document.getElementById('image'), view = document.getElementById('view');
+const message = document.getElementById('message'), filename = document.getElementById('filename');
+let zoom = null;
+function renderZoom() {
+  image.classList.toggle('fit', zoom === null);
+  image.style.width = zoom === null ? '' : `${Math.round(image.naturalWidth * zoom)}px`;
+  image.style.height = zoom === null ? '' : 'auto';
+}
+function fit() { zoom = null; renderZoom(); view.scrollTo(0, 0); }
+function showImage(name, cache) {
+  filename.textContent = name || ''; filename.title = name || '';
+  image.hidden = true; image.removeAttribute('src'); image.alt = name || '';
+  message.hidden = false;
+  if (!name) { message.textContent = 'Click an image in Pose, Head Start, Pose Actions or Photo & Shoot.'; return; }
+  message.textContent = 'Loading image…';
+  image.onload = () => { image.hidden = false; message.hidden = true; fit(); };
+  image.onerror = () => { image.hidden = true; message.hidden = false; message.textContent = 'Image unavailable.'; };
+  image.src = `/api/image?name=${encodeURIComponent(name)}&v=${encodeURIComponent(cache || '')}`;
+}
+document.getElementById('fit').onclick = fit;
+document.getElementById('actual').onclick = () => { zoom = 1; renderZoom(); };
+function changeZoom(factor) {
+  if (!image.naturalWidth) return;
+  const current = zoom === null ? image.getBoundingClientRect().width / image.naturalWidth : zoom;
+  zoom = Math.max(0.05, Math.min(8, current * factor)); renderZoom();
+}
+document.getElementById('smaller').onclick = () => changeZoom(1 / 1.25);
+document.getElementById('larger').onclick = () => changeZoom(1.25);
+window.addEventListener('message', event => {
+  if (event.origin !== location.origin || event.source !== window.opener || event.data?.type !== 'convention-viewer-image') return;
+  if (typeof event.data.image !== 'string') return;
+  showImage(event.data.image, event.data.cache);
+});
+if (window.opener) window.opener.postMessage({type: 'convention-viewer-ready'}, location.origin);
+</script>
+</body>
+</html>
