@@ -10563,6 +10563,13 @@ _SITTING_STRUCTURED_LEG_RESET = {
     "sitting_lift_count": "both",
     "sitting_lift_side": "",
     "sitting_thigh_lift_choice": "",
+    "sitting_thigh_lift_spacing": "together",
+    "sitting_thigh_lift_angle": "moderate_up",
+    "sitting_thigh_lift_direction": "neutral",
+    "sitting_thigh_lift_bend": "sharply_bent",
+    "sitting_thigh_lift_shin": "vertical",
+    "sitting_thigh_lift_other_leg": "seated",
+    "sitting_thigh_lift_other_thigh": "level",
     "sitting_leg_lift_choice": "",
     "sitting_half_tuck_thigh_angle": "level",
     "sitting_half_tuck_knee_bend": "moderate",
@@ -11042,6 +11049,91 @@ def _sitting_thigh_lift_templates(state: dict) -> list[tuple[str, str, str]]:
             "The legs are spread apart and sharply bent, with the thighs drawn up and angled outward and the shins angled downward__TOE_PROP__.",
         ),
     ]
+
+
+_THIGH_LIFT_DIMENSIONS = {
+    "sitting_thigh_lift_spacing": ("sitting_thigh_lift_spacing", "How are the thighs spaced?", [
+        ("together", "Held together"), ("hip_width", "At hip width"), ("spread", "Spread apart")]),
+    "sitting_thigh_lift_angle": ("sitting_thigh_lift_angle", "What is the lifted-thigh angle?", [
+        ("slight_up", "Slightly upward"), ("moderate_up", "Moderately upward"),
+        ("steep_up", "Steeply upward"), ("drawn_toward_torso", "Drawn toward torso")]),
+    "sitting_thigh_lift_direction": ("sitting_thigh_lift_direction", "Does the lifted thigh angle outward?", [
+        ("neutral", "Not outward"), ("outward", "Angled outward")]),
+    "sitting_thigh_lift_bend": ("sitting_thigh_lift_bend", "How bent are the knees?", [
+        ("slightly_bent", "Slightly bent"), ("bent", "Bent"), ("sharply_bent", "Sharply bent")]),
+    "sitting_thigh_lift_shin": ("sitting_thigh_lift_shin", "Which way do the shins point?", [
+        ("vertical", "Vertical"), ("forward", "Forward"), ("downward", "Downward")]),
+    "sitting_thigh_lift_other_leg": ("sitting_thigh_lift_other_leg", "What is the other leg doing?", [
+        ("seated", "Bent, thigh level"), ("extended", "Extended forward along the surface")]),
+    "sitting_thigh_lift_other_thigh": ("sitting_thigh_lift_other_thigh", "What is the other thigh doing?", [
+        ("level", "Level"), ("outward", "Angled outward"), ("downward", "Angled downward")]),
+}
+
+
+def _build_sitting_thigh_lift_dimension_node(node_id: str, state: dict) -> dict:
+    key, prompt, values = _THIGH_LIFT_DIMENSIONS[node_id]
+    cropped = not compute_visibility_flags(state)["knees_visible"]
+    if cropped and node_id in ("sitting_thigh_lift_bend", "sitting_thigh_lift_shin"):
+        values = []
+    if state.get("sitting_lift_count", "both") == "single":
+        if node_id == "sitting_thigh_lift_spacing":
+            values = []
+        if node_id in ("sitting_thigh_lift_other_leg", "sitting_thigh_lift_bend", "sitting_thigh_lift_shin") and cropped:
+            values = []
+        if node_id == "sitting_thigh_lift_other_thigh" and cropped:
+            values = _THIGH_LIFT_DIMENSIONS[node_id][2]
+    return {
+        "id": node_id,
+        "title": "Seated Thigh-Lift — Independent Leg Detail",
+        "prompt": prompt,
+        "options": [{"id": value, "label": label, "updates": {key: value}}
+                    for value, label in values],
+    }
+
+
+def _compile_sitting_thigh_lift_dimensions(state: dict, toe_str: str = "") -> str:
+    cnt = state.get("sitting_lift_count", "both")
+    surf = "ground" if state.get("sitting_surface_type", "floor") == "floor" else "raised surface"
+    side = state.get("sitting_lift_side", "")
+    pair = get_leg_pair_labels(state)
+    lifted = f"the {side} thigh" if side in pair else "one thigh"
+    lifted_leg = f"the {side} leg" if side in pair else "one leg"
+    knees_visible = compute_visibility_flags(state)["knees_visible"]
+    angle = {"slight_up": "slightly upward", "moderate_up": "moderately upward",
+             "steep_up": "steeply upward", "drawn_toward_torso": "drawn toward the torso"}.get(
+                 state.get("sitting_thigh_lift_angle", "moderate_up"), "moderately upward")
+    bend = {"slightly_bent": "slightly bent", "bent": "bent", "sharply_bent": "sharply bent"}.get(
+        state.get("sitting_thigh_lift_bend", "sharply_bent"), "sharply bent")
+    shin = {"vertical": "vertical", "forward": "angled forward", "downward": "angled downward"}.get(
+        state.get("sitting_thigh_lift_shin", "vertical"), "vertical")
+    if cnt == "single":
+        other = pair[1] if side == pair[0] else pair[0] if side == pair[1] else "other"
+        angle_phrase = "drawn up toward the torso" if angle == "drawn toward the torso" else f"angled {angle}"
+        direction = " and angled outward" if state.get("sitting_thigh_lift_direction") == "outward" else ""
+        if knees_visible:
+            phrase = f"Asymmetrical; {lifted_leg} is {bend}, with {lifted} {angle_phrase}{direction} and its shin {shin}"
+        else:
+            phrase = f"Asymmetrical; {lifted} is {angle_phrase}{direction}"
+        other_mode = state.get("sitting_thigh_lift_other_leg", "seated")
+        if other_mode == "extended":
+            phrase += f", while the {other} leg is extended forward along the {surf}"
+        else:
+            other_angle = state.get("sitting_thigh_lift_other_thigh", "level")
+            other_desc = {"level": "level", "outward": "angled outward", "downward": "angled downward"}.get(other_angle, "level")
+            phrase += f", while the {other} thigh is {other_desc}" if not knees_visible else f", while the {other} leg is bent with its thigh {other_desc}"
+        return phrase + toe_str + "."
+    spacing = {"together": "held together", "hip_width": "at hip width", "spread": "spread apart"}.get(
+        state.get("sitting_thigh_lift_spacing", "together"), "held together")
+    thigh_phrase = (
+        "the thighs drawn up toward the torso"
+        if angle == "drawn toward the torso" else f"the thighs angled {angle}"
+    )
+    if state.get("sitting_thigh_lift_direction") == "outward":
+        thigh_phrase += " and outward"
+    if knees_visible:
+        return f"The legs are {spacing} and {bend}, with {thigh_phrase} and the shins {shin}{toe_str}."
+    direction = " and angled outward" if state.get("sitting_thigh_lift_direction") == "outward" else ""
+    return f"The thighs are {spacing}, angled {angle}{direction}{toe_str}."
 
 
 def _build_sitting_thigh_lift_detail_node(state: dict) -> dict:
@@ -12396,6 +12488,8 @@ def _compile_sitting_structured_legs(state: dict, toe_str: str = "") -> str:
     if arch == "sitting_tilted_v":
         return _compile_tilted_v_from_dimensions(state, toe_str)
     if arch == "sitting_thigh_lift":
+        if any(key in state for key in ("sitting_thigh_lift_spacing", "sitting_thigh_lift_angle", "sitting_thigh_lift_direction", "sitting_thigh_lift_bend", "sitting_thigh_lift_shin", "sitting_thigh_lift_other_leg", "sitting_thigh_lift_other_thigh")):
+            return _compile_sitting_thigh_lift_dimensions(state, toe_str)
         templates = _sitting_thigh_lift_templates(state)
         chosen = state.get("sitting_thigh_lift_choice", "")
     elif arch == "sitting_leg_lift":
@@ -15813,6 +15907,13 @@ NODE_BUILDERS = {
     "sitting_seat_height": _build_sitting_seat_height_node,
     "sitting_lift_count": _build_sitting_lift_count_node,
     "sitting_lift_side": _build_sitting_lift_side_node,
+    "sitting_thigh_lift_spacing": (lambda state, node_id="sitting_thigh_lift_spacing": _build_sitting_thigh_lift_dimension_node(node_id, state)),
+    "sitting_thigh_lift_angle": (lambda state, node_id="sitting_thigh_lift_angle": _build_sitting_thigh_lift_dimension_node(node_id, state)),
+    "sitting_thigh_lift_direction": (lambda state, node_id="sitting_thigh_lift_direction": _build_sitting_thigh_lift_dimension_node(node_id, state)),
+    "sitting_thigh_lift_bend": (lambda state, node_id="sitting_thigh_lift_bend": _build_sitting_thigh_lift_dimension_node(node_id, state)),
+    "sitting_thigh_lift_shin": (lambda state, node_id="sitting_thigh_lift_shin": _build_sitting_thigh_lift_dimension_node(node_id, state)),
+    "sitting_thigh_lift_other_leg": (lambda state, node_id="sitting_thigh_lift_other_leg": _build_sitting_thigh_lift_dimension_node(node_id, state)),
+    "sitting_thigh_lift_other_thigh": (lambda state, node_id="sitting_thigh_lift_other_thigh": _build_sitting_thigh_lift_dimension_node(node_id, state)),
     "sitting_thigh_lift_detail": _build_sitting_thigh_lift_detail_node,
     "sitting_leg_lift_detail": _build_sitting_leg_lift_detail_node,
     "sitting_knee_pop_side": _build_sitting_knee_pop_side_node,
@@ -16641,12 +16742,42 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
             return "sitting_leg_details"
         if cnt == "single":
             return "sitting_lift_side"
-        return "sitting_thigh_lift_detail" if arch == "sitting_thigh_lift" else "sitting_leg_lift_detail"
+        if arch == "sitting_thigh_lift":
+            return "sitting_thigh_lift_spacing"
+        return "sitting_leg_lift_detail"
 
     if current_node_id == "sitting_lift_side":
-        return "sitting_thigh_lift_detail" if arch == "sitting_thigh_lift" else "sitting_leg_lift_detail"
+        if arch == "sitting_thigh_lift":
+            return "sitting_thigh_lift_angle"
+        return "sitting_leg_lift_detail"
 
-    if current_node_id in ("sitting_thigh_lift_detail", "sitting_leg_lift_detail"):
+    thigh_lift_flow = {
+        "sitting_thigh_lift_spacing": "sitting_thigh_lift_angle",
+        "sitting_thigh_lift_angle": "sitting_thigh_lift_direction",
+        "sitting_thigh_lift_direction": "sitting_thigh_lift_bend",
+        "sitting_thigh_lift_bend": "sitting_thigh_lift_shin",
+        "sitting_thigh_lift_shin": "sitting_thigh_lift_other_leg",
+        "sitting_thigh_lift_other_leg": "sitting_thigh_lift_other_thigh",
+    }
+    if current_node_id in thigh_lift_flow:
+        if current_node_id == "sitting_thigh_lift_angle":
+            return "sitting_thigh_lift_direction"
+        if current_node_id == "sitting_thigh_lift_direction" and not compute_visibility_flags(state)["knees_visible"]:
+            return "sitting_thigh_lift_other_thigh" if state.get("sitting_lift_count") == "single" else _resolve_sitting_post_leg_entry(state)
+        if current_node_id in ("sitting_thigh_lift_bend", "sitting_thigh_lift_shin") and not compute_visibility_flags(state)["knees_visible"]:
+            return "sitting_thigh_lift_other_thigh" if state.get("sitting_lift_count") == "single" else _resolve_sitting_post_leg_entry(state)
+        if current_node_id == "sitting_thigh_lift_shin" and state.get("sitting_lift_count") == "both":
+            return _resolve_sitting_post_leg_entry(state)
+        if current_node_id == "sitting_thigh_lift_other_leg" and state.get("sitting_thigh_lift_other_leg", "seated") != "seated":
+            return _resolve_sitting_post_leg_entry(state)
+        return thigh_lift_flow[current_node_id]
+
+    if current_node_id == "sitting_thigh_lift_other_thigh":
+        return _resolve_sitting_post_leg_entry(state)
+
+    if current_node_id == "sitting_thigh_lift_detail":
+        return _resolve_sitting_post_leg_entry(state)
+    if current_node_id == "sitting_leg_lift_detail":
         return _resolve_sitting_post_leg_entry(state)
 
     if current_node_id == "sitting_knee_pop_side":
