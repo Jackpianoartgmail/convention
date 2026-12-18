@@ -11060,7 +11060,7 @@ _THIGH_LIFT_DIMENSIONS = {
     "sitting_thigh_lift_direction": ("sitting_thigh_lift_direction", "Does the lifted thigh angle outward?", [
         ("neutral", "Not outward"), ("outward", "Angled outward")]),
     "sitting_thigh_lift_bend": ("sitting_thigh_lift_bend", "How bent are the knees?", [
-        ("slightly_bent", "Slightly bent"), ("bent", "Bent"), ("sharply_bent", "Sharply bent")]),
+        ("slightly_bent", "Slightly bent"), ("moderately_bent", "Moderately bent"), ("sharply_bent", "Sharply bent")]),
     "sitting_thigh_lift_shin": ("sitting_thigh_lift_shin", "Which way do the shins point?", [
         ("vertical", "Vertical"), ("forward", "Forward"), ("downward", "Downward")]),
     "sitting_thigh_lift_other_leg": ("sitting_thigh_lift_other_leg", "What is the other leg doing?", [
@@ -11102,7 +11102,7 @@ def _compile_sitting_thigh_lift_dimensions(state: dict, toe_str: str = "") -> st
     angle = {"slight_up": "slightly upward", "moderate_up": "moderately upward",
              "steep_up": "steeply upward", "drawn_toward_torso": "drawn toward the torso"}.get(
                  state.get("sitting_thigh_lift_angle", "moderate_up"), "moderately upward")
-    bend = {"slightly_bent": "slightly bent", "bent": "bent", "sharply_bent": "sharply bent"}.get(
+    bend = {"slightly_bent": "slightly bent", "moderately_bent": "moderately bent", "sharply_bent": "sharply bent"}.get(
         state.get("sitting_thigh_lift_bend", "sharply_bent"), "sharply bent")
     shin = {"vertical": "vertical", "forward": "angled forward", "downward": "angled downward"}.get(
         state.get("sitting_thigh_lift_shin", "vertical"), "vertical")

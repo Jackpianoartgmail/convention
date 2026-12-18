@@ -203,6 +203,7 @@ In particular:
 - Where three meaningful degrees exist, retain all three. Do not replace them with a binary direction choice.
 - Inspect existing tier generators, drawings, option groupings and caption conventions before implementing a replacement.
 - Reuse established tiering patterns rather than inventing a simplified alternative.
+- Every tier label must explicitly identify its degree. Do not use an unqualified base-token label as the middle tier when the other tiers are modified forms of that same token (for example, `slightly bent` / `bent` / `sharply bent`). The unqualified `bent` overlaps both modified tiers and can behave as an ambiguous, distribution-pulling tag at inference, rather than a reliable midpoint. Use a distinct explicit middle label and state value such as `moderately bent` / `moderately_bent`. This rule applies across all anatomical tiering work, including labels, stored values, caption output, and tests. If tiers use fundamentally different, non-overlapping tokens, this ambiguity does not apply; do not add modifiers mechanically where they would be unnatural.
 
 A dimension is not complete merely because its direction is selectable. Its meaningful degree of variation must also be represented.
 

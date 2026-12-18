@@ -43,6 +43,16 @@ class SittingThighLiftWorkflowTests(unittest.TestCase):
                     anatomical_updates = {k for k in option["updates"] if not k.startswith("_")}
                     self.assertEqual(anatomical_updates, {key})
 
+    def test_bend_degree_tiers_use_explicit_non_overlapping_labels_and_values(self):
+        node = trees.get_node("sitting_thigh_lift_bend", self.state())
+        tiers = [(option["label"], option["updates"]["sitting_thigh_lift_bend"])
+                 for option in node["options"] if option["id"] != "__silent_default__"]
+        self.assertEqual(tiers, [
+            ("Slightly bent", "slightly_bent"),
+            ("Moderately bent", "moderately_bent"),
+            ("Sharply bent", "sharply_bent"),
+        ])
+
     def test_bilateral_sequence_keeps_spacing_angle_bend_and_shin_distinct(self):
         s = self.state()
         flow = {
@@ -92,11 +102,11 @@ class SittingThighLiftWorkflowTests(unittest.TestCase):
             sitting_thigh_lift_spacing="spread",
             sitting_thigh_lift_angle="steep_up",
             sitting_thigh_lift_direction="outward",
-            sitting_thigh_lift_bend="bent",
+            sitting_thigh_lift_bend="moderately_bent",
             sitting_thigh_lift_shin="forward",
         ))
         self.assertEqual(bilateral,
-                         "The legs are spread apart and bent, with the thighs angled steeply upward and outward and the shins angled forward.")
+                         "The legs are spread apart and moderately bent, with the thighs angled steeply upward and outward and the shins angled forward.")
         single = trees._compile_sitting_structured_legs(self.state(
             sitting_lift_count="single", sitting_lift_side="left",
             sitting_thigh_lift_angle="drawn_toward_torso",
