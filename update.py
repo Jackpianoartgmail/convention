@@ -125,12 +125,12 @@ def update_refs(directory):
 
     fetched = []
     errors = []
-    for remote in remotes:
+    for remote, _url in remotes:
         result = run_git(directory, "fetch", "--prune", remote)
         if result and result.returncode == 0:
             fetched.append(remote)
         else:
-            detail = (result.stderr.strip() if result else "git could not be started")
+            detail = result.stderr.strip() if result else "git could not be started"
             errors.append(f"{remote}: {detail}")
     if not fetched:
         return False, "Could not fetch either repository. " + " | ".join(errors)
@@ -250,12 +250,15 @@ class UpdateButton(tk.Tk):
         threading.Thread(target=self._worker, daemon=True).start()
 
     def _worker(self):
-        directory = update_directory()
-        before = current_revision(directory)
-        ok, msg = update_refs(directory)
-        after = current_revision(directory) if ok else None
-        summary = (commit_summary(directory, before, after) or commit_summary(directory, None, after)) if ok else None
-        git_available = bool(after) and (before == after or bool(summary))
+        try:
+            directory = update_directory()
+            before = current_revision(directory)
+            ok, msg = update_refs(directory)
+            after = current_revision(directory) if ok else None
+            summary = (commit_summary(directory, before, after) or commit_summary(directory, None, after)) if ok else None
+            git_available = bool(after) and (before == after or bool(summary))
+        except Exception as ex:
+            ok, msg, summary, git_available = False, str(ex), None, False
         self.after(0, self._done, ok, msg, summary, git_available)
 
     def _done(self, ok, msg, summary, git_available):
