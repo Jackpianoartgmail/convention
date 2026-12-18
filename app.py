@@ -2926,6 +2926,8 @@ _HEADSTART_LEG_NODES = frozenset({
     'sitting_recline', 'sitting_rear_brace', 'sitting_rear_braced_module',
     'sitting_surface', 'sitting_seat_height',
     'sitting_lift_count', 'sitting_lift_side', 'sitting_thigh_lift_detail', 'sitting_leg_lift_detail',
+    'sitting_half_tuck_thigh_angle', 'sitting_half_tuck_knee_bend', 'sitting_half_tuck_shin_visibility',
+    'sitting_half_tuck_shin_angle', 'sitting_half_tuck_shin_degree',
     'sitting_knee_pop_side', 'sitting_knee_pop_detail',
     'sitting_spread_detail', 'sitting_spread_width', 'sitting_spread_thigh_pitch', 'sitting_spread_thigh_abduction', 'sitting_spread_bend', 'sitting_spread_shin', 'sitting_splay_mode', 'sitting_splay_side', 'sitting_splay_detail',
     'sitting_m_spread_width', 'sitting_m_spread_detail', 'sitting_hip_sit_detail', 'sitting_perch_sit_detail',
@@ -6975,9 +6977,9 @@ INDEX_HTML = r"""<!DOCTYPE html>
     color: #334155; padding: 5px 7px; font: 11px/1.2 system-ui, sans-serif; cursor: pointer;
   }
   .node-speech-toggle[aria-pressed="true"] { border-color: #2563eb; background: #eff6ff; color: #1d4ed8; }
-  .node-speech-rate, .node-speech-voice { flex: 0 0 auto; padding: 5px 4px; border: 1px solid #cbd5e1; border-radius: 7px; background: #fff; color: #334155; font: 11px system-ui, sans-serif; }
+  .node-speech-rate { flex: 0 0 auto; padding: 5px 4px; border: 1px solid #cbd5e1; border-radius: 7px; background: #fff; color: #334155; font: 11px system-ui, sans-serif; }
+  .core-module-badge { display:inline-flex; align-items:center; margin:3px 0 0 7px; padding:3px 7px; border:1px solid #9b83b2; border-radius:999px; background:#342b40; color:#f1e8fa; font-size:11px; font-weight:600; line-height:1.25; vertical-align:middle; white-space:normal; }
   .node-speech-rate { max-width: 78px; }
-  .node-speech-voice { width: 115px; max-width: 30vw; }
   .torso-sideways-drop-target { border-style: dashed !important; border-width: 2px !important; }
   .torso-sideways-drop-target.torso-sideways-drop-active { border-color: #2563eb !important; background: #eff6ff !important; box-shadow: 0 0 0 2px #93c5fd; }
   .torso-sideways-drag-source { cursor: grab; }
@@ -7561,9 +7563,6 @@ INDEX_HTML = r"""<!DOCTYPE html>
         <select id="node-speech-rate" class="node-speech-rate" aria-label="Node title speech speed" title="Speech speed">
           <option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option>
           <option value="1.75">1.75×</option><option value="2">2×</option>
-        </select>
-        <select id="node-speech-voice" class="node-speech-voice" aria-label="Node title speech voice" title="English speech voice">
-          <option value="">Loading English voices…</option>
         </select>
       </div>
       <p id="node-prompt">Load a folder to begin sorting.</p>
@@ -8863,8 +8862,6 @@ let renderedBucketSignature = null;
 let nodeSpeechEnabled = localStorage.getItem('conventionNodeSpeechEnabled') === 'true';
 let nodeSpeechRate = Number(localStorage.getItem('conventionNodeSpeechRate') || '1.5');
 if (![1, 1.25, 1.5, 1.75, 2].includes(nodeSpeechRate)) nodeSpeechRate = 1.5;
-let nodeSpeechVoiceKey = localStorage.getItem('conventionNodeSpeechVoice') || '';
-let englishSpeechVoices = [];
 let lastSpokenNodeKey = null;
 function syncNodeSpeechToggle() {
   const button = document.getElementById('node-speech-toggle');
@@ -8879,32 +8876,6 @@ function syncNodeSpeechToggle() {
   const rate = document.getElementById('node-speech-rate');
   if (rate) { rate.value = String(nodeSpeechRate); rate.disabled = !supported; }
 }
-function speechVoiceKey(voice) { return voice.voiceURI || `${voice.name}::${voice.lang}`; }
-function syncNodeSpeechVoiceOptions() {
-  const select = document.getElementById('node-speech-voice');
-  if (!select || !('speechSynthesis' in window)) return;
-  const previous = nodeSpeechVoiceKey;
-  englishSpeechVoices = window.speechSynthesis.getVoices()
-    .filter(voice => /^en(?:[-_]|$)/i.test(voice.lang || ''))
-    .sort((a, b) => a.name.localeCompare(b.name) || a.lang.localeCompare(b.lang));
-  select.replaceChildren();
-  if (!englishSpeechVoices.length) {
-    const option = new Option('No English voices found', '');
-    select.add(option); select.disabled = true; return;
-  }
-  for (const voice of englishSpeechVoices) {
-    const key = speechVoiceKey(voice);
-    const option = new Option(`${voice.name} (${voice.lang})`, key);
-    select.add(option);
-  }
-  const available = englishSpeechVoices.some(voice => speechVoiceKey(voice) === previous);
-  if (!available) {
-    const defaultVoice = englishSpeechVoices.find(voice => voice.default) || englishSpeechVoices[0];
-    nodeSpeechVoiceKey = speechVoiceKey(defaultVoice);
-  }
-  select.value = nodeSpeechVoiceKey;
-  select.disabled = false;
-}
 function announceNodeTitle(nodeId, title) {
   syncNodeSpeechToggle();
   if (!nodeSpeechEnabled || !title || !('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) return;
@@ -8916,8 +8887,6 @@ function announceNodeTitle(nodeId, title) {
   lastSpokenNodeKey = key;
   window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(spokenTitle);
-  const selectedVoice = englishSpeechVoices.find(voice => speechVoiceKey(voice) === nodeSpeechVoiceKey);
-  if (selectedVoice) { utterance.voice = selectedVoice; utterance.lang = selectedVoice.lang; }
   utterance.rate = nodeSpeechRate;
   utterance.pitch = 1;
   window.speechSynthesis.speak(utterance);
@@ -8945,18 +8914,6 @@ document.addEventListener('DOMContentLoaded', () => {
       announceNodeTitle(state.activeNode || '', title);
     }
   });
-  const voiceSelect = document.getElementById('node-speech-voice');
-  voiceSelect?.addEventListener('change', event => {
-    nodeSpeechVoiceKey = event.target.value;
-    localStorage.setItem('conventionNodeSpeechVoice', nodeSpeechVoiceKey);
-    lastSpokenNodeKey = null;
-    if (nodeSpeechEnabled) {
-      const title = document.getElementById('node-title')?.textContent?.trim();
-      announceNodeTitle(state.activeNode || '', title);
-    }
-  });
-  syncNodeSpeechVoiceOptions();
-  if ('speechSynthesis' in window) window.speechSynthesis.addEventListener('voiceschanged', syncNodeSpeechVoiceOptions);
 });
 let renderedBucketGroup = null;
 let renderedSideSelection = null;
@@ -10755,7 +10712,16 @@ async function renderBuckets() {
           : "Select images to toggle this modifier.";
     }
   }
-  titleEl.textContent = (editMode ? "Edit choice — " : "") + (nodeDef.display_title || nodeDef.title || nodeId);
+  const panelTitle = (editMode ? "Edit choice — " : "") + (nodeDef.display_title || nodeDef.title || nodeId);
+  titleEl.replaceChildren(document.createTextNode(panelTitle));
+  const moduleChoice = !editMode && state.items[sampleImg]?.state?.pose_archetype;
+  if (moduleChoice) {
+    const readableModule = moduleChoice.replace(/^(standing|sitting|lying_on_back|lying_on_side|lying_on_stomach|kneeling|crouching)_/, '')
+      .replaceAll('_', ' ').replace(/\b\w/g, ch => ch.toUpperCase());
+    const badge = document.createElement('span'); badge.className = 'core-module-badge';
+    badge.textContent = readableModule; badge.title = 'Selected core pose module';
+    titleEl.appendChild(badge);
+  }
   announceNodeTitle(nodeId, titleEl.textContent.trim());
   promptEl.textContent = (nodeDef.display_prompt ?? nodeDef.prompt) || "";
   if (editMode) {

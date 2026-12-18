@@ -10576,6 +10576,7 @@ _SITTING_STRUCTURED_LEG_RESET = {
     "sitting_half_tuck_thigh_angle": "level",
     "sitting_half_tuck_knee_bend": "moderate",
     "sitting_half_tuck_shin_angle": "level",
+    "sitting_half_tuck_shin_degree": "moderately",
     "sitting_half_tuck_shin_visibility": "occluded",
     "sitting_knee_pop_side": "",
     "sitting_knee_pop_bend_tier": "moderate",
@@ -12457,6 +12458,9 @@ def _is_sitting_structured_legs_active(state: dict) -> bool:
     if state.get("root_posture") != "sitting":
         return False
     arch = state.get("pose_archetype", "")
+    if arch == "sitting_half_tuck":
+        return any(key in state for key in ("sitting_half_tuck_thigh_angle", "sitting_half_tuck_knee_bend",
+                                            "sitting_half_tuck_shin_angle", "sitting_half_tuck_shin_visibility"))
     if arch in ("sitting_thigh_lift", "sitting_spread", "sitting_splay_sit", "sitting_m_spread", "sitting_hip_sit", "sitting_perch_sit", "sitting_tilted_v"):
         return True
     if arch == "sitting_leg_lift" and state.get("sitting_leg_lift_v2"):
@@ -13518,50 +13522,80 @@ def _append_sitting_foot_stance(state: dict, clause: str) -> str:
 
 
 def _build_sitting_half_tuck_thigh_angle_node(state: dict) -> dict:
-    return {"id": "sitting_half_tuck_thigh_angle", "title": "Half-Tuck — Thigh Angle",
-            "prompt": "Choose the shared angle of both thighs; the legs remain symmetrically tucked:", "options": [
-        {"id": "half_tuck_thigh_level", "label": "Both thighs level", "updates": {"sitting_half_tuck_thigh_angle": "level"}},
-        {"id": "half_tuck_thigh_up", "label": "Both thighs angled upward", "updates": {"sitting_half_tuck_thigh_angle": "upward"}},
-        {"id": "half_tuck_thigh_down", "label": "Both thighs angled downward", "updates": {"sitting_half_tuck_thigh_angle": "downward"}},
+    return {"id": "sitting_half_tuck_thigh_angle", "title": "Half-Tuck — Lower Thigh Pitch",
+            "prompt": "The upper leg stays extended along the support. Choose the lower thigh pitch:", "options": [
+        {"id": "half_tuck_thigh_level", "label": "Lower thigh level", "updates": {"sitting_half_tuck_thigh_angle": "level"}},
+        {"id": "half_tuck_thigh_up", "label": "Lower thigh angled upward", "updates": {"sitting_half_tuck_thigh_angle": "upward"}},
+        {"id": "half_tuck_thigh_down", "label": "Lower thigh angled downward", "updates": {"sitting_half_tuck_thigh_angle": "downward"}},
     ]}
 
 
 def _build_sitting_half_tuck_knee_bend_node(state: dict) -> dict:
-    return {"id": "sitting_half_tuck_knee_bend", "title": "Half-Tuck — Knee Bend",
-            "prompt": "Choose the shared bend of both knees:", "options": [
-        {"id": "half_tuck_knee_moderate", "label": "Both knees moderately bent", "updates": {"sitting_half_tuck_knee_bend": "moderate"}},
-        {"id": "half_tuck_knee_sharp", "label": "Both knees sharply bent", "updates": {"sitting_half_tuck_knee_bend": "sharp"}},
-        {"id": "half_tuck_knee_folded", "label": "Both legs tightly folded", "updates": {"sitting_half_tuck_knee_bend": "folded"}},
+    return {"id": "sitting_half_tuck_knee_bend", "title": "Half-Tuck — Lower Knee Bend",
+            "prompt": "Choose the lower leg's knee bend; the upper leg remains extended:", "options": [
+        {"id": "half_tuck_knee_moderate", "label": "Lower knee moderately bent", "updates": {"sitting_half_tuck_knee_bend": "moderate"}},
+        {"id": "half_tuck_knee_sharp", "label": "Lower knee sharply bent", "updates": {"sitting_half_tuck_knee_bend": "sharp"}},
+        {"id": "half_tuck_knee_folded", "label": "Lower leg tightly folded", "updates": {"sitting_half_tuck_knee_bend": "folded"}},
     ]}
 
 
 def _build_sitting_half_tuck_shin_angle_node(state: dict) -> dict:
-    return {"id": "sitting_half_tuck_shin_angle", "title": "Half-Tuck — Shin Angle",
-            "prompt": "Choose the shared shin angle (visibility is chosen next):", "options": [
-        {"id": "half_tuck_shins_level", "label": "Both shins level along the ground", "updates": {"sitting_half_tuck_shin_angle": "level"}},
-        {"id": "half_tuck_shins_forward", "label": "Both shins angled forward", "updates": {"sitting_half_tuck_shin_angle": "forward"}},
-        {"id": "half_tuck_shins_backward", "label": "Both shins angled backward", "updates": {"sitting_half_tuck_shin_angle": "backward"}},
+    return {"id": "sitting_half_tuck_shin_angle", "title": "Half-Tuck — Lower Shin Direction",
+            "prompt": "Choose the visible lower shin direction:", "options": [
+        {"id": "half_tuck_shins_vertical", "label": "Vertical", "updates": {"sitting_half_tuck_shin_angle": "vertical"}},
+        {"id": "half_tuck_shins_forward", "label": "Forward", "updates": {"sitting_half_tuck_shin_angle": "forward"}},
+        {"id": "half_tuck_shins_backward", "label": "Backward", "updates": {"sitting_half_tuck_shin_angle": "backward"}},
     ]}
 
 
+def _build_sitting_half_tuck_shin_degree_node(state: dict) -> dict:
+    direction = state.get("sitting_half_tuck_shin_angle", "level")
+    if direction == "backward":
+        values = [("slightly", "Slightly backward"), ("moderately", "Moderately backward"),
+                  ("sharply", "Sharply folded backward")]
+    else:
+        values = [("slightly", "Slightly forward"), ("moderately", "Moderately forward"),
+                  ("sharply", "Sharply forward")]
+    return {"id": "sitting_half_tuck_shin_degree", "title": "Half-Tuck — Lower Shin Angle Degree",
+            "prompt": "Choose the magnitude of the lower shin angle:", "options": [
+        {"id": f"half_tuck_shin_{value}", "label": label,
+         "updates": {"sitting_half_tuck_shin_degree": value}} for value, label in values]}
+
+
 def _build_sitting_half_tuck_shin_visibility_node(state: dict) -> dict:
-    return {"id": "sitting_half_tuck_shin_visibility", "title": "Half-Tuck — Shin Visibility",
-            "prompt": "Choose whether both shins are visible or occluded:", "options": [
-        {"id": "__silent_default__", "label": "Both shins occluded beneath the thighs (usual / default)", "updates": {"sitting_half_tuck_shin_visibility": "occluded"}},
-        {"id": "half_tuck_shins_visible", "label": "Both shins visible", "updates": {"sitting_half_tuck_shin_visibility": "visible"}},
+    return {"id": "sitting_half_tuck_shin_visibility", "title": "Half-Tuck — Lower Shin Visibility",
+            "prompt": "Is the lower shin visible, or occluded beneath the thighs?", "options": [
+        {"id": "__silent_default__", "label": "Lower shin occluded beneath the thighs (default)", "updates": {"sitting_half_tuck_shin_visibility": "occluded"}},
+        {"id": "half_tuck_shins_visible", "label": "Lower shin visible", "updates": {"sitting_half_tuck_shin_visibility": "visible"}},
     ]}
 
 
 def _compile_sitting_half_tuck_legs(state: dict) -> str:
-    angle = {"level": "level", "upward": "angled upward", "downward": "angled downward"}.get(state.get("sitting_half_tuck_thigh_angle", "level"), "level")
-    bend = {"moderate": "moderately bent", "sharp": "sharply bent", "folded": "tightly folded"}.get(state.get("sitting_half_tuck_knee_bend", "moderate"), "moderately bent")
-    parts = [f"both thighs {angle}", f"both knees {bend}"]
-    if state.get("sitting_half_tuck_shin_visibility", "occluded") == "occluded":
-        parts.append("both shins occluded beneath the thighs")
-    else:
-        shin = {"level": "level along the ground", "forward": "angled forward", "backward": "angled backward"}.get(state.get("sitting_half_tuck_shin_angle", "level"), "level along the ground")
-        parts.append(f"both shins {shin}")
-    return "The legs are symmetrically tucked, with " + ", ".join(parts) + "."
+    angle = {"level": "level", "upward": "angled upward", "downward": "angled downward"}.get(
+        state.get("sitting_half_tuck_thigh_angle", "level"), "level")
+    bend = {"moderate": "moderately bent", "sharp": "sharply bent", "folded": "tightly folded"}.get(
+        state.get("sitting_half_tuck_knee_bend", "moderate"), "moderately bent")
+    vis = compute_visibility_flags(state)
+    caption = (f"The legs are asymmetrical: the upper leg is extended along the support, "
+               f"while the lower thigh is {angle}")
+    if vis["knees_visible"]:
+        caption += f", and its knee is {bend}"
+    if vis["shins_visible"]:
+        if state.get("sitting_half_tuck_shin_visibility", "occluded") == "occluded":
+            caption += "; its shin is occluded beneath the upper thigh"
+        else:
+            direction = state.get("sitting_half_tuck_shin_angle", "level")
+            degree = state.get("sitting_half_tuck_shin_degree", "moderately")
+            if direction in ("level", "vertical"):
+                shin = "vertical" if direction == "vertical" or state.get("sitting_surface_type") == "raised_surface" else "level along the support"
+            elif direction == "backward":
+                shin = {"slightly": "angled slightly backward", "moderately": "angled moderately backward",
+                        "sharply": "sharply folded backward", "sharply_folded": "sharply folded backward"}.get(degree, "angled moderately backward")
+            else:
+                shin = {"slightly": "angled slightly forward", "moderately": "angled moderately forward",
+                        "sharply": "angled sharply forward"}.get(degree, "angled moderately forward")
+            caption += f"; its shin is {shin}"
+    return caption + "."
 
 
 def _build_sitting_leg_details_node(state: dict) -> dict:
@@ -16091,6 +16125,7 @@ NODE_BUILDERS = {
     "sitting_half_tuck_thigh_angle": _build_sitting_half_tuck_thigh_angle_node,
     "sitting_half_tuck_knee_bend": _build_sitting_half_tuck_knee_bend_node,
     "sitting_half_tuck_shin_angle": _build_sitting_half_tuck_shin_angle_node,
+    "sitting_half_tuck_shin_degree": _build_sitting_half_tuck_shin_degree_node,
     "sitting_half_tuck_shin_visibility": _build_sitting_half_tuck_shin_visibility_node,
     "sitting_leg_details": _build_sitting_leg_details_node,
     "straddling_archetype": _build_straddling_archetype_node,
@@ -17102,10 +17137,19 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
     if current_node_id == "sitting_half_tuck_thigh_angle":
         return "sitting_half_tuck_knee_bend"
     if current_node_id == "sitting_half_tuck_knee_bend":
-        return "sitting_half_tuck_shin_angle"
-    if current_node_id == "sitting_half_tuck_shin_angle":
-        return "sitting_half_tuck_shin_visibility"
+        return ("sitting_half_tuck_shin_visibility"
+                if compute_visibility_flags(state)["shins_visible"]
+                else _resolve_sitting_post_leg_entry(state))
     if current_node_id == "sitting_half_tuck_shin_visibility":
+        return ("sitting_half_tuck_shin_angle"
+                if compute_visibility_flags(state)["shins_visible"]
+                and state.get("sitting_half_tuck_shin_visibility") == "visible"
+                else _resolve_sitting_post_leg_entry(state))
+    if current_node_id == "sitting_half_tuck_shin_angle":
+        return ("sitting_half_tuck_shin_degree"
+                if state.get("sitting_half_tuck_shin_angle") in ("forward", "backward")
+                else _resolve_sitting_post_leg_entry(state))
+    if current_node_id == "sitting_half_tuck_shin_degree":
         return _resolve_sitting_post_leg_entry(state)
 
     if current_node_id == "sitting_leg_details":
