@@ -109,7 +109,7 @@ _NODE_HEADERS: dict[str, tuple[str, str | None]] = {
     "sitting_half_tuck_thigh_angle": ("Half-Tuck — Lower Thigh Fold", "Lower-thigh fold; upper leg extended:"),
     "sitting_half_tuck_knee_bend": ("Half-Tuck — Lower Leg Knee Bend", "Lower-leg knee-bend tier:"),
     "sitting_half_tuck_shin_visibility": ("Half-Tuck — Lower Shin Visibility", "Is the lower shin visible?"),
-    "sitting_half_tuck_shin_angle": ("Half-Tuck — Lower Shin Fold", "Visible lower-shin fold relative to the pelvis:"),
+    "sitting_half_tuck_shin_angle": ("Half-Tuck — Lower Shin Fold Back", "Visible lower-shin fold-back tier:"),
     "sitting_thigh_lift_detail": ("Seated Thigh-Lift — Legs", "Leg spacing, thigh pitch, and shin angle:"),
     "sitting_leg_lift_detail": ("Seated Leg-Lift — Legs", "Leg spacing, knee bend, and lift angle:"),
     "sitting_knee_pop_side": ("Seated Knee-Pop — Bent-Upward Leg", "Which leg is bent upward?"),

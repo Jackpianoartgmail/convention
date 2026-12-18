@@ -13623,12 +13623,11 @@ def _build_sitting_half_tuck_knee_bend_node(state: dict) -> dict:
 
 
 def _build_sitting_half_tuck_shin_angle_node(state: dict) -> dict:
-    support = _sitting_crossed_surface_noun(state)
-    return {"id": "sitting_half_tuck_shin_angle", "title": "Half-Tuck — Lower Shin Fold",
-            "prompt": "Choose the visible lower-shin fold relative to the pelvis:", "options": [
-        {"id": "half_tuck_shin_slightly_folded", "label": f"Slightly folded upwards towards the pelvis, resting along the {support}", "updates": {"sitting_half_tuck_shin_angle": "slightly_folded"}},
-        {"id": "half_tuck_shin_moderately_folded", "label": "Moderately folded upwards and approximately perpendicular to the pelvis", "updates": {"sitting_half_tuck_shin_angle": "moderately_folded"}},
-        {"id": "half_tuck_shin_drawn_up", "label": "Drawn upwards towards the torso", "updates": {"sitting_half_tuck_shin_angle": "drawn_up"}},
+    return {"id": "sitting_half_tuck_shin_angle", "title": "Half-Tuck — Lower Shin Fold Back",
+            "prompt": "Choose how tightly the lower shin folds back:", "options": [
+        {"id": "half_tuck_shin_slightly_folded_back", "label": "Slightly folded back", "updates": {"sitting_half_tuck_shin_angle": "slightly_folded_back"}},
+        {"id": "half_tuck_shin_moderately_folded_back", "label": "Moderately folded back", "updates": {"sitting_half_tuck_shin_angle": "moderately_folded_back"}},
+        {"id": "half_tuck_shin_tightly_folded_back", "label": "Tightly folded back", "updates": {"sitting_half_tuck_shin_angle": "tightly_folded_back"}},
     ]}
 
 
@@ -13672,23 +13671,24 @@ def _compile_sitting_half_tuck_legs(state: dict) -> str:
         if state.get("sitting_half_tuck_shin_visibility", "occluded") == "occluded":
             caption += "; its shin is occluded beneath the upper thigh"
         else:
-            direction = state.get("sitting_half_tuck_shin_angle", "moderately_folded")
-            # Legacy compass labels are translated into pelvis-relative fold tiers.
-            if direction in ("slightly_folded", "downward"):
-                shin = f"slightly folded upwards towards the pelvis, resting along the {support}"
-            elif direction in ("drawn_up", "backward", "upward", "vertical"):
-                shin = "drawn upwards towards the torso"
-            elif direction in ("forward",):
-                shin = "moderately folded upwards and approximately perpendicular to the pelvis"
-            else:
-                shin = "moderately folded upwards and approximately perpendicular to the pelvis"
-            # Legacy degree selection refines old saved direction values only.
-            if direction in ("forward", "backward"):
+            angle = state.get("sitting_half_tuck_shin_angle", "moderately_folded_back")
+            shin = {
+                "slightly_folded_back": "slightly folded back",
+                "moderately_folded_back": "moderately folded back",
+                "tightly_folded_back": "tightly folded back",
+                # Translate saved compass-direction values into the back-fold scale.
+                "backward": "moderately folded back", "forward": "slightly folded back",
+                "vertical": "moderately folded back", "level": "moderately folded back",
+                "drawn_up": "tightly folded back", "upward": "tightly folded back",
+                "slightly_folded": "slightly folded back", "downward": "slightly folded back",
+            }.get(angle, "moderately folded back")
+            # Preserve the old magnitude on saved compass-based records.
+            if angle in ("forward", "backward"):
                 degree = state.get("sitting_half_tuck_shin_degree", "moderately")
                 if degree == "slightly":
-                    shin = f"slightly folded upwards towards the pelvis, resting along the {support}"
+                    shin = "slightly folded back"
                 elif degree in ("sharply", "sharply_folded"):
-                    shin = "drawn upwards towards the torso"
+                    shin = "tightly folded back"
             caption += f"; its shin is {shin}"
     return caption + "."
 

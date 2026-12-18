@@ -15,7 +15,7 @@ class SittingHalfTuckWorkflowTests(unittest.TestCase):
             "camera_azimuth": "front",
             "sitting_half_tuck_thigh_angle": "moderately_folded",
             "sitting_half_tuck_knee_bend": "moderate",
-            "sitting_half_tuck_shin_angle": "moderately_folded",
+            "sitting_half_tuck_shin_angle": "moderately_folded_back",
             "sitting_half_tuck_shin_degree": "moderately",
             "sitting_half_tuck_shin_visibility": "visible",
         }
@@ -63,11 +63,9 @@ class SittingHalfTuckWorkflowTests(unittest.TestCase):
         direction_node = app.get_tab_node("pose", "sitting_half_tuck_shin_angle", s)
         direction_options = [o for o in direction_node["options"] if o["id"] != "__silent_default__"]
         self.assertEqual([o["updates"]["sitting_half_tuck_shin_angle"] for o in direction_options],
-                         ["slightly_folded", "moderately_folded", "drawn_up"])
+                         ["slightly_folded_back", "moderately_folded_back", "tightly_folded_back"])
         self.assertEqual([o["label"] for o in direction_options], [
-            "Slightly folded upwards towards the pelvis, resting along the ground",
-            "Moderately folded upwards and approximately perpendicular to the pelvis",
-            "Drawn upwards towards the torso",
+            "Slightly folded back", "Moderately folded back", "Tightly folded back",
         ])
         self.assertEqual(app.advance_tab_node("pose", "sitting_half_tuck_shin_angle", s), "sitting_stagger")
 
@@ -126,7 +124,7 @@ class SittingHalfTuckWorkflowTests(unittest.TestCase):
         self.assertIn("upper leg is extended along the ground", caption)
         self.assertIn("lower thigh is drawn upwards towards the torso", caption)
         self.assertIn("its lower leg is tightly folded", caption)
-        self.assertIn("its shin is drawn upwards towards the torso", caption)
+        self.assertIn("its shin is tightly folded back", caption)
 
 
 if __name__ == "__main__":
