@@ -1,5 +1,39 @@
 WORKFLOW CORRECTION INSTRUCTIONS — POSE DECISION REGIMES
 
+ALWAYS-ON STRUCTURAL RULES — MUST BE FOLLOWED FOR EVERY CHANGE
+==============================================================
+These are invariants of the application, not optional audit suggestions. They apply to every pose family and every task, including narrow fixes to one label or tier. A later phase, example, or request for speed does not suspend them. If a requested change appears to conflict, stop and resolve the conflict explicitly rather than silently breaking an invariant.
+
+1. One plate, one decision owner.
+   Each plate selects one anatomical dimension for one named region/limb and changes only its owned state field(s). A degree/tier child changes magnitude only; it preserves the previously selected direction and all sibling dimensions. Defaults, rerolls, and reset paths must obey the same ownership boundary.
+
+2. Direction and magnitude are separate whenever both vary.
+   A direction choice must not silently encode amount. When meaningful magnitude exists, provide a separate downstream tier choice that owns only the amount field. Route to it conditionally only where anatomically appropriate, and verify that its selected direction survives.
+
+3. Every multi-tier scale must have explicit, non-overlapping tier names and state values.
+   Never use an unqualified base term as the middle tier. For example, `slightly apart / apart / fully apart` is invalid: the middle tier must say `moderately apart`, with a correspondingly explicit state value such as `moderately_apart`. The same rule applies to `bent`, `folded`, `angled`, `raised`, `crossed`, and any other tiered dimension. Check raw option labels, actual rendered labels, stored values, compiler wording, saved-state mappings, defaults, and tests together. Do not consider the tier fixed if any one of those layers retains the ambiguous label/value.
+
+4. Do not conflate anatomical axes or regions.
+   Width is not thigh angle; thigh pitch is not abduction/opening; knee bend is not lower-leg fold; shin direction is not shin degree. Use anatomy- and pose-relative wording. Never transfer a directional term to a different body segment without validating that it is anatomically meaningful for that segment.
+
+5. Preserve choices and combinations through the entire runtime path.
+   Trace archetype entry → node builder → registered node → all routing layers (including app/extension/dynamic tiers) → reset/default/persistence → compiler → final caption. Update every active path when replacing a workflow. Keep compatibility for saved states deliberately; do not leave an old generator reachable as a competing path or let old keys override new independent fields.
+
+6. Verify the actual UI, not just internal builders.
+   Confirm the user sees the intended concise labels and steps in the right order, including dynamic tiers and visibility branches. Test option IDs and effective updates after app decorators/wrappers, not only raw builder output.
+
+7. A family is complete only after behavior and captions are tested.
+   Tests must cover ownership, choice preservation, routing, applicable direction/tier combinations, visibility-dependent branches, old-state fallback, and at least one end-to-end final caption. Run the prior-family regression suite. Report any failures or unverified branches; do not describe them as complete.
+
+MANDATORY PRE-EDIT CHECKLIST
+----------------------------
+Before editing, identify the relevant always-on rules above and trace all code paths. Before committing, explicitly check:
+- Are all middle tiers explicit (`moderately_*`, never unqualified)?
+- Are direction and amount stored and routed independently where both vary?
+- Does each option update only its owning field(s), with no sibling resets?
+- Do defaults, rerolls, old saved states, dynamic tiers, and captions agree?
+- Have the actual displayed labels and end-to-end flow been tested?
+
 Purpose
 Use this instruction file whenever another pose family is found to mix independent choices, bundle unrelated anatomy into a plate, or place caption prose on choice labels. Work incrementally, one family at a time, preserving the existing application and pose coverage.
 
