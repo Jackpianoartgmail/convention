@@ -4544,10 +4544,10 @@ def format_pelvis_orientation(state: Dict[str, Any]) -> str:
         return "Upright and cocked"
     if strength == "none":
         return sag.rstrip(".")
-    sitting_side = state.get("root_posture") == "sitting" and state.get("pelvis_lateral_tilt")
+    sitting_upright_side = state.get("root_posture") == "sitting" and sag == "Upright"
     modifier = ({"mild": "slightly ", "normal": "moderately ", "strong": "sharply "}
                 if (state.get("root_posture", "standing") == "standing" and state.get("pelvis_degree_v2"))
-                or sitting_side
+                or sitting_upright_side
                 else {"mild": "mildly ", "normal": "", "strong": "strongly "})[strength]
     joiner = " and " if sag.startswith(("Slightly tilted ", "Moderately tilted ", "Sharply tilted ")) else ", "
     return f"{sag}{joiner}{modifier}tilted to the side".rstrip(".")
