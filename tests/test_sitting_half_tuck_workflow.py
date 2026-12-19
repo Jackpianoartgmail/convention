@@ -1,6 +1,7 @@
 import unittest
 
 import app
+import extensions
 import trees
 
 
@@ -14,6 +15,7 @@ class SittingHalfTuckWorkflowTests(unittest.TestCase):
             "primary_framing": "Full-body framing",
             "camera_azimuth": "front",
             "sitting_half_tuck_thigh_angle": "moderately_folded",
+            "sitting_half_tuck_thigh_occlusion": "mostly_occluded",
             "sitting_half_tuck_knee_bend": "moderate",
             "sitting_half_tuck_shin_angle": "moderately_folded_back",
             "sitting_half_tuck_shin_degree": "moderately",
@@ -28,9 +30,9 @@ class SittingHalfTuckWorkflowTests(unittest.TestCase):
                          "sitting_half_tuck_thigh_angle")
         cases = {
             "sitting_half_tuck_thigh_angle": "sitting_half_tuck_thigh_angle",
+            "sitting_half_tuck_thigh_occlusion": "sitting_half_tuck_thigh_occlusion",
             "sitting_half_tuck_knee_bend": "sitting_half_tuck_knee_bend",
             "sitting_half_tuck_shin_visibility": "sitting_half_tuck_shin_visibility",
-            "sitting_half_tuck_shin_angle": "sitting_half_tuck_shin_angle",
         }
         for node_id, owner in cases.items():
             node = app.get_tab_node("pose", node_id, self.state())
@@ -51,23 +53,36 @@ class SittingHalfTuckWorkflowTests(unittest.TestCase):
             "Moderately folded upwards and approximately perpendicular to the pelvis",
             "Drawn upwards towards the torso",
         ])
-        knee = app.get_tab_node("pose", "sitting_half_tuck_knee_bend", self.state())
-        labels = [o["label"] for o in knee["options"] if o["id"] != "__silent_default__"]
-        self.assertEqual(labels, ["Lower leg slightly folded", "Lower leg moderately folded", "Lower leg tightly folded"])
-
-    def test_direction_then_degree_tier_and_visibility_routing(self):
-        s = self.state(sitting_half_tuck_shin_visibility="visible")
-        self.assertEqual(app.advance_tab_node("pose", "sitting_half_tuck_thigh_angle", s), "sitting_half_tuck_knee_bend")
-        self.assertEqual(app.advance_tab_node("pose", "sitting_half_tuck_knee_bend", s), "sitting_half_tuck_shin_visibility")
-        self.assertEqual(app.advance_tab_node("pose", "sitting_half_tuck_shin_visibility", s), "sitting_half_tuck_shin_angle")
-        direction_node = app.get_tab_node("pose", "sitting_half_tuck_shin_angle", s)
-        direction_options = [o for o in direction_node["options"] if o["id"] != "__silent_default__"]
-        self.assertEqual([o["updates"]["sitting_half_tuck_shin_angle"] for o in direction_options],
-                         ["slightly_folded_back", "moderately_folded_back", "tightly_folded_back"])
-        self.assertEqual([o["label"] for o in direction_options], [
-            "Slightly folded back", "Moderately folded back", "Tightly folded back",
+        thigh_occlusion = app.get_tab_node("pose", "sitting_half_tuck_thigh_occlusion", self.state())
+        thigh_occlusion_options = [o for o in thigh_occlusion.get("ui_buckets", thigh_occlusion.get("buckets", thigh_occlusion["options"]))
+                                   if o["id"] != "__silent_default__"]
+        self.assertEqual([o.get("display_label", o["label"]) for o in thigh_occlusion_options], [
+            "Thighs visible, not occluded", "Thighs partially occluded",
+            "Thighs mostly occluded", "Thighs fully occluded",
         ])
-        self.assertEqual(app.advance_tab_node("pose", "sitting_half_tuck_shin_angle", s), "sitting_stagger")
+        for option in thigh_occlusion_options:
+            self.assertEqual({key for key in option["updates"] if not key.startswith("_")},
+                             {"sitting_half_tuck_thigh_occlusion"})
+
+        knee = app.get_tab_node("pose", "sitting_half_tuck_knee_bend", self.state())
+        labels = [o.get("display_label", o["label"])
+                  for o in knee.get("ui_buckets", knee.get("buckets", knee["options"]))
+                  if o["id"] != "__silent_default__"]
+        self.assertEqual(labels, ["Lower leg slightly folded back", "Lower leg moderately folded back", "Lower leg tightly folded back"])
+        self.assertNotIn("sitting_half_tuck_shin_angle", trees.NODE_BUILDERS)
+
+    def test_single_lower_leg_fold_choice_and_visibility_routing(self):
+        s = self.state(sitting_half_tuck_shin_visibility="visible")
+        self.assertEqual(extensions.resolve_next_node_id_extended("sitting_half_tuck_thigh_angle", s),
+                         "sitting_half_tuck_thigh_occlusion")
+        self.assertEqual(extensions.resolve_next_node_id_extended("sitting_half_tuck_thigh_occlusion", s),
+                         "sitting_half_tuck_knee_bend")
+        self.assertEqual(app.advance_tab_node("pose", "sitting_half_tuck_thigh_angle", s), "sitting_half_tuck_thigh_occlusion")
+        self.assertEqual(app.advance_tab_node("pose", "sitting_half_tuck_thigh_occlusion", s), "sitting_half_tuck_knee_bend")
+        self.assertEqual(app.advance_tab_node("pose", "sitting_half_tuck_knee_bend", s), "sitting_half_tuck_shin_visibility")
+        self.assertEqual(app.advance_tab_node("pose", "sitting_half_tuck_shin_visibility", s), "sitting_stagger")
+        self.assertEqual(trees.resolve_next_node_id("sitting_half_tuck_shin_visibility", s), "sitting_stagger")
+        self.assertEqual(extensions.resolve_next_node_id_extended("sitting_half_tuck_shin_visibility", s), "sitting_stagger")
 
         hidden = self.state(sitting_half_tuck_shin_visibility="occluded")
         self.assertEqual(app.advance_tab_node("pose", "sitting_half_tuck_shin_visibility", hidden), "sitting_stagger")
@@ -90,6 +105,19 @@ class SittingHalfTuckWorkflowTests(unittest.TestCase):
         self.assertIn("upper leg is extended along the table", caption)
         self.assertIn("resting along the table", caption)
 
+    def test_thigh_occlusion_tiers_survive_into_caption(self):
+        expected = {
+            "none": "thighs are not occluded",
+            "partially_occluded": "thighs are partially occluded",
+            "mostly_occluded": "thighs are mostly occluded",
+            "fully_occluded": "thighs are fully occluded",
+        }
+        for value, phrase in expected.items():
+            with self.subTest(value=value):
+                caption = trees._compile_sitting_half_tuck_legs(
+                    self.state(sitting_half_tuck_thigh_occlusion=value))
+                self.assertIn(phrase, caption)
+
     def test_legacy_lower_thigh_values_map_to_closest_fold_tier(self):
         cases = {
             "downward": "slightly folded upwards towards the pelvis",
@@ -101,6 +129,19 @@ class SittingHalfTuckWorkflowTests(unittest.TestCase):
                 caption = trees._compile_sitting_half_tuck_legs(
                     self.state(sitting_half_tuck_thigh_angle=old_value))
                 self.assertIn(phrase, caption)
+
+    def test_legacy_shin_angle_falls_back_to_one_lower_leg_description(self):
+        state = {
+            "root_posture": "sitting",
+            "pose_archetype": "sitting_half_tuck",
+            "sitting_half_tuck_thigh_angle": "moderately_folded",
+            "sitting_half_tuck_shin_angle": "tightly_folded_back",
+            "sitting_half_tuck_shin_visibility": "visible",
+        }
+        caption = trees._compile_sitting_half_tuck_legs(state)
+        self.assertEqual(caption.count("lower leg is"), 1)
+        self.assertIn("lower leg is tightly folded back", caption)
+        self.assertNotIn("shin", caption.lower())
 
     def test_legacy_saved_clause_falls_back_when_dimension_state_is_absent(self):
         old = {
@@ -123,8 +164,10 @@ class SittingHalfTuckWorkflowTests(unittest.TestCase):
         self.assertIn("asymmetrical", caption)
         self.assertIn("upper leg is extended along the ground", caption)
         self.assertIn("lower thigh is drawn upwards towards the torso", caption)
-        self.assertIn("its lower leg is tightly folded", caption)
-        self.assertIn("its shin is tightly folded back", caption)
+        self.assertIn("the thighs are mostly occluded", caption)
+        self.assertIn("its lower leg is tightly folded back", caption)
+        self.assertEqual(caption.count("lower leg is"), 1)
+        self.assertNotIn("shin", caption.lower())
 
 
 if __name__ == "__main__":

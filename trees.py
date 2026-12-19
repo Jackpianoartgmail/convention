@@ -10580,6 +10580,7 @@ _SITTING_STRUCTURED_LEG_RESET = {
     "sitting_thigh_lift_other_thigh": "level",
     "sitting_leg_lift_choice": "",
     "sitting_half_tuck_thigh_angle": "moderately_folded",
+    "sitting_half_tuck_thigh_occlusion": "none",
     "sitting_half_tuck_knee_bend": "moderately_folded",
     "sitting_half_tuck_shin_angle": "level",
     "sitting_half_tuck_shin_degree": "moderately",
@@ -13727,21 +13728,22 @@ def _build_sitting_half_tuck_thigh_angle_node(state: dict) -> dict:
     ]}
 
 
-def _build_sitting_half_tuck_knee_bend_node(state: dict) -> dict:
-    return {"id": "sitting_half_tuck_knee_bend", "title": "Half-Tuck — Lower Leg Knee Bend",
-            "prompt": "Choose the lower-leg knee-bend tier; the upper leg remains extended:", "options": [
-        {"id": "half_tuck_knee_slightly_folded", "label": "Lower leg slightly folded", "updates": {"sitting_half_tuck_knee_bend": "slightly_folded"}},
-        {"id": "half_tuck_knee_moderately_folded", "label": "Lower leg moderately folded", "updates": {"sitting_half_tuck_knee_bend": "moderately_folded"}},
-        {"id": "half_tuck_knee_tightly_folded", "label": "Lower leg tightly folded", "updates": {"sitting_half_tuck_knee_bend": "tightly_folded"}},
+def _build_sitting_half_tuck_thigh_occlusion_node(state: dict) -> dict:
+    return {"id": "sitting_half_tuck_thigh_occlusion", "title": "Half-Tuck — Thigh Occlusion",
+            "prompt": "How much are the thighs occluded in the image?", "options": [
+        {"id": "half_tuck_thigh_unoccluded", "label": "Thighs visible, not occluded", "updates": {"sitting_half_tuck_thigh_occlusion": "none"}},
+        {"id": "half_tuck_thigh_partially_occluded", "label": "Thighs partially occluded", "updates": {"sitting_half_tuck_thigh_occlusion": "partially_occluded"}},
+        {"id": "half_tuck_thigh_mostly_occluded", "label": "Thighs mostly occluded", "updates": {"sitting_half_tuck_thigh_occlusion": "mostly_occluded"}},
+        {"id": "half_tuck_thigh_fully_occluded", "label": "Thighs fully occluded", "updates": {"sitting_half_tuck_thigh_occlusion": "fully_occluded"}},
     ]}
 
 
-def _build_sitting_half_tuck_shin_angle_node(state: dict) -> dict:
-    return {"id": "sitting_half_tuck_shin_angle", "title": "Half-Tuck — Lower Shin Fold Back",
-            "prompt": "Choose how tightly the lower shin folds back:", "options": [
-        {"id": "half_tuck_shin_slightly_folded_back", "label": "Slightly folded back", "updates": {"sitting_half_tuck_shin_angle": "slightly_folded_back"}},
-        {"id": "half_tuck_shin_moderately_folded_back", "label": "Moderately folded back", "updates": {"sitting_half_tuck_shin_angle": "moderately_folded_back"}},
-        {"id": "half_tuck_shin_tightly_folded_back", "label": "Tightly folded back", "updates": {"sitting_half_tuck_shin_angle": "tightly_folded_back"}},
+def _build_sitting_half_tuck_knee_bend_node(state: dict) -> dict:
+    return {"id": "sitting_half_tuck_knee_bend", "title": "Half-Tuck — Lower Leg Fold",
+            "prompt": "Choose how tightly the lower leg folds back; this is the lower-leg pose choice:", "options": [
+        {"id": "half_tuck_knee_slightly_folded", "label": "Lower leg slightly folded back", "updates": {"sitting_half_tuck_knee_bend": "slightly_folded"}},
+        {"id": "half_tuck_knee_moderately_folded", "label": "Lower leg moderately folded back", "updates": {"sitting_half_tuck_knee_bend": "moderately_folded"}},
+        {"id": "half_tuck_knee_tightly_folded", "label": "Lower leg tightly folded back", "updates": {"sitting_half_tuck_knee_bend": "tightly_folded"}},
     ]}
 
 
@@ -13749,10 +13751,10 @@ def _build_sitting_half_tuck_shin_angle_node(state: dict) -> dict:
 
 
 def _build_sitting_half_tuck_shin_visibility_node(state: dict) -> dict:
-    return {"id": "sitting_half_tuck_shin_visibility", "title": "Half-Tuck — Lower Shin Visibility",
-            "prompt": "Is the lower shin visible, or occluded beneath the thighs?", "options": [
-        {"id": "__silent_default__", "label": "Lower shin occluded beneath the thighs (default)", "updates": {"sitting_half_tuck_shin_visibility": "occluded"}},
-        {"id": "half_tuck_shins_visible", "label": "Lower shin visible", "updates": {"sitting_half_tuck_shin_visibility": "visible"}},
+    return {"id": "sitting_half_tuck_shin_visibility", "title": "Half-Tuck — Lower Leg Visibility",
+            "prompt": "Is the lower leg visible, or occluded beneath the thighs?", "options": [
+        {"id": "__silent_default__", "label": "Lower leg occluded beneath the thighs (default)", "updates": {"sitting_half_tuck_shin_visibility": "occluded"}},
+        {"id": "half_tuck_shins_visible", "label": "Lower leg visible", "updates": {"sitting_half_tuck_shin_visibility": "visible"}},
     ]}
 
 
@@ -13769,41 +13771,42 @@ def _compile_sitting_half_tuck_legs(state: dict) -> str:
         "upward": "drawn upwards towards the torso",
         "sharply_folded": "drawn upwards towards the torso",
     }.get(raw_angle, "moderately folded upwards and approximately perpendicular to the pelvis")
+    bend_value = state.get("sitting_half_tuck_knee_bend")
+    if bend_value is None:
+        # Legacy workspaces that only stored the former shin-fold choice still
+        # map to the single lower-leg fold description.
+        bend_value = {
+            "slightly_folded_back": "slightly_folded",
+            "moderately_folded_back": "moderately_folded",
+            "tightly_folded_back": "tightly_folded",
+            "forward": "slightly_folded", "backward": "moderately_folded",
+            "level": "moderately_folded", "drawn_up": "tightly_folded",
+        }.get(state.get("sitting_half_tuck_shin_angle"), "moderately_folded")
     bend = {
-        "slightly_folded": "slightly folded",
-        "moderately_folded": "moderately folded",
-        "tightly_folded": "tightly folded",
+        "slightly_folded": "slightly folded back",
+        "moderately_folded": "moderately folded back",
+        "tightly_folded": "tightly folded back",
         # Retain compatibility with saved values from the former bend tiers.
-        "moderate": "moderately folded", "sharp": "tightly folded", "folded": "tightly folded",
-    }.get(state.get("sitting_half_tuck_knee_bend", "moderately_folded"), "moderately folded")
+        "moderate": "moderately folded back", "sharp": "tightly folded back", "folded": "tightly folded back",
+    }.get(bend_value, "moderately folded back")
+    thigh_visibility = {
+        "none": "not occluded",
+        "partially_occluded": "partially occluded",
+        "mostly_occluded": "mostly occluded",
+        "fully_occluded": "fully occluded",
+    }.get(state.get("sitting_half_tuck_thigh_occlusion", "none"), "not occluded")
     vis = compute_visibility_flags(state)
     caption = (f"The legs are asymmetrical: the upper leg is extended along the {support}, "
-               f"while the lower thigh is {angle}")
+               f"while the lower thigh is {angle}; the thighs are {thigh_visibility}")
+    lower_leg_occluded = (vis["shins_visible"]
+                          and state.get("sitting_half_tuck_shin_visibility", "occluded") == "occluded")
     if vis["knees_visible"]:
-        caption += f", and its lower leg is {bend}"
-    if vis["shins_visible"]:
-        if state.get("sitting_half_tuck_shin_visibility", "occluded") == "occluded":
-            caption += "; its shin is occluded beneath the upper thigh"
-        else:
-            angle = state.get("sitting_half_tuck_shin_angle", "moderately_folded_back")
-            shin = {
-                "slightly_folded_back": "slightly folded back",
-                "moderately_folded_back": "moderately folded back",
-                "tightly_folded_back": "tightly folded back",
-                # Translate saved compass-direction values into the back-fold scale.
-                "backward": "moderately folded back", "forward": "slightly folded back",
-                "vertical": "moderately folded back", "level": "moderately folded back",
-                "drawn_up": "tightly folded back", "upward": "tightly folded back",
-                "slightly_folded": "slightly folded back", "downward": "slightly folded back",
-            }.get(angle, "moderately folded back")
-            # Preserve the old magnitude on saved compass-based records.
-            if angle in ("forward", "backward"):
-                degree = state.get("sitting_half_tuck_shin_degree", "moderately")
-                if degree == "slightly":
-                    shin = "slightly folded back"
-                elif degree in ("sharply", "sharply_folded"):
-                    shin = "tightly folded back"
-            caption += f"; its shin is {shin}"
+        lower_leg_clause = f"its lower leg is {bend}"
+        if lower_leg_occluded:
+            lower_leg_clause += " but occluded beneath the upper thigh"
+        caption += f", and {lower_leg_clause}"
+    elif lower_leg_occluded:
+        caption += "; its lower leg is occluded beneath the upper thigh"
     return caption + "."
 
 
@@ -16357,8 +16360,8 @@ NODE_BUILDERS = {
     "sitting_l_tuck_knee_bend": _build_sitting_l_tuck_knee_bend_node,
     "sitting_l_tuck_shin_relation": _build_sitting_l_tuck_shin_relation_node,
     "sitting_half_tuck_thigh_angle": _build_sitting_half_tuck_thigh_angle_node,
+    "sitting_half_tuck_thigh_occlusion": _build_sitting_half_tuck_thigh_occlusion_node,
     "sitting_half_tuck_knee_bend": _build_sitting_half_tuck_knee_bend_node,
-    "sitting_half_tuck_shin_angle": _build_sitting_half_tuck_shin_angle_node,
     "sitting_half_tuck_shin_visibility": _build_sitting_half_tuck_shin_visibility_node,
     "sitting_leg_details": _build_sitting_leg_details_node,
     "straddling_archetype": _build_straddling_archetype_node,
@@ -17404,17 +17407,14 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
         return _resolve_sitting_post_leg_entry(state)
 
     if current_node_id == "sitting_half_tuck_thigh_angle":
+        return "sitting_half_tuck_thigh_occlusion"
+    if current_node_id == "sitting_half_tuck_thigh_occlusion":
         return "sitting_half_tuck_knee_bend"
     if current_node_id == "sitting_half_tuck_knee_bend":
         return ("sitting_half_tuck_shin_visibility"
                 if compute_visibility_flags(state)["shins_visible"]
                 else _resolve_sitting_post_leg_entry(state))
     if current_node_id == "sitting_half_tuck_shin_visibility":
-        return ("sitting_half_tuck_shin_angle"
-                if compute_visibility_flags(state)["shins_visible"]
-                and state.get("sitting_half_tuck_shin_visibility") == "visible"
-                else _resolve_sitting_post_leg_entry(state))
-    if current_node_id == "sitting_half_tuck_shin_angle":
         return _resolve_sitting_post_leg_entry(state)
 
     if current_node_id == "sitting_leg_details":
