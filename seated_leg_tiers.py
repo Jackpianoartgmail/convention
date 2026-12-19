@@ -489,9 +489,7 @@ def _pelvis_sagittal(bucket) -> str:
 def _pelvis_family(bucket) -> str:
     sag = _pelvis_sagittal(bucket)
     updates = bucket.get('updates') or {}
-    if updates.get('pelvis_lateral_tilt') and sag in ('Tilted forward', 'Tilted backward'):
-        return 'Dual tilt'
-    if updates.get('pelvis_lateral_tilt') and sag == 'Upright':
+    if updates.get('pelvis_lateral_tilt'):
         return 'Side'
     if sag == 'Upright':
         return 'Upright'
@@ -891,15 +889,35 @@ def groups(buckets, origin, used):
                 return div
             return None
         fam = _pelvis_family(buckets[0]) if buckets else ''
-        if fam == 'Side' and 'pelvis_lateral_tier' not in used:
-            return _partition(
-                buckets, 'pelvis_lateral_tier', 'Choose side-tilt degree',
-                lambda b: (
-                    "Slightly to the side" if b.get('id', '').endswith('_mild') else
-                    "Sharply to the side" if b.get('id', '').endswith('_strong') else
-                    "Moderately to the side"
-                ),
-            )
+        if fam == 'Side':
+            if 'pelvis_direction' not in used:
+                direction = _partition(
+                    buckets, 'pelvis_direction', 'Choose sagittal pelvis direction',
+                    lambda b: _pelvis_sagittal(b),
+                )
+                if direction:
+                    return direction
+            if buckets and all(bool((b.get('updates') or {}).get('pelvis_lateral_tilt')) for b in buckets):
+                if 'pelvis_sagittal_tier' not in used:
+                    sagittal_tier = _partition(
+                        buckets, 'pelvis_sagittal_tier', 'Choose sagittal tilt degree',
+                        lambda b: {"slight": "Slightly", "moderate": "Moderately", "sharp": "Sharply"}.get(
+                            (b.get('updates') or {}).get('pelvis_sagittal_strength'), "Moderately"),
+                    )
+                    if sagittal_tier:
+                        return sagittal_tier
+                if 'pelvis_lateral_tier' not in used:
+                    lateral_tier = _partition(
+                        buckets, 'pelvis_lateral_tier', 'Choose side-tilt degree',
+                        lambda b: (
+                            "Slightly to the side" if b.get('id', '').endswith('_mild') else
+                            "Sharply to the side" if b.get('id', '').endswith('_strong') else
+                            "Moderately to the side"
+                        ),
+                    )
+                    if lateral_tier:
+                        return lateral_tier
+            return None
         if fam == 'Tilted' and 'pelvis_direction_mode' not in used:
             has_dual_tilt = any(bool((b.get('updates') or {}).get('pelvis_lateral_tilt')) for b in buckets)
             def _tilt_direction_mode(bucket):

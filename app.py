@@ -2171,7 +2171,7 @@ def advance_tab_node(tab: str, current_node_id: str, state: dict) -> str:
         if (origin == 'pelvis_orientation' and depth == 3
                 and state.get(seated_leg_tiers.key(origin, depth))):
             return _advance_tab_base(tab, origin, state)
-        if (origin == 'pelvis_orientation' and depth == 1
+        if (origin == 'pelvis_orientation' and depth == 2
                 and state.get(seated_leg_tiers.key(origin, depth))
                 and state.get('pelvis_lateral_tilt')
                 and state.get('pelvis_sagittal') == 'Upright'):
