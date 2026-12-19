@@ -7574,8 +7574,8 @@ INDEX_HTML = r"""<!DOCTYPE html>
       <div class="sidebar-title-row">
         <h3 id="node-title">No Node Selected</h3>
         <button type="button" id="node-speech-toggle" class="node-speech-toggle" aria-pressed="false"
-                aria-label="Speak node titles is off" title="Use the browser's built-in speech to announce each new node title">🔇 Titles off</button>
-        <select id="node-speech-rate" class="node-speech-rate" aria-label="Node title speech speed" title="Speech speed">
+                aria-label="Speak node prompts is off" title="Use the browser's built-in speech to announce each new node prompt">🔇 Prompts off</button>
+        <select id="node-speech-rate" class="node-speech-rate" aria-label="Node prompt speech speed" title="Speech speed">
           <option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option>
           <option value="1.75">1.75×</option><option value="2">2×</option>
         </select>
@@ -8885,23 +8885,24 @@ function syncNodeSpeechToggle() {
   button.disabled = !supported;
   button.setAttribute('aria-pressed', String(nodeSpeechEnabled && supported));
   button.setAttribute('aria-label', supported
-    ? `Speak node titles is ${nodeSpeechEnabled ? 'on' : 'off'}`
-    : 'Node title speech is not supported in this browser');
-  button.textContent = supported ? (nodeSpeechEnabled ? '🔊 Titles on' : '🔇 Titles off') : 'Speech unavailable';
+    ? `Speak node prompts is ${nodeSpeechEnabled ? 'on' : 'off'}`
+    : 'Node prompt speech is not supported in this browser');
+  button.textContent = supported ? (nodeSpeechEnabled ? '🔊 Prompts on' : '🔇 Prompts off') : 'Speech unavailable';
   const rate = document.getElementById('node-speech-rate');
   if (rate) { rate.value = String(nodeSpeechRate); rate.disabled = !supported; }
 }
-function announceNodeTitle(nodeId, title) {
+function announceNodePrompt(nodeId, prompt) {
+  // Speak the explanatory prompt beneath the plate title, not the title itself.
   syncNodeSpeechToggle();
-  if (!nodeSpeechEnabled || !title || !('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) return;
+  if (!nodeSpeechEnabled || !prompt || !('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) return;
   // Speak words only: punctuation can introduce awkward pauses in browser voices.
   // Replace all Unicode punctuation (slashes, commas, colons, dashes, etc.) with spaces.
-  const spokenTitle = title.replace(/\p{P}/gu, ' ').replace(/\s+/g, ' ').trim();
-  const key = `${state.tab}:${nodeId}:${editMode ? 'edit' : 'normal'}:${spokenTitle}`;
+  const spokenPrompt = prompt.replace(/\p{P}/gu, ' ').replace(/\s+/g, ' ').trim();
+  const key = `${state.tab}:${nodeId}:${editMode ? 'edit' : 'normal'}:${spokenPrompt}`;
   if (key === lastSpokenNodeKey) return;
   lastSpokenNodeKey = key;
   window.speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(spokenTitle);
+  const utterance = new SpeechSynthesisUtterance(spokenPrompt);
   utterance.rate = nodeSpeechRate;
   utterance.pitch = 1;
   window.speechSynthesis.speak(utterance);
@@ -8911,8 +8912,8 @@ function toggleNodeSpeech() {
   localStorage.setItem('conventionNodeSpeechEnabled', String(nodeSpeechEnabled));
   syncNodeSpeechToggle();
   if (nodeSpeechEnabled) {
-    const title = document.getElementById('node-title')?.textContent?.trim();
-    announceNodeTitle(state.activeNode || '', title);
+    const prompt = document.getElementById('node-prompt')?.textContent?.trim();
+    announceNodePrompt(state.activeNode || '', prompt);
   } else if ('speechSynthesis' in window) {
     window.speechSynthesis.cancel();
   }
@@ -8925,8 +8926,8 @@ document.addEventListener('DOMContentLoaded', () => {
     localStorage.setItem('conventionNodeSpeechRate', String(nodeSpeechRate));
     lastSpokenNodeKey = null;
     if (nodeSpeechEnabled) {
-      const title = document.getElementById('node-title')?.textContent?.trim();
-      announceNodeTitle(state.activeNode || '', title);
+      const prompt = document.getElementById('node-prompt')?.textContent?.trim();
+      announceNodePrompt(state.activeNode || '', prompt);
     }
   });
 });
@@ -10737,7 +10738,7 @@ async function renderBuckets() {
     badge.textContent = readableModule; badge.title = 'Selected core pose module';
     titleEl.appendChild(badge);
   }
-  announceNodeTitle(nodeId, titleEl.textContent.trim());
+  announceNodePrompt(nodeId, (nodeDef.display_prompt ?? nodeDef.prompt) || "");
   promptEl.textContent = (nodeDef.display_prompt ?? nodeDef.prompt) || "";
   if (editMode) {
     const banner = document.createElement("div");
