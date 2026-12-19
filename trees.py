@@ -4398,6 +4398,10 @@ def _build_pelvis_orientation_node(state: Dict[str, Any]) -> Dict[str, Any]:
         ],
     }
 
+    # Horizontal orientations are not valid sitting-pose choices.
+    if state.get("root_posture") == "sitting":
+        node["options"] = [o for o in node["options"] if not o["id"].startswith("horizontal_")]
+
     # Keep existing IDs as the normal tier for saved data and clients. Every
     # choice explicitly resets strength so a previous strong selection cannot
     # leak into a newly selected level orientation.
@@ -4540,8 +4544,10 @@ def format_pelvis_orientation(state: Dict[str, Any]) -> str:
         return "Upright and cocked"
     if strength == "none":
         return sag.rstrip(".")
+    sitting_upright_side = state.get("root_posture") == "sitting" and sag == "Upright"
     modifier = ({"mild": "slightly ", "normal": "moderately ", "strong": "sharply "}
-                if state.get("root_posture", "standing") == "standing" and state.get("pelvis_degree_v2")
+                if (state.get("root_posture", "standing") == "standing" and state.get("pelvis_degree_v2"))
+                or sitting_upright_side
                 else {"mild": "mildly ", "normal": "", "strong": "strongly "})[strength]
     joiner = " and " if sag.startswith(("Slightly tilted ", "Moderately tilted ", "Sharply tilted ")) else ", "
     return f"{sag}{joiner}{modifier}tilted to the side".rstrip(".")

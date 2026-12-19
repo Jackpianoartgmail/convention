@@ -491,6 +491,8 @@ def _pelvis_family(bucket) -> str:
     updates = bucket.get('updates') or {}
     if updates.get('pelvis_lateral_tilt') and sag in ('Tilted forward', 'Tilted backward'):
         return 'Dual tilt'
+    if updates.get('pelvis_lateral_tilt') and sag == 'Upright':
+        return 'Side'
     if sag == 'Upright':
         return 'Upright'
     if sag.startswith('Rolled'):
@@ -889,6 +891,15 @@ def groups(buckets, origin, used):
                 return div
             return None
         fam = _pelvis_family(buckets[0]) if buckets else ''
+        if fam == 'Side' and 'pelvis_lateral_tier' not in used:
+            return _partition(
+                buckets, 'pelvis_lateral_tier', 'Choose side-tilt degree',
+                lambda b: (
+                    "Slightly to the side" if b.get('id', '').endswith('_mild') else
+                    "Sharply to the side" if b.get('id', '').endswith('_strong') else
+                    "Moderately to the side"
+                ),
+            )
         if fam == 'Tilted' and 'pelvis_direction_mode' not in used:
             has_dual_tilt = any(bool((b.get('updates') or {}).get('pelvis_lateral_tilt')) for b in buckets)
             def _tilt_direction_mode(bucket):
