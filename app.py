@@ -12184,33 +12184,25 @@ function validBucketTarget(target) {
   return !!target && target.dataset.sideGroupRace !== "true" && (target.dataset.sideTab || state.tab !== "beauty" || (state.activeNode === "body" && target.dataset.group === "skin_details"));
 }
 
+window.addEventListener("dragstart", e => { if (e.target.closest(".card img")) e.preventDefault(); });
+
 window.addEventListener("mousedown", (e) => {
   if (e.button !== 0) return;
   const gridWrap = document.getElementById("grid-wrap");
   if (!gridWrap.contains(e.target)) return;
 
+  if (e.target.closest("button, input, select, textarea, a, [contenteditable=true], .card-control")) return;
   const card = e.target.closest(".card");
   const img = card ? card.dataset.img : null;
-
-  if ((state.tab !== "beauty" || state.activeNode === "body") && card && (state.selected.has(img) || isPoseActionView() || isGroupActionView() || (state.tab === 'group' && state.activeNode === 'male_position')) && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
-    dragState = {
-      mode: "bucket",
-      startX: e.clientX,
-      startY: e.clientY,
-      moved: false,
-      cardImg: img,
-    };
-  } else {
-    dragState = {
-      mode: "marquee",
-      startX: e.clientX,
-      startY: e.clientY,
-      moved: false,
-      cardImg: img,
-      additive: e.shiftKey || e.ctrlKey || e.metaKey,
-      baseSelection: new Set(state.selected),
-    };
-  }
+  const additive = e.shiftKey || e.ctrlKey || e.metaKey;
+  const canAssign = state.tab !== "beauty" || state.activeNode === "body";
+  dragState = {
+    mode: card && canAssign && !additive ? "bucket" : "marquee",
+    startX: e.clientX, startY: e.clientY, moved: false, cardImg: img,
+    wasSelected: !!img && state.selected.has(img), additive,
+    baseSelection: new Set(state.selected), accumulated: new Set(),
+    lastX: e.clientX, lastY: e.clientY,
+  };
 });
 
 window.addEventListener("mousemove", (e) => {
@@ -12220,7 +12212,12 @@ window.addEventListener("mousemove", (e) => {
   if (dx > 4 || dy > 4) dragState.moved = true;
   if (!dragState.moved) return;
 
+  dragState.lastX = e.clientX; dragState.lastY = e.clientY;
   if (dragState.mode === "bucket") {
+    if (dragState.cardImg && !dragState.wasSelected) {
+      state.selected = new Set([dragState.cardImg]);
+      updateSelectionDOM();
+    }
     const ghost = document.getElementById("drag-ghost");
     ghost.style.display = "block";
     ghost.style.left = (e.clientX + 12) + "px";
@@ -12245,16 +12242,23 @@ window.addEventListener("mousemove", (e) => {
     mq.style.width = (x2 - x1) + "px";
     mq.style.height = (y2 - y1) + "px";
 
-    state.selected = dragState.additive ? new Set(dragState.baseSelection) : new Set();
     document.querySelectorAll(".card").forEach(card => {
       const r = card.getBoundingClientRect();
       const hit = !(r.right < x1 || r.left > x2 || r.bottom < y1 || r.top > y2);
-      if (hit) state.selected.add(card.dataset.img);
-      card.classList.toggle("selected", state.selected.has(card.dataset.img));
+      if (hit) dragState.accumulated.add(card.dataset.img);
     });
+    state.selected = dragState.additive ? new Set(dragState.baseSelection) : new Set();
+    for (const img of dragState.accumulated) state.selected.add(img);
+    document.querySelectorAll(".card").forEach(card => card.classList.toggle("selected", state.selected.has(card.dataset.img)));
     document.getElementById("sel-count").textContent = `${state.selected.size} selected`;
   }
 });
+
+window.addEventListener("scroll", () => {
+  if (dragState?.mode === "marquee" && dragState.moved) {
+    window.dispatchEvent(new MouseEvent("mousemove", {clientX: dragState.lastX, clientY: dragState.lastY}));
+  }
+}, true);
 
 window.addEventListener("mouseup", (e) => {
   if (!dragState) return;
