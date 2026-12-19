@@ -28,7 +28,7 @@ class SittingPelvisSideTests(unittest.TestCase):
         degree = app._seated_leg_node("pelvis_orientation", 1, state)
         self.assertEqual(degree["prompt"].rstrip(":"), "Choose side-tilt degree")
         self.assertEqual([o["label"] for o in degree["options"]],
-                         ["Slightly to the side", "Moderately to the side", "Sharply to the side"])
+                         ["Slightly tilted to the side", "Moderately tilted to the side", "Sharply tilted to the side"])
         chosen = degree["options"][1]
         prior_tilt_strength = state.get("pelvis_sagittal_strength", "")
         state.update(chosen["updates"])
@@ -41,9 +41,9 @@ class SittingPelvisSideTests(unittest.TestCase):
         self.assertEqual(trees.format_pelvis_orientation(state),
                          "Upright, moderately tilted to the side")
         expected = {
-            "Slightly to the side": "Upright, slightly tilted to the side",
-            "Moderately to the side": "Upright, moderately tilted to the side",
-            "Sharply to the side": "Upright, sharply tilted to the side",
+            "Slightly tilted to the side": "Upright, slightly tilted to the side",
+            "Moderately tilted to the side": "Upright, moderately tilted to the side",
+            "Sharply tilted to the side": "Upright, sharply tilted to the side",
         }
         for option in degree["options"]:
             tier_state = {**state, **option["updates"]}

@@ -25,15 +25,33 @@ class PelvisDualTiltTests(unittest.TestCase):
         self.assertNotIn("side_context", side_node)
         self.assertEqual(side_node["prompt"].rstrip(":"), "Choose side-tilt degree")
         self.assertEqual([o["label"] for o in side_node["options"]],
-                         ["Slightly to the side", "Moderately to the side", "Sharply to the side"])
+                         ["Slightly tilted to the side", "Moderately tilted to the side", "Sharply tilted to the side"])
         strongest = side_node["options"][2]
         state.update(strongest["updates"])
         self.assertEqual(state[seated_leg_tiers.key("pelvis_orientation", 3)],
-                         seated_leg_tiers._token("pelvis_lateral_tier", "Sharply to the side"))
+                         seated_leg_tiers._token("pelvis_lateral_tier", "Sharply tilted to the side"))
         # Applying the final degree directly supplies the actual leaf; no fifth selection plate.
         self.assertEqual(strongest["id"], "tilted_backward_and_side_strong")
         self.assertEqual(app.advance_tab_node("pose", side_node["id"], state),
                          app._advance_tab_base("pose", "pelvis_orientation", state))
+
+    def test_side_degree_display_is_local_for_every_dual_tilt_combination(self):
+        directions = ("Forward", "Backward")
+        sagittal_degrees = ("Slightly", "Moderately", "Sharply")
+        side_degrees = ("Slightly tilted to the side", "Moderately tilted to the side", "Sharply tilted to the side")
+        for direction in directions:
+            for sagittal_degree in sagittal_degrees:
+                state = {"root_posture": "sitting"}
+                for depth, label in ((0, "Dual tilt"), (1, direction), (2, sagittal_degree)):
+                    node = app._seated_leg_node("pelvis_orientation", depth, state)
+                    option = next(o for o in app._node_choices(node) if o["label"] == label)
+                    state.update(option["updates"])
+                side_node = app._seated_leg_node("pelvis_orientation", 3, state)
+                rendered_labels = [o.get("display_label", o["label"]) for o in side_node["ui_buckets"]]
+                self.assertEqual(rendered_labels, list(side_degrees),
+                                 msg=f"{direction} / {sagittal_degree}")
+                self.assertTrue(all("backward" not in label.lower() and "forward" not in label.lower()
+                                    for label in rendered_labels))
 
     def test_combined_tilt_caption_uses_natural_conjunction(self):
         caption = trees.format_pelvis_orientation({

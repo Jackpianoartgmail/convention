@@ -388,7 +388,7 @@ _ORDER = {
     ),
     'pelvis_direction_mode': ('Forward', 'Backward', 'Dual tilt'),
     'pelvis_sagittal_tier': ('Slightly', 'Moderately', 'Sharply'),
-    'pelvis_lateral_tier': ('Slightly to the side', 'Moderately to the side', 'Sharply to the side'),
+    'pelvis_lateral_tier': ('Slightly tilted to the side', 'Moderately tilted to the side', 'Sharply tilted to the side'),
     'pelvis_direction': (
         'Tilted forward',
         'Tilted backward',
@@ -895,9 +895,9 @@ def groups(buckets, origin, used):
             return _partition(
                 buckets, 'pelvis_lateral_tier', 'Choose side-tilt degree',
                 lambda b: (
-                    "Slightly to the side" if b.get('id', '').endswith('_mild') else
-                    "Sharply to the side" if b.get('id', '').endswith('_strong') else
-                    "Moderately to the side"
+                    "Slightly tilted to the side" if b.get('id', '').endswith('_mild') else
+                    "Sharply tilted to the side" if b.get('id', '').endswith('_strong') else
+                    "Moderately tilted to the side"
                 ),
             )
         if fam == 'Tilted' and 'pelvis_direction_mode' not in used:
@@ -937,9 +937,9 @@ def groups(buckets, origin, used):
                 return _partition(
                     buckets, 'pelvis_lateral_tier', 'Choose side-tilt degree',
                     lambda b: (
-                        "Slightly to the side" if b.get('id', '').endswith('_mild') else
-                        "Sharply to the side" if b.get('id', '').endswith('_strong') else
-                        "Moderately to the side"
+                        "Slightly tilted to the side" if b.get('id', '').endswith('_mild') else
+                        "Sharply tilted to the side" if b.get('id', '').endswith('_strong') else
+                        "Moderately tilted to the side"
                     ),
                 )
         return None

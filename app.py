@@ -1465,6 +1465,8 @@ def _seated_leg_node(origin: str, depth: int, state: dict, original: dict = None
                 if pelvis_tier_group:
                     direct_option.setdefault('updates', {})[seated_leg_tiers.key(origin, depth)] = ident
                     direct_option['label'] = label
+                    if dim == 'pelvis_lateral_tier':
+                        direct_option['display_label'] = label
                 direct.append(direct_option)
                 ordered_ui.append(copy.deepcopy(direct_option))
             else:
@@ -1511,6 +1513,8 @@ def _seated_leg_node(origin: str, depth: int, state: dict, original: dict = None
             for option in direct_options:
                 if option['id'] in direct_labels:
                     option['label'] = direct_labels[option['id']]
+                    if dim == 'pelvis_lateral_tier':
+                        option['display_label'] = direct_labels[option['id']]
         direct_categories = [copy.deepcopy(o) for o in original.get('category_options', []) if o['id'] in direct_ids]
         for opt in direct_options + direct_categories:
             opt.setdefault('updates', {}).update(reset)
