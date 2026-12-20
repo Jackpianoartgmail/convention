@@ -13734,15 +13734,15 @@ def _build_sitting_half_tuck_thigh_angle_node(state: dict) -> dict:
 
 def _build_sitting_half_tuck_thigh_crossing_node(state: dict) -> dict:
     return {"id": "sitting_half_tuck_thigh_crossing", "title": "Half-Tuck — Thigh Crossing",
-            "prompt": "Does the folded lower thigh cross over the extended upper thigh?", "options": [
-        {"id": "half_tuck_thigh_uncrossed", "label": "Lower thigh remains alongside; not crossed", "updates": {"sitting_half_tuck_thigh_relation": "uncrossed"}},
-        {"id": "half_tuck_thigh_crossed", "label": "Lower thigh crosses over the extended upper thigh", "updates": {"sitting_half_tuck_thigh_relation": "crossed"}},
+            "prompt": "Does the extended upper thigh cross over the folded lower thigh?", "options": [
+        {"id": "half_tuck_thigh_uncrossed", "label": "Extended upper thigh remains alongside; not crossed", "updates": {"sitting_half_tuck_thigh_relation": "uncrossed"}},
+        {"id": "half_tuck_thigh_crossed", "label": "Extended upper thigh crosses over the folded lower thigh", "updates": {"sitting_half_tuck_thigh_relation": "crossed"}},
     ]}
 
 
 def _build_sitting_half_tuck_cross_depth_node(state: dict) -> dict:
     return {"id": "sitting_half_tuck_cross_depth", "title": "Half-Tuck — Thigh Cross Depth",
-            "prompt": "How deeply does the lower thigh cross over the extended thigh?", "options": [
+            "prompt": "How far does the extended upper thigh cross over the folded lower thigh?", "options": [
         {"id": "half_tuck_cross_slight", "label": "Slightly crossed", "updates": {"sitting_half_tuck_cross_depth": "slightly_crossed"}},
         {"id": "half_tuck_cross_moderate", "label": "Moderately crossed", "updates": {"sitting_half_tuck_cross_depth": "moderately_crossed"}},
         {"id": "half_tuck_cross_deep", "label": "Deeply crossed", "updates": {"sitting_half_tuck_cross_depth": "deeply_crossed"}},
@@ -13813,11 +13813,11 @@ def _compile_sitting_half_tuck_legs(state: dict) -> str:
     crossing = state.get("sitting_half_tuck_thigh_relation", "uncrossed")
     if crossing == "crossed":
         cross_depth = {
-            "slightly_crossed": "slightly crosses over the extended upper thigh",
-            "moderately_crossed": "moderately crosses over the extended upper thigh",
-            "deeply_crossed": "deeply crosses over the extended upper thigh",
+            "slightly_crossed": "slightly crosses over the folded lower thigh",
+            "moderately_crossed": "moderately crosses over the folded lower thigh",
+            "deeply_crossed": "deeply crosses over the folded lower thigh",
         }.get(state.get("sitting_half_tuck_cross_depth", "moderately_crossed"),
-              "moderately crosses over the extended upper thigh")
+              "moderately crosses over the folded lower thigh")
     else:
         cross_depth = "remains alongside the extended upper thigh without crossing"
     thigh_visibility = {

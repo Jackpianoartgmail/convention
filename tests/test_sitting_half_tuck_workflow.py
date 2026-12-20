@@ -59,8 +59,8 @@ class SittingHalfTuckWorkflowTests(unittest.TestCase):
         ])
         crossing = app.get_tab_node("pose", "sitting_half_tuck_thigh_crossing", self.state())
         self.assertEqual([o["label"] for o in crossing["options"] if o["id"] != "__silent_default__"], [
-            "Lower thigh remains alongside; not crossed",
-            "Lower thigh crosses over the extended upper thigh",
+            "Extended upper thigh remains alongside; not crossed",
+            "Extended upper thigh crosses over the folded lower thigh",
         ])
         cross_depth = app.get_tab_node("pose", "sitting_half_tuck_cross_depth", self.state())
         self.assertEqual([o["label"] for o in cross_depth["options"] if o["id"] != "__silent_default__"],
@@ -126,9 +126,9 @@ class SittingHalfTuckWorkflowTests(unittest.TestCase):
         uncrossed_caption = trees._compile_sitting_half_tuck_legs(uncrossed_state)
         self.assertIn("remains alongside the extended upper thigh without crossing", uncrossed_caption)
         expected = {
-            "slightly_crossed": "slightly crosses over the extended upper thigh",
-            "moderately_crossed": "moderately crosses over the extended upper thigh",
-            "deeply_crossed": "deeply crosses over the extended upper thigh",
+            "slightly_crossed": "slightly crosses over the folded lower thigh",
+            "moderately_crossed": "moderately crosses over the folded lower thigh",
+            "deeply_crossed": "deeply crosses over the folded lower thigh",
         }
         for value, phrase in expected.items():
             with self.subTest(value=value):
