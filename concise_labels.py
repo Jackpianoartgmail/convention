@@ -101,7 +101,7 @@ _NODE_HEADERS: dict[str, tuple[str, str | None]] = {
     "sitting_lift_count": ("Seated Lift — One or Both Legs", "How many legs/thighs are lifted?"),
     "sitting_lift_side": ("Seated Lift — Lifted Leg", "Which leg is lifted?"),
     "sitting_l_tuck_thigh_fold": ("L-Tuck — Shared Thigh Fold", "Shared thigh-fold tier:"),
-    "sitting_l_tuck_thigh_relation": ("L-Tuck — Thigh Relationship", "Stacked or crossed:"),
+    "sitting_l_tuck_thigh_relation": ("L-Tuck — Thigh Crossing", "How far do the thighs cross?"),
     "sitting_l_tuck_cross_depth": ("L-Tuck — Thigh Cross Depth", "How deeply do the thighs cross?"),
     "sitting_l_tuck_thigh_occlusion": ("L-Tuck — Thigh Occlusion", "Thigh visibility from the bottom-end view:"),
     "sitting_l_tuck_knee_bend": ("L-Tuck — Shared Knee Bend", "Shared knee-bend tier:"),

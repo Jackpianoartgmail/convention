@@ -13661,10 +13661,14 @@ def _build_sitting_l_tuck_thigh_fold_node(state: dict) -> dict:
 
 
 def _build_sitting_l_tuck_thigh_relation_node(state: dict) -> dict:
-    return {"id": "sitting_l_tuck_thigh_relation", "title": "L-Tuck — Thigh Relationship",
-            "prompt": "Are the thighs stacked perfectly together or crossed?", "options": [
-        {"id": "ltuck_thighs_stacked", "label": "Stacked perfectly together", "updates": {"sitting_l_tuck_thigh_relation": "stacked"}},
-        {"id": "ltuck_thighs_crossed", "label": "Crossed", "updates": {"sitting_l_tuck_thigh_relation": "crossed"}},
+    return {"id": "sitting_l_tuck_thigh_relation", "title": "L-Tuck — Thigh Crossing",
+            "prompt": "How far do the thighs cross?", "options": [
+        {"id": "ltuck_cross_partial", "label": "Partially crossed", "updates": {
+            "sitting_l_tuck_thigh_relation": "crossed", "sitting_l_tuck_cross_depth": "partial"}},
+        {"id": "ltuck_cross_moderate", "label": "Moderately crossed", "updates": {
+            "sitting_l_tuck_thigh_relation": "crossed", "sitting_l_tuck_cross_depth": "moderate"}},
+        {"id": "ltuck_cross_deep", "label": "Deeply crossed", "updates": {
+            "sitting_l_tuck_thigh_relation": "crossed", "sitting_l_tuck_cross_depth": "deep"}},
     ]}
 
 
@@ -13712,14 +13716,17 @@ def _compile_sitting_l_tuck_dimensions(state: dict) -> str:
     if state.get("sitting_l_tuck_thigh_relation") == "crossed":
         relation = {"partial": "partially crossed", "moderate": "moderately crossed", "deep": "deeply crossed"}.get(
             state.get("sitting_l_tuck_cross_depth", "moderate"), "moderately crossed")
-    else:
+    elif state.get("sitting_l_tuck_thigh_relation") == "stacked":
         relation = "stacked perfectly together"
+    else:
+        relation = ""
     occlusion = {"partially_occluded": "partially occluded", "fully_occluded": "fully occluded"}.get(
         state.get("sitting_l_tuck_thigh_occlusion", "partially_occluded"), "partially occluded")
     knee = {"slightly_bent": "slightly bent", "moderately_bent": "moderately bent", "sharply_bent": "sharply bent"}.get(
         state.get("sitting_l_tuck_knee_bend", "moderately_bent"), "moderately bent")
     shins = "perfectly together" if state.get("sitting_l_tuck_shin_relation", "perfectly_together") == "perfectly_together" else "not perfectly together"
-    return (f"The thighs are {fold} and {relation}. In the bottom-end view, they are {occlusion}. "
+    relation_clause = f" and {relation}" if relation else ""
+    return (f"The thighs are {fold}{relation_clause}. In the bottom-end view, they are {occlusion}. "
             f"Both knees are {knee}, and the shins are {shins}.")
 
 
@@ -17435,8 +17442,7 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
     if current_node_id == "sitting_l_tuck_thigh_fold":
         return "sitting_l_tuck_thigh_relation"
     if current_node_id == "sitting_l_tuck_thigh_relation":
-        return ("sitting_l_tuck_cross_depth" if state.get("sitting_l_tuck_thigh_relation") == "crossed"
-                else "sitting_l_tuck_thigh_occlusion")
+        return "sitting_l_tuck_thigh_occlusion"
     if current_node_id == "sitting_l_tuck_cross_depth":
         return "sitting_l_tuck_thigh_occlusion"
     if current_node_id == "sitting_l_tuck_thigh_occlusion":

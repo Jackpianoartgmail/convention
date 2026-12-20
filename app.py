@@ -2938,7 +2938,7 @@ _HEADSTART_LEG_NODES = frozenset({
     'sitting_recline', 'sitting_rear_brace', 'sitting_rear_braced_module',
     'sitting_surface', 'sitting_seat_height',
     'sitting_lift_count', 'sitting_lift_side', 'sitting_thigh_lift_detail', 'sitting_leg_lift_detail',
-    'sitting_l_tuck_thigh_fold', 'sitting_l_tuck_thigh_relation', 'sitting_l_tuck_cross_depth',
+    'sitting_l_tuck_thigh_fold', 'sitting_l_tuck_thigh_relation',
     'sitting_l_tuck_thigh_occlusion', 'sitting_l_tuck_knee_bend', 'sitting_l_tuck_shin_relation',
     'sitting_half_tuck_thigh_angle', 'sitting_half_tuck_thigh_crossing', 'sitting_half_tuck_thigh_occlusion', 'sitting_half_tuck_knee_bend', 'sitting_half_tuck_shin_visibility',
     'sitting_knee_pop_side', 'sitting_knee_pop_detail',
