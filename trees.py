@@ -3259,7 +3259,7 @@ def _build_torso_pitch_sideways_degree_node(state: dict) -> dict:
     return {
         "id": "torso_pitch_sideways_degree",
         "title": "Sideways Tier",
-        "prompt": "Sort the sideways axis independently:",
+        "prompt": "How much does the torso lean sideways?",
         "options": options,
     }
 
@@ -10774,7 +10774,7 @@ def _build_torso_recline_side_lean_node(state: dict) -> dict:
     return {
         "id": "torso_recline_side_lean",
         "title": "Torso — Optional Side Lean",
-        "prompt": "The selected recline already describes the torso’s backward angle. Add a sideways lean only if visible:",
+        "prompt": "Is the torso leaning to the side? If so, how much?",
         "options": options,
     }
 
@@ -11758,7 +11758,7 @@ def _build_sitting_splay_pattern_node(state: dict) -> dict:
             {"id": "splay_pattern_other_only", "label": f"{other_label} splayed outward; {low_label.lower()} vertical", "updates": {"sitting_splay_pattern": "other_splayed"}},
         ]
     return {"id": "sitting_splay_pattern", "title": "Asymmetrical Splay-Sit — Shin Pattern",
-            "prompt": "Both shins splay outward by definition; choose whether one shin is vertical:", "options": options}
+            "prompt": "Is one shin vertical, or are both shins splayed outward?", "options": options}
 
 
 def _build_sitting_splay_detail_node(state: dict) -> dict:
@@ -11773,7 +11773,7 @@ def _build_sitting_splay_degree_node(state: dict) -> dict:
     for key, label in (("slight", "Slight outward splay"), ("moderate", "Moderate outward splay"), ("sharp", "Sharp outward splay")):
         options.append({"id": f"splay_degree_{key}", "label": label, "updates": {"sitting_splay_degree": key}})
     return {"id": "sitting_splay_degree", "title": "Seated Splay-Sit — Outward Splay Amount",
-            "prompt": "How far outward are the shins splayed? Splayed means outward; this is only the amount:", "options": options}
+            "prompt": "How far outward are the shins splayed?", "options": options}
 
 
 def _build_sitting_splay_knee_rotation_node(state: dict) -> dict:
