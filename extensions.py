@@ -235,7 +235,8 @@ def _build_silent_updates(node_id: str, state: Dict[str, Any]) -> Dict[str, Any]
     elif node_id == "sitting_half_tuck_thigh_angle":
         u["sitting_half_tuck_thigh_angle"] = "moderately_folded"
     elif node_id == "sitting_half_tuck_thigh_crossing":
-        u["sitting_half_tuck_thigh_relation"] = "uncrossed"
+        u["sitting_half_tuck_thigh_relation"] = "unspecified"
+        u["sitting_half_tuck_cross_depth"] = ""
     elif node_id == "sitting_half_tuck_cross_depth":
         u["sitting_half_tuck_cross_depth"] = "moderately_crossed"
     elif node_id == "sitting_half_tuck_thigh_occlusion":
@@ -631,6 +632,8 @@ def get_node_extended(node_id: Optional[str], state: dict) -> dict:
         }
         if node_id == "standing_distal_angle_tier":
             silent_opt["label"] = "Moderate angle (default)"
+        if node_id == "sitting_half_tuck_thigh_crossing":
+            silent_opt["label"] = "Silent"
         node["options"] = [silent_opt] + opts
 
     return trees._thigh_only_shift_node(node_id, state, trees._walking_node(node_id, state, trees._cropped_visible_leg_options(node_id, state, node)))
@@ -1315,9 +1318,7 @@ def resolve_next_node_id_extended(current_node_id: Optional[str], state: dict) -
     if current_node_id == "sitting_half_tuck_thigh_angle":
         return "sitting_half_tuck_thigh_crossing"
     if current_node_id == "sitting_half_tuck_thigh_crossing":
-        return ("sitting_half_tuck_cross_depth"
-                if state.get("sitting_half_tuck_thigh_relation") == "crossed"
-                else "sitting_half_tuck_thigh_occlusion")
+        return "sitting_half_tuck_thigh_occlusion"
     if current_node_id == "sitting_half_tuck_cross_depth":
         return "sitting_half_tuck_thigh_occlusion"
     if current_node_id == "sitting_half_tuck_thigh_occlusion":

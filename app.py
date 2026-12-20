@@ -2940,7 +2940,7 @@ _HEADSTART_LEG_NODES = frozenset({
     'sitting_lift_count', 'sitting_lift_side', 'sitting_thigh_lift_detail', 'sitting_leg_lift_detail',
     'sitting_l_tuck_thigh_fold', 'sitting_l_tuck_thigh_relation', 'sitting_l_tuck_cross_depth',
     'sitting_l_tuck_thigh_occlusion', 'sitting_l_tuck_knee_bend', 'sitting_l_tuck_shin_relation',
-    'sitting_half_tuck_thigh_angle', 'sitting_half_tuck_thigh_crossing', 'sitting_half_tuck_cross_depth', 'sitting_half_tuck_thigh_occlusion', 'sitting_half_tuck_knee_bend', 'sitting_half_tuck_shin_visibility',
+    'sitting_half_tuck_thigh_angle', 'sitting_half_tuck_thigh_crossing', 'sitting_half_tuck_thigh_occlusion', 'sitting_half_tuck_knee_bend', 'sitting_half_tuck_shin_visibility',
     'sitting_knee_pop_side', 'sitting_knee_pop_detail',
     'sitting_spread_detail', 'sitting_spread_width', 'sitting_spread_thigh_pitch', 'sitting_spread_thigh_pitch_degree', 'sitting_spread_thigh_abduction', 'sitting_spread_bend', 'sitting_spread_shin', 'sitting_spread_shin_degree', 'sitting_splay_mode', 'sitting_splay_side', 'sitting_splay_detail',
     'sitting_m_spread_width', 'sitting_m_spread_thigh_pitch', 'sitting_m_spread_thigh_abduction',

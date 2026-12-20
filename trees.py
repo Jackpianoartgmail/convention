@@ -13734,9 +13734,13 @@ def _build_sitting_half_tuck_thigh_angle_node(state: dict) -> dict:
 
 def _build_sitting_half_tuck_thigh_crossing_node(state: dict) -> dict:
     return {"id": "sitting_half_tuck_thigh_crossing", "title": "Half-Tuck — Thigh Crossing",
-            "prompt": "Does the extended upper thigh cross over the folded lower thigh?", "options": [
-        {"id": "half_tuck_thigh_uncrossed", "label": "Extended upper thigh remains alongside; not crossed", "updates": {"sitting_half_tuck_thigh_relation": "uncrossed"}},
-        {"id": "half_tuck_thigh_crossed", "label": "Extended upper thigh crosses over the folded lower thigh", "updates": {"sitting_half_tuck_thigh_relation": "crossed"}},
+            "prompt": "How far does the extended upper thigh cross over the folded lower thigh?", "options": [
+        {"id": "half_tuck_cross_slight", "label": "Slightly crossed", "updates": {
+            "sitting_half_tuck_thigh_relation": "crossed", "sitting_half_tuck_cross_depth": "slightly_crossed"}},
+        {"id": "half_tuck_cross_moderate", "label": "Moderately crossed", "updates": {
+            "sitting_half_tuck_thigh_relation": "crossed", "sitting_half_tuck_cross_depth": "moderately_crossed"}},
+        {"id": "half_tuck_cross_deep", "label": "Deeply crossed", "updates": {
+            "sitting_half_tuck_thigh_relation": "crossed", "sitting_half_tuck_cross_depth": "deeply_crossed"}},
     ]}
 
 
@@ -13818,8 +13822,10 @@ def _compile_sitting_half_tuck_legs(state: dict) -> str:
             "deeply_crossed": "deeply crosses over the folded lower thigh",
         }.get(state.get("sitting_half_tuck_cross_depth", "moderately_crossed"),
               "moderately crosses over the folded lower thigh")
-    else:
+    elif crossing == "uncrossed":
         cross_depth = "remains alongside the extended upper thigh without crossing"
+    else:
+        cross_depth = ""
     thigh_visibility = {
         "none": "not occluded",
         "partially_occluded": "partially occluded",
@@ -13827,8 +13833,9 @@ def _compile_sitting_half_tuck_legs(state: dict) -> str:
         "fully_occluded": "fully occluded",
     }.get(state.get("sitting_half_tuck_thigh_occlusion", "none"), "not occluded")
     vis = compute_visibility_flags(state)
+    crossing_clause = f" and {cross_depth}" if cross_depth else ""
     caption = (f"The legs are asymmetrical: the upper leg is extended along the {support}, "
-               f"while the lower thigh is {angle} and {cross_depth}; the thighs are {thigh_visibility}")
+               f"while the lower thigh is {angle}{crossing_clause}; the thighs are {thigh_visibility}")
     lower_leg_occluded = (vis["shins_visible"]
                           and state.get("sitting_half_tuck_shin_visibility", "occluded") == "occluded")
     if vis["knees_visible"]:
@@ -17442,9 +17449,7 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
     if current_node_id == "sitting_half_tuck_thigh_angle":
         return "sitting_half_tuck_thigh_crossing"
     if current_node_id == "sitting_half_tuck_thigh_crossing":
-        return ("sitting_half_tuck_cross_depth"
-                if state.get("sitting_half_tuck_thigh_relation") == "crossed"
-                else "sitting_half_tuck_thigh_occlusion")
+        return "sitting_half_tuck_thigh_occlusion"
     if current_node_id == "sitting_half_tuck_cross_depth":
         return "sitting_half_tuck_thigh_occlusion"
     if current_node_id == "sitting_half_tuck_thigh_occlusion":
