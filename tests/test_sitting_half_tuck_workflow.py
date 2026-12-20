@@ -62,11 +62,11 @@ class SittingHalfTuckWorkflowTests(unittest.TestCase):
         self.assertEqual(crossing["options"][0]["label"], "Silent")
         self.assertEqual(crossing["options"][0]["updates"]["sitting_half_tuck_thigh_relation"], "unspecified")
         self.assertEqual([o["label"] for o in crossing["options"] if o["id"] != "__silent_default__"], [
-            "Slightly crossed", "Moderately crossed", "Deeply crossed",
+            "Partially crossed", "Moderately crossed", "Deeply crossed",
         ])
         cross_depth = app.get_tab_node("pose", "sitting_half_tuck_cross_depth", self.state())
         self.assertEqual([o["label"] for o in cross_depth["options"] if o["id"] != "__silent_default__"],
-                         ["Slightly crossed", "Moderately crossed", "Deeply crossed"])
+                         ["Partially crossed", "Moderately crossed", "Deeply crossed"])
         thigh_occlusion = app.get_tab_node("pose", "sitting_half_tuck_thigh_occlusion", self.state())
         thigh_occlusion_options = [o for o in thigh_occlusion.get("ui_buckets", thigh_occlusion.get("buckets", thigh_occlusion["options"]))
                                    if o["id"] != "__silent_default__"]
@@ -131,7 +131,7 @@ class SittingHalfTuckWorkflowTests(unittest.TestCase):
             sitting_half_tuck_thigh_relation="unspecified", sitting_half_tuck_cross_depth=""))
         self.assertNotIn("crosses", silent_caption)
         expected = {
-            "slightly_crossed": "slightly crosses over the folded lower thigh",
+            "slightly_crossed": "partially crosses over the folded lower thigh",
             "moderately_crossed": "moderately crosses over the folded lower thigh",
             "deeply_crossed": "deeply crosses over the folded lower thigh",
         }

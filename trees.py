@@ -13742,7 +13742,7 @@ def _build_sitting_half_tuck_thigh_angle_node(state: dict) -> dict:
 def _build_sitting_half_tuck_thigh_crossing_node(state: dict) -> dict:
     return {"id": "sitting_half_tuck_thigh_crossing", "title": "Half-Tuck — Thigh Crossing",
             "prompt": "How far does the extended upper thigh cross over the folded lower thigh?", "options": [
-        {"id": "half_tuck_cross_slight", "label": "Slightly crossed", "updates": {
+        {"id": "half_tuck_cross_slight", "label": "Partially crossed", "updates": {
             "sitting_half_tuck_thigh_relation": "crossed", "sitting_half_tuck_cross_depth": "slightly_crossed"}},
         {"id": "half_tuck_cross_moderate", "label": "Moderately crossed", "updates": {
             "sitting_half_tuck_thigh_relation": "crossed", "sitting_half_tuck_cross_depth": "moderately_crossed"}},
@@ -13754,7 +13754,7 @@ def _build_sitting_half_tuck_thigh_crossing_node(state: dict) -> dict:
 def _build_sitting_half_tuck_cross_depth_node(state: dict) -> dict:
     return {"id": "sitting_half_tuck_cross_depth", "title": "Half-Tuck — Thigh Cross Depth",
             "prompt": "How far does the extended upper thigh cross over the folded lower thigh?", "options": [
-        {"id": "half_tuck_cross_slight", "label": "Slightly crossed", "updates": {"sitting_half_tuck_cross_depth": "slightly_crossed"}},
+        {"id": "half_tuck_cross_slight", "label": "Partially crossed", "updates": {"sitting_half_tuck_cross_depth": "slightly_crossed"}},
         {"id": "half_tuck_cross_moderate", "label": "Moderately crossed", "updates": {"sitting_half_tuck_cross_depth": "moderately_crossed"}},
         {"id": "half_tuck_cross_deep", "label": "Deeply crossed", "updates": {"sitting_half_tuck_cross_depth": "deeply_crossed"}},
     ]}
@@ -13824,7 +13824,7 @@ def _compile_sitting_half_tuck_legs(state: dict) -> str:
     crossing = state.get("sitting_half_tuck_thigh_relation", "uncrossed")
     if crossing == "crossed":
         cross_depth = {
-            "slightly_crossed": "slightly crosses over the folded lower thigh",
+            "slightly_crossed": "partially crosses over the folded lower thigh",
             "moderately_crossed": "moderately crosses over the folded lower thigh",
             "deeply_crossed": "deeply crosses over the folded lower thigh",
         }.get(state.get("sitting_half_tuck_cross_depth", "moderately_crossed"),
