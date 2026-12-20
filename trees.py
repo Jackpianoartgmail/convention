@@ -1026,6 +1026,8 @@ _SUPPORT_SURFACE_SUBTYPES = {
             "terminal_bench": ("Terminal bench (airport / station)", "terminal bench"),
             "park_bench": ("Park bench", "park bench"),
             "wooden_bench": ("Wooden bench", "wooden bench"),
+            "piano_bench": ("Piano bench", "piano bench"),
+            "backless_bench": ("Backless bench", "backless bench"),
             "stone_bench": ("Stone / concrete bench", "stone bench"),
             "padded_bench": ("Padded / upholstered bench", "padded bench"),
             "weight_bench": ("Gym / weight bench", "weight bench"),
