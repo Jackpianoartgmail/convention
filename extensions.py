@@ -208,6 +208,12 @@ def _build_silent_updates(node_id: str, state: Dict[str, Any]) -> Dict[str, Any]
         u["sitting_side_hip_stack"] = False
     elif node_id == "sitting_lift_side":
         u["sitting_lift_side"] = "unspecified"
+    elif node_id == "sitting_thigh_lift_other_thigh":
+        u["sitting_thigh_lift_other_thigh"] = "level"
+    elif node_id == "sitting_thigh_lift_other_thigh_direction":
+        u["sitting_thigh_lift_other_thigh_direction"] = "neutral"
+    elif node_id == "sitting_thigh_lift_other_thigh_degree":
+        u["sitting_thigh_lift_other_thigh_degree"] = ""
     elif node_id == "sitting_thigh_lift_detail":
         u["sitting_thigh_lift_choice"] = ""
     elif node_id == "sitting_leg_lift_detail":
@@ -1105,6 +1111,8 @@ def resolve_next_node_id_extended(current_node_id: Optional[str], state: dict) -
         "sitting_thigh_lift_other_leg": "sitting_thigh_lift_other_shin_direction",
         "sitting_thigh_lift_other_shin_direction": "sitting_thigh_lift_other_shin_degree",
         "sitting_thigh_lift_other_shin_degree": "sitting_thigh_lift_other_thigh",
+        "sitting_thigh_lift_other_thigh": "sitting_thigh_lift_other_thigh_direction",
+        "sitting_thigh_lift_other_thigh_direction": "sitting_thigh_lift_other_thigh_degree",
     }
     if current_node_id in thigh_lift_flow:
         if current_node_id == "sitting_thigh_lift_bend" and state.get("sitting_lift_count") == "single":
@@ -1120,9 +1128,12 @@ def resolve_next_node_id_extended(current_node_id: Optional[str], state: dict) -
         if current_node_id == "sitting_thigh_lift_other_shin_direction":
             if state.get("sitting_thigh_lift_other_shin_direction", "vertical") == "vertical":
                 return "sitting_thigh_lift_other_thigh"
+        if current_node_id == "sitting_thigh_lift_other_thigh_direction":
+            if state.get("sitting_thigh_lift_other_thigh_direction", "neutral") != "outward":
+                return trees._resolve_sitting_post_leg_entry(state, _resolve_post_leg_phase3_entry_ext)
         return thigh_lift_flow[current_node_id]
 
-    if current_node_id in ("sitting_thigh_lift_detail", "sitting_leg_lift_detail", "sitting_thigh_lift_other_thigh"):
+    if current_node_id in ("sitting_thigh_lift_detail", "sitting_leg_lift_detail", "sitting_thigh_lift_other_thigh_degree"):
         return trees._resolve_sitting_post_leg_entry(state, _resolve_post_leg_phase3_entry_ext)
 
     if current_node_id == "sitting_knee_pop_side":
