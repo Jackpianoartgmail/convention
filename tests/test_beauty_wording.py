@@ -4,6 +4,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import appearance
+import app
 
 
 class BeautyWordingTests(unittest.TestCase):
@@ -68,6 +69,18 @@ class BeautyWordingTests(unittest.TestCase):
                 self.assertEqual(saved_z["frame"]["Lanky"], ["lightly", "heavily"])
                 with self.assertRaises(ValueError):
                     appearance.set_custom_beauty_option("skin_details", "Lightly oiled skin", "Lightly oiled Y", [])
+
+    def test_search_displays_custom_name_but_applies_original_option_id(self):
+        script = app.INDEX_HTML
+        start = script.index("function beautySearchCatalog(")
+        end = script.index("function soloActionSearchCatalog(", start)
+        catalog = script[start:end]
+        self.assertIn("custom_labels", catalog)
+        self.assertIn("canonical_title: label", catalog)
+        search_start = script.index("function beautySearchControl(")
+        search_end = script.index("function isPoseActionView(", search_start)
+        search = script[search_start:search_end]
+        self.assertIn("match.canonical_title || match.title", search)
 
     def test_wording_rejects_x_and_unknown_option(self):
         with self.assertRaises(ValueError):

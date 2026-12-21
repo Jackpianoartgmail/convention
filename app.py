@@ -9752,17 +9752,21 @@ function beautySearchCatalog(includeRaceSkin = false) {
     const raceSkin = includeRaceSkin && state.appearanceSchema.race_skin_groups.includes(group.id);
     for (const label of group.options) {
       if ((group.hidden_options || []).includes(label)) continue;
+      const display = state.appearanceSchema.custom_labels?.[group.id]?.[label] || label;
+      const captionWording = state.appearanceSchema.custom_wording?.[group.id]?.[label] || label;
       if (!grouped.has(label)) {
         entries.push({group: group.id, tab: raceSkin ? "race" : "beauty",
                       section: raceSkin ? `Race & Skin — ${group.title}` : group.title,
-                      title: label, words: label + " " + label.replace(/\s+/g, "") + (raceSkin ? " skin tone" : "") + (group.search_context ? ` ${group.search_context}` : "") + (group.search_aliases?.[label] ? ` ${group.search_aliases[label]}` : "")});
+                      title: display, canonical_title: label,
+                      words: [label, display, captionWording, label.replace(/\s+/g, ""), (raceSkin ? "skin tone" : ""), group.search_context || "", group.search_aliases?.[label] || ""].join(" ")});
       }
     }
     for (const plate of (group.segmented || [])) {
       const aliases = plate.title === "Pierced" ? "piercing pierced nipple piercing double both" : "";
+      const mappedPlate = {...plate, choices: plate.choices.map(choice => ({...choice, title: state.appearanceSchema.custom_labels?.[group.id]?.[choice.label] || choice.title}))};
       entries.push({group: group.id, tab: raceSkin ? "race" : "beauty",
-                    section: raceSkin ? `Race & Skin — ${group.title}` : group.title, title: plate.title, plate,
-                    words: [plate.title, ...plate.choices.map(c => c.label), aliases].join(" ")});
+                    section: raceSkin ? `Race & Skin — ${group.title}` : group.title, title: plate.title, plate:mappedPlate,
+                    words: [plate.title, ...mappedPlate.choices.flatMap(c => [c.label, c.title, state.appearanceSchema.custom_wording?.[group.id]?.[c.label] || ""]), aliases].join(" ")});
     }
   }
   return entries;
@@ -9931,7 +9935,7 @@ function beautySearchControl(img, catalog, index, includeRaceSkin = false, inclu
     const excluded = state.appearanceSchema.skin_tone_restrictions[race] || [];
     const groupTargetSearch = state.items[img]?.state?.group_mode && (state.tab === 'beauty' || (state.tab === 'race' && state.activeNode === RACE_GROUP) || (state.tab === 'group' && secondaryView !== 'preview'));
     const shaved = !groupTargetSearch && state.items[img]?.state?.beauty_tags?.pubic_hair_amount?.includes("Shaved / hairless");
-    const available = catalog.filter(entry => !(entry.group === "skin_tone" && excluded.includes(entry.title)) &&
+    const available = catalog.filter(entry => !(entry.group === "skin_tone" && excluded.includes(entry.canonical_title || entry.title)) &&
       !(["pubic_hair_shape", "pubic_hair_distribution"].includes(entry.group) && shaved));
     const contextual = available.map(entry => entry.plate?.contextual_sides ? {...entry,
       plate: {...entry.plate, choices: piercingChoices(entry.plate, [img])},
@@ -9944,7 +9948,7 @@ function beautySearchControl(img, catalog, index, includeRaceSkin = false, inclu
     for (const match of matches) {
       const row = document.createElement("div"); row.className = "beauty-search-row";
       const button = document.createElement("button"); button.type = "button"; button.className = "beauty-search-result";
-      button.dataset.group = match.group; button.dataset.label = match.title;
+      button.dataset.group = match.group; button.dataset.label = match.canonical_title || match.title;
       if (match.actionId) button.dataset.actionId = match.actionId;
       if (match.cameraShotId) button.dataset.cameraShot = match.cameraShotId;
       button.append(document.createTextNode(match.title));
@@ -9970,7 +9974,7 @@ function beautySearchControl(img, catalog, index, includeRaceSkin = false, inclu
         if (state.tab !== 'beauty') button.title = 'Click to choose a model, or drag to a slot, count or photo';
         button.ondragstart = e => {
           e.stopPropagation(); draggingResult = true;
-          e.dataTransfer.setData('application/x-group-race-label', JSON.stringify({group:match.group, label:select ? select.value : match.title}));
+          e.dataTransfer.setData('application/x-group-race-label', JSON.stringify({group:match.group, label:select ? select.value : (match.canonical_title || match.title)}));
           e.dataTransfer.effectAllowed = 'copy';
         };
         button.ondragend = () => { draggingResult = false; };
@@ -9980,8 +9984,8 @@ function beautySearchControl(img, catalog, index, includeRaceSkin = false, inclu
         try {
           if (match.cameraShotId) await setCameraShot([img], match.cameraShotId, true);
           else if (match.actionId) await setPoseActionTags([img], match.actionId);
-          else if (state.items[img]?.state?.group_mode) chooseGroupSearchTarget(img, match.group, select ? select.value : match.title, match.tab || "beauty");
-          else await setSubjectLabel(match.group, select ? select.value : match.title, [img], false, match.tab || "beauty");
+          else if (state.items[img]?.state?.group_mode) chooseGroupSearchTarget(img, match.group, select ? select.value : (match.canonical_title || match.title), match.tab || "beauty");
+          else await setSubjectLabel(match.group, select ? select.value : (match.canonical_title || match.title), [img], false, match.tab || "beauty");
         } catch (_) { /* API errors have already been shown. */ }
         finally { button.disabled = false; if (select) select.disabled = false; }
       };
