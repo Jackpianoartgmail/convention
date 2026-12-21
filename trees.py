@@ -11839,23 +11839,23 @@ def _build_sitting_splay_side_node(state: dict) -> dict:
     leg1, leg2 = get_leg_pair_labels(state)
     return {
         "id": "sitting_splay_side",
-        "title": "Asymmetrical Splay-Sit — Turned-In Lower Leg",
-        "prompt": "Which leg is turned inward lower with its knee positioned just below the other knee?",
+        "title": "Asymmetrical Splay-Sit — Lower-Leg Side",
+        "prompt": "Which leg is lower and turned inward? This identifies the lower-side shin in the next pattern choice.",
         "options": [
             {
                 "id": "__silent_default__",
-                "label": "Unspecified — one leg turned inward lower with its knee positioned just below the other knee",
+                "label": "Lower-side leg unspecified",
                 "updates": {"sitting_splay_side": "unspecified"},
             },
             {
                 "id": f"splay_side_{leg1}",
-                "label": f"{leg1.capitalize()} leg turned inward lower ({leg1} knee positioned just below {leg2} knee)",
+                "label": f"{leg1.capitalize()} leg is lower and turned inward",
                 "leg_side": LEG_SIDE_CLASSES[leg1],
                 "updates": {"sitting_splay_side": leg1},
             },
             {
                 "id": f"splay_side_{leg2}",
-                "label": f"{leg2.capitalize()} leg turned inward lower ({leg2} knee positioned just below {leg1} knee)",
+                "label": f"{leg2.capitalize()} leg is lower and turned inward",
                 "leg_side": LEG_SIDE_CLASSES[leg2],
                 "updates": {"sitting_splay_side": leg2},
             },

@@ -13,6 +13,19 @@ class VoiceFriendlyPromptTests(unittest.TestCase):
         node = trees._build_torso_pitch_sideways_degree_node({})
         self.assertEqual(node["prompt"], "How much does the torso lean sideways?")
 
+    def test_asymmetrical_splay_side_names_the_side_used_by_the_next_pattern_choice(self):
+        side_state = {"root_posture": "sitting", "pose_archetype": "sitting_splay_sit",
+                      "sitting_splay_mode": "asymmetrical", "primary_framing": "Full-body framing"}
+        side = app.get_tab_node("pose", "sitting_splay_side", side_state)
+        self.assertIn("identifies the lower-side shin", side["prompt"])
+        self.assertIn("Left leg is lower and turned inward", side["options"][1]["label"])
+        pattern = trees._build_sitting_splay_pattern_node({
+            "sitting_splay_mode": "asymmetrical", "sitting_splay_side": "left",
+            "root_posture": "sitting", "pose_archetype": "sitting_splay_sit",
+            "primary_framing": "Full-body framing"})
+        self.assertIn("Left shin splayed outward; right shin vertical", pattern["options"][1]["label"])
+        self.assertIn("Right shin splayed outward; left shin vertical", pattern["options"][2]["label"])
+
     def test_splay_prompts_ask_directly_about_pattern_and_amount(self):
         pattern = trees._build_sitting_splay_pattern_node({"sitting_splay_mode": "asymmetrical"})
         degree = trees._build_sitting_splay_degree_node({})
