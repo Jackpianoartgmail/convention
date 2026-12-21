@@ -2918,20 +2918,35 @@ def _build_arm_limb_holding_and_reach_node(state: Dict[str, Any]) -> Dict[str, A
 
 
 def _build_full_alignment_node(state: dict) -> dict:
+    neutral_updates = {
+        "full_alignment": True, "torso_base_pitch": "Upright",
+        "torso_lateral_mode": "none", "torso_arched": False,
+        "torso_slouched": False, "torso_slouch_arch_active": False,
+        "torso_decoupled_chest": "none", "torso_axial_twist": False,
+        "pelvis_sagittal": "Upright", "pelvis_lateral_tilt": False,
+        "_silenced_torso_pitch": True, "_silenced_torso_lat": True,
+        "_silenced_torso_slouch_arch": True, "_silenced_torso_twist": True,
+        "_silenced_pelvis": True,
+    }
+    slouched_updates = dict(neutral_updates)
+    slouched_updates.update({
+        "torso_slouched": True,
+        "torso_slouch_arch_active": True,
+        "_silenced_torso_pitch": False,
+        "_silenced_torso_slouch_arch": False,
+    })
     return {"id": "full_alignment", "title": "Full Alignment?",
-            "prompt": "Is everything from the pelvis through the torso upright and aligned, with no twist or back arch?",
+            "prompt": "Is the pelvis and torso otherwise upright and aligned, with no twist or back arch?",
             "options": [
                 {"id": "full_alignment_yes", "label": "Yes — Full alignment",
-                 "updates": {"full_alignment": True, "torso_base_pitch": "Upright",
-                             "torso_lateral_mode": "none", "torso_arched": False,
-                             "torso_slouched": False, "torso_slouch_arch_active": False,
-                             "torso_decoupled_chest": "none", "torso_axial_twist": False,
-                             "pelvis_sagittal": "Upright", "pelvis_lateral_tilt": False,
-                             "_silenced_torso_pitch": True, "_silenced_torso_lat": True,
-                             "_silenced_torso_slouch_arch": True, "_silenced_torso_twist": True,
-                             "_silenced_pelvis": True}},
+                 "updates": neutral_updates},
+                {"id": "full_alignment_slouched", "label": "Yes — Full alignment + slouched",
+                 "updates": slouched_updates},
                 {"id": "full_alignment_no", "label": "No / not sure — Describe alignment separately",
-                 "updates": {"full_alignment": False}},
+                 "updates": {"full_alignment": False,
+                             "_silenced_torso_pitch": False, "_silenced_torso_lat": False,
+                             "_silenced_torso_slouch_arch": False, "_silenced_torso_twist": False,
+                             "_silenced_pelvis": False}},
             ]}
 
 
