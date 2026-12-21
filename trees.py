@@ -849,7 +849,7 @@ def _build_framing_node(state: Dict[str, Any]) -> Dict[str, Any]:
             },
             {
                 "id": "thigh_up",
-                "label": "Thigh-up framing (Cut off across thigh shafts above knees)",
+                "label": "Thigh-cropped framing (Cut off across thigh shafts above knees)",
                 "updates": {"primary_framing": "Thigh-up framing"},
             },
             {
@@ -5122,7 +5122,7 @@ def _build_standing_archetype_node(state: Dict[str, Any]) -> Dict[str, Any]:
             },
             {
                 "id": "standing_thigh_up_side_sway_hip_cock",
-                "label": "Standing in a side-sway hip-cock pose (Unlocked in Thigh-up framing: pelvis tilted laterally over one vertical leg while opposite leg angles outward)",
+                "label": "Standing in a side-sway hip-cock pose (Unlocked in Thigh-cropped framing: pelvis tilted laterally over one vertical leg while opposite leg angles outward)",
                 "updates": {
                     "pose_archetype": "standing_side_sway_hip_cock",
                     "standing_mode": "side_sway",
@@ -5187,7 +5187,7 @@ def _build_standing_archetype_node(state: Dict[str, Any]) -> Dict[str, Any]:
         options = _order_standing_archetypes(options, generic)
         return {
             "id": "standing_archetype",
-            "title": "Phase 2 (Standing) — Thigh-Up Cascade Archetype",
+            "title": "Phase 2 (Standing) — Thigh-Cropped Cascade Archetype",
             "prompt": "Knees and shins are cropped out. Select the valid Core/Root standing archetype:",
             "options": options,
         }

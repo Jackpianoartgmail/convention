@@ -224,7 +224,7 @@ _EXACT_BY_ID: dict[str, str] = {
     "lower_body": "Lower-body",
     "ankle_up": "Ankle-up",
     "knee_up": "Knee-up",
-    "thigh_up": "Thigh-up",
+    "thigh_up": "Thigh-cropped",
     "hip_up": "Hip-up",
     "hip_cropped_macro": "Hip-cropped (macro)",
     "waist_up": "Waist-up",
