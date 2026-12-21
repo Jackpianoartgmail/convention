@@ -7682,6 +7682,12 @@ INDEX_HTML = r"""<!DOCTYPE html>
     <label class="secondary-panel-picker" id="secondary-picker" hidden>Right panel
       <select id="secondary-view" aria-label="Right panel view"></select>
     </label>
+    <label class="secondary-panel-picker" id="caption-mode-picker" hidden>Caption view
+      <select id="caption-mode" aria-label="Caption preview or suggestions">
+        <option value="preview">Caption preview</option>
+        <option value="suggestions">Suggestions</option>
+      </select>
+    </label>
     <div class="secondary-panel" id="secondary-panel" hidden>
       <div class="sidebar-header"><h3 id="secondary-title"></h3><p id="secondary-prompt"></p></div>
       <div class="bucket-list" id="secondary-list"></div>
@@ -9049,13 +9055,17 @@ function syncSuggestionVisibility() {
   const tab=editMode?.tab || state.tab, nodeId=editMode?.nodeId || state.activeNode;
   const key=poseSuggestionsContext(tab,nodeId);
   if(poseSuggestionKey!==key){poseSuggestionKey=null;poseSuggestionResult=null;poseSuggestionGeneration++;host.replaceChildren();}
-  host.hidden = !poseSuggestionKey || (hasSecondaryPanel() && secondaryView !== 'preview');
+  host.hidden = !poseSuggestionKey || (hasSecondaryPanel() && secondaryView !== 'preview') ||
+    (state.tab === 'pose-actions' && captionPanelMode !== 'suggestions');
 }
 function renderPoseSuggestions(list, tab, nodeId) {
   const host=document.getElementById('workflow-suggestions');
   const key=poseSuggestionsContext(tab,nodeId);
   if(!key){
     poseSuggestionKey=null;poseSuggestionResult=null;poseSuggestionGeneration++;host.replaceChildren();host.hidden=true;
+    if(tab==='pose-actions' && captionPanelMode==='suggestions' && secondaryView==='preview'){
+      host.textContent=state.selected.size ? 'Suggestions are unavailable for this selection.' : 'Select images to see suggestions.';host.hidden=false;
+    }
     if(['pose','camera','beauty','race','pose-actions'].includes(tab) && state.selected.size>32 && !editMode && !(hasSecondaryPanel() && secondaryView!=='preview')){
       host.textContent='Select up to 32 images at this step to see suggestions.';host.hidden=false;
     }
@@ -9105,7 +9115,7 @@ function renderPoseSuggestions(list, tab, nodeId) {
       section.appendChild(button);
     }
     host.replaceChildren(section);
-    host.hidden=hasSecondaryPanel() && secondaryView!=='preview';
+    host.hidden=(hasSecondaryPanel() && secondaryView!=='preview') || (state.tab==='pose-actions' && captionPanelMode!=='suggestions');
   };
   if(poseSuggestionKey===key){draw(poseSuggestionResult);return;}
   poseSuggestionKey=key;poseSuggestionResult=null;const generation=++poseSuggestionGeneration;draw(null);
@@ -9179,6 +9189,7 @@ const RACE_UNASSIGNED = "race-unassigned";
 const RACE_GROUP = "race-group";
 let groupRacePending = null;
 let secondaryView = 'preview';
+let captionPanelMode = 'preview';
 function hasSecondaryPanel() { return state.tab === 'pose-actions' || state.tab === 'group'; }
 function secondaryRaceGroup() { return state.tab === 'group' && secondaryView === 'race'; }
 
@@ -11701,8 +11712,12 @@ function renderSecondaryPanel() {
   const enabled = hasSecondaryPanel();
   const picker = document.getElementById('secondary-picker');
   const select = document.getElementById('secondary-view');
+  const modePicker = document.getElementById('caption-mode-picker');
+  const modeSelect = document.getElementById('caption-mode');
   const panel = document.getElementById('secondary-panel');
   picker.hidden = !enabled;
+  modePicker.hidden = state.tab !== 'pose-actions' || secondaryView !== 'preview';
+  modeSelect.value = captionPanelMode;
   const desired = [['preview', 'Caption preview'], ...state.appearanceSchema.tabs.map(tab => ['beauty:' + tab.id, 'Beauty — ' + tab.title]), ['race', 'Race & Skin']];
   const signature = JSON.stringify(desired);
   if (select.dataset.options !== signature) {
@@ -11712,11 +11727,12 @@ function renderSecondaryPanel() {
   if (!desired.some(([value]) => value === secondaryView)) secondaryView = 'preview';
   select.value = secondaryView;
   const show = enabled && secondaryView !== 'preview';
-  document.getElementById('inspector-title').textContent = show ? 'Reference plates' : 'Compiled Caption Preview';
+  const showSuggestions = state.tab === 'pose-actions' && secondaryView === 'preview' && captionPanelMode === 'suggestions';
+  document.getElementById('inspector-title').textContent = show ? 'Reference plates' : showSuggestions ? 'Suggestions' : 'Compiled Caption Preview';
   panel.hidden = !show;
-  document.getElementById('inline-search').hidden = show;
-  document.getElementById('inspector-body').hidden = show;
-  document.getElementById('workflow-suggestions').hidden = show || !poseSuggestionKey;
+  document.getElementById('inline-search').hidden = show || showSuggestions;
+  document.getElementById('inspector-body').hidden = show || showSuggestions;
+  document.getElementById('workflow-suggestions').hidden = show || (!showSuggestions && !poseSuggestionKey);
   if (!show) return false;
   const title = document.getElementById('secondary-title'), prompt = document.getElementById('secondary-prompt');
   const list = document.getElementById('secondary-list');
@@ -11752,6 +11768,12 @@ document.getElementById('secondary-view').addEventListener('change', e => {
   groupRacePending = null;
   renderGrid();
   updateInspector();
+});
+document.getElementById('caption-mode').addEventListener('change', e => {
+  captionPanelMode = e.target.value === 'suggestions' ? 'suggestions' : 'preview';
+  renderSecondaryPanel();
+  if (captionPanelMode === 'suggestions') renderPoseSuggestions(document.getElementById('bucket-list'), state.tab, state.activeNode);
+  else syncSuggestionVisibility();
 });
 
 async function updateInspector() {
