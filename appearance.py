@@ -5,6 +5,10 @@ are handled separately and do not modify annotations.
 """
 
 import copy
+import json
+import re
+import threading
+from pathlib import Path
 
 import group
 
@@ -176,6 +180,33 @@ GROUPS = [
          "Dip-dyed hair": "A more abrupt color change at the ends."}},
 ]
 BY_ID = {group['id']: group for group in GROUPS}
+
+# Persisted display wording overrides preserve stable annotation IDs.
+_CUSTOM_WORDING_PATH = Path(__file__).resolve().parent / ".convention_beauty_wording.json"
+_custom_wording_lock = threading.Lock()
+
+def custom_wording():
+    try:
+        data = json.loads(_CUSTOM_WORDING_PATH.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+def set_custom_wording(group_id, label, wording):
+    if group_id not in BY_ID or label not in BY_ID[group_id]["options"]:
+        raise ValueError("Unknown Beauty option")
+    if not isinstance(wording, str) or not wording.strip() or len(wording.strip()) > 120:
+        raise ValueError("Enter wording between 1 and 120 characters")
+    wording = wording.strip()
+    if re.search(r"(?<![A-Za-z0-9])X(?![A-Za-z0-9])", wording):
+        raise ValueError("Beauty wording supports Y only; X is not available")
+    with _custom_wording_lock:
+        data = custom_wording()
+        if wording == label: data.get(group_id, {}).pop(label, None)
+        else: data.setdefault(group_id, {})[label] = wording
+        data = {k:v for k,v in data.items() if v}
+        _CUSTOM_WORDING_PATH.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return data
 
 # UI-only grouping: the individual group ids remain the persistence and
 # exclusivity boundaries, so changing the layout never changes saved captions.
@@ -638,6 +669,15 @@ def caption_fields(state):
     undertones = labels.get('skin_undertone', [])
     undertones = undertones if isinstance(undertones, list) else []
     skin_text = skin_description(tones, details, bool(race), undertones)
+    wording = custom_wording()
+    y_values = state.get("beauty_y", {}) if isinstance(state.get("beauty_y"), dict) else {}
+    for original, replacement in wording.get("skin_details", {}).items():
+        canonical = SKIN_DETAIL_CAPTIONS.get(original)
+        if not canonical or original not in details or not skin_text or canonical not in skin_text: continue
+        group_y = y_values.get("skin_details", {})
+        y = group_y.get(original, "") if isinstance(group_y, dict) else ""
+        rendered = re.sub(r"(?<![A-Za-z0-9])Y(?![A-Za-z0-9])", y.strip(), replacement)
+        skin_text = skin_text.replace(canonical, rendered.lower())
     if race and skin_text:
         image_race = race + ' with ' + skin_text
     elif race:
@@ -691,6 +731,15 @@ def caption_fields(state):
             if afro_helices and value == 'Afro': value = 'Afro with tight helical curls'
             if group['id'] == 'hair_pattern' and value.startswith('Afro'): value = append_hair_sides(value, afro_sides)
             if value not in selected: selected.append(value)
+    wording = custom_wording()
+    y_values = state.get("beauty_y", {}) if isinstance(state.get("beauty_y"), dict) else {}
+    for group_id, overrides in wording.items():
+        for original, replacement in overrides.items():
+            if original not in selected: continue
+            group_y = y_values.get(group_id, {})
+            y = group_y.get(original, "") if isinstance(group_y, dict) else ""
+            rendered = re.sub(r"(?<![A-Za-z0-9])Y(?![A-Za-z0-9])", y.strip(), replacement)
+            selected[selected.index(original)] = rendered
     group_race, group_skin = group_race_caption(state)
     group_appearance, group_skin_details = group_appearance_caption(state)
     if group_appearance: selected.append(group_appearance[:1].lower() + group_appearance[1:] if selected else group_appearance)

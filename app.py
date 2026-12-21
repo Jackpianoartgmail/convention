@@ -5916,7 +5916,7 @@ class Workspace:
             self._save_unlocked()
             return self._get_summary_unlocked()
 
-    def set_subject_label(self, tab: str, group: str, label: str, images: list[str], remove: bool = False, search_preview=False, search_expected=None) -> dict:
+    def set_subject_label(self, tab: str, group: str, label: str, images: list[str], remove: bool = False, search_preview=False, search_expected=None, y_value=None) -> dict:
         """Apply only user-selected labels, atomically and with undo support."""
         if tab not in ("race", "beauty") or not isinstance(images, list) or any(not isinstance(i, str) for i in images):
             raise ValueError("Invalid subject label request")
@@ -5928,6 +5928,12 @@ class Workspace:
                 raise ValueError("Unknown race choice")
         elif group not in appearance.BY_ID or (label not in appearance.BY_ID[group]["options"] and not (remove and not label)):
             raise ValueError("Unknown appearance choice")
+        if tab == "beauty" and not remove:
+            wording = appearance.custom_wording().get(group, {}).get(label, label)
+            requires_y = bool(re.search(r"(?<![A-Za-z0-9])Y(?![A-Za-z0-9])", wording))
+            if requires_y and (not isinstance(y_value, str) or not y_value.strip() or len(y_value.strip()) > 80):
+                raise ValueError("Enter a body part for Y (up to 80 characters)")
+            if not requires_y: y_value = None
         with self.lock:
             targets = [self.data[i] for i in dict.fromkeys(images) if i in self.data]
             if not targets:
@@ -5990,6 +5996,11 @@ class Workspace:
                         state["subject_race"] = label
                 else:
                     tags = state.setdefault("beauty_tags", {})
+                    if not remove and y_value is not None:
+                        if not isinstance(y_value, str) or not y_value.strip() or len(y_value.strip()) > 80:
+                            raise ValueError("Enter a body part for Y (up to 80 characters)")
+                        state.setdefault("beauty_y", {}).setdefault(group, {})[label] = y_value.strip()
+                    if remove: state.get("beauty_y", {}).get(group, {}).pop(label, None)
                     if not remove: appearance.apply_makeup_exclusions(tags, group, label)
                     values = tags.get(group, [])
                     values = values if isinstance(values, list) else []
@@ -6877,6 +6888,7 @@ class Workspace:
             "group_custom_module_reference": group.custom_module_reference(),
             "appearance_schema": {"races": appearance.RACES, "groups": appearance.GROUPS,
                                   "tabs": appearance.TABS, "colors": appearance.GROUP_COLORS,
+                                  "custom_wording": appearance.custom_wording(),
                                   "race_skin_groups": appearance.RACE_SKIN_GROUPS,
                                   "skin_tone_restrictions": appearance.SKIN_TONE_RESTRICTIONS},
         }
@@ -10522,8 +10534,27 @@ async function hideSingletonAction(id, hidden) {
 }
 // Shared renderer for the main subject sidebar and the optional right panel.
 function renderSubjectGroups(listEl, groups, {panelTab, groupRace = false, promptEl, secondary = false}) {
-  const applySubject = (group, label, images, remove = false) => setSubjectLabel(group, label, images, remove, secondary ? panelTab : null);
+  const applySubject = (group, label, images, remove = false) => {
+    const wording = state.appearanceSchema.custom_wording?.[group]?.[label] || label;
+    const hasY = /(?<![A-Za-z0-9])Y(?![A-Za-z0-9])/.test(wording);
+    let y = null;
+    if (!remove && hasY) { y = prompt(`What body part should Y stand for in "${wording}"?`); if (y === null) return; y = y.trim(); if (!y) { alert('Enter a body part for Y.'); return; } }
+    return setSubjectLabel(group, label, images, remove, secondary ? panelTab : null, y);
+  };
+  const displayBeautyLabel = (group, label) => state.appearanceSchema.custom_wording?.[group]?.[label] || label;
+  const editBeautyLabel = async (group, label) => {
+    const current = displayBeautyLabel(group, label);
+    const wording = prompt(`Edit wording for "${label}". Use standalone Y for a body part.`, current);
+    if (wording === null) return;
+    try { const result = await api('/api/beauty_wording', {group, label, wording}); state.appearanceSchema.custom_wording = result.custom_wording; renderAll(); }
+    catch (error) { alert(error.message || 'Could not save wording.'); }
+  };
   const fragment = document.createDocumentFragment();
+  if (panelTab === "beauty" && !secondary) {
+    const editHint = document.createElement("p"); editHint.className = "subject-group-note";
+    editHint.textContent = "Double-click an option to edit its wording. Use standalone Y for a body part.";
+    fragment.appendChild(editHint);
+  }
   for (const group of groups) {
     const section = document.createElement("section");
     section.className = "subject-group";
@@ -10578,7 +10609,8 @@ function renderSubjectGroups(listEl, groups, {panelTab, groupRace = false, promp
           const button = document.createElement("button"); button.type = "button";
           button.className = "bucket subject-option";
           button.dataset.group = group.id; button.dataset.optId = choice.label;
-          button.textContent = choice.title;
+          button.textContent = displayBeautyLabel(group.id, choice.label);
+          if (panelTab === "beauty" && !secondary) { button.title = "Double-click to edit wording"; button.ondblclick = e => { e.stopPropagation(); editBeautyLabel(group.id, choice.label); }; }
           button.setAttribute("aria-label", `${plate.title}: ${choice.title}${plate.note === "anatomical sides" ? " (anatomical)" : ""}`);
           const images = Array.from(state.selected);
           const count = images.filter(img => state.items[img]?.state?.beauty_tags?.[group.id]?.includes(choice.label)).length;
@@ -10623,7 +10655,8 @@ function renderSubjectGroups(listEl, groups, {panelTab, groupRace = false, promp
         const count = images.filter(img => state.items[img]?.state?.beauty_tags?.[group.id]?.includes(label)).length;
         button.setAttribute("aria-pressed", count && count !== images.length ? "mixed" : String(images.length > 0 && count === images.length));
       }
-      title.append(document.createTextNode(label));
+      title.append(document.createTextNode(displayBeautyLabel(group.id, label)));
+      if (panelTab === "beauty" && !secondary) { button.title = "Double-click to edit wording"; button.ondblclick = e => { e.stopPropagation(); editBeautyLabel(group.id, label); }; }
       button.appendChild(title);
       if (group.descriptions?.[label]) {
         const detail = document.createElement("span"); detail.className = "subject-option-detail";
@@ -12194,9 +12227,9 @@ function clearSelection() {
   updateSelectionDOM();
 }
 
-async function setSubjectLabel(group, label, images, remove = false, tabOverride = null) {
+async function setSubjectLabel(group, label, images, remove = false, tabOverride = null, yValue = null) {
   if (!images.length) return;
-  const data = await api("/api/subject_label", {tab: tabOverride || state.tab, group, label, images, remove});
+  const data = await api("/api/subject_label", {tab: tabOverride || state.tab, group, label, images, remove, y_value: yValue});
   if (state.tab === "race" && group === "race" && !remove && state.activeNode === RACE_UNASSIGNED &&
       !data.images.some(img => !data.items[img].state.group_mode && !data.items[img].state.subject_race)) state.activeNode = raceNode(label);
   syncState(data);
@@ -12770,10 +12803,13 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(WORKSPACE.save_group(body.get("image", ""), body.get("details")))
             elif self.path == "/api/group_reset":
                 self._send_json(WORKSPACE.reset_group(body.get("images", [])))
+            elif self.path == "/api/beauty_wording":
+                wording = appearance.set_custom_wording(body.get("group", ""), body.get("label", ""), body.get("wording", ""))
+                self._send_json({"custom_wording": wording})
             elif self.path == "/api/subject_label":
                 self._send_json(WORKSPACE.set_subject_label(body.get("tab", ""), body.get("group", ""),
                     body.get("label", ""), body.get("images", []), bool(body.get("remove", False)),
-                    search_preview=body.get('search_preview', False), search_expected=body.get('search_expected')))
+                    search_preview=body.get('search_preview', False), search_expected=body.get('search_expected'), y_value=body.get('y_value')))
             elif self.path == "/api/group_race_skin":
                 self._send_json(WORKSPACE.group_race_skin(body.get('image', ''), body.get('operation', ''),
                     body.get('slot', ''), body.get('field', ''), body.get('label', ''), body.get('axis', ''), body.get('confirmed', False), body.get('amount'), body.get('expected_count')))
