@@ -7417,6 +7417,8 @@ INDEX_HTML = r"""<!DOCTYPE html>
   .inline-node .current-choice { outline: 2px solid #60a5fa; }
   .inline-node .inline-match:not(.current-choice) { border-color: #d5a540; }
   .caption-preview { white-space: pre-wrap; user-select: text; -webkit-user-select: text; }
+  .caption-field-title { color: #00bfff; font-weight: 750; }
+  .caption-field-value { color: #39ff14; }
   .workflow-statuses { display: grid; gap: 5px; margin-bottom: 12px; font: 12px/1.35 system-ui, sans-serif; }
   .workflow-status { text-align: left; width: 100%; padding: 6px 8px; border-color: #56739a; }
   .workflow-status.review-needed { border-color: #fbbf24; background: #513717; color: #ffedbc; }
@@ -11909,6 +11911,19 @@ document.getElementById('caption-mode').addEventListener('change', e => {
   else syncSuggestionVisibility();
 });
 
+function renderFormattedCaption(target, text) {
+  target.replaceChildren();
+  const lines = String(text || "").split("\n");
+  lines.forEach((line, index) => {
+    if (index) target.appendChild(document.createTextNode("\n"));
+    const split = line.indexOf(":");
+    if (split < 0) { target.appendChild(document.createTextNode(line)); return; }
+    const title = document.createElement("span"); title.className = "caption-field-title"; title.textContent = line.slice(0, split + 1);
+    const value = document.createElement("span"); value.className = "caption-field-value"; value.textContent = line.slice(split + 1);
+    target.append(title, value);
+  });
+}
+
 async function updateInspector() {
   const generation = ++inspectorGeneration;
   document.getElementById("sel-count").textContent = `${state.selected.size} selected`;
@@ -11928,7 +11943,7 @@ async function updateInspector() {
   const fragment = document.createDocumentFragment();
   const preview = document.createElement("div");
   preview.className = "caption-preview";
-  preview.textContent = res.formatted_text;
+  renderFormattedCaption(preview, res.formatted_text);
   fragment.appendChild(preview);
   const statusDetails = document.createElement("details"); statusDetails.className = "inspector-collapsible";
   const statusSummary = document.createElement("summary"); statusSummary.textContent = "Workflow status"; statusDetails.appendChild(statusSummary);

@@ -18877,6 +18877,8 @@ def _format_composition(state: dict) -> Optional[str]:
     existing state values and omit crop/occlusion when framing is silenced.
     """
     framing = "" if state.get("_silenced_primary_framing", False) else state.get("primary_framing", "Full-body framing")
+    # Keep legacy framing IDs in saved workflow state, but emit the unified display wording.
+    if framing == "Thigh-up framing": framing = "Thigh-cropped framing"
     slot = state.get("off_center_slot", "")
     placement = ""
     if not state.get("_silenced_comp_placement", False):
