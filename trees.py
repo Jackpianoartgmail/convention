@@ -10721,6 +10721,7 @@ _SITTING_STRUCTURED_LEG_RESET = {
     "sitting_splay_thigh_angle": "",
     "sitting_splay_direction": "",
     "sitting_splay_pattern": "",
+    "sitting_splay_vertical_side": "",
     "sitting_splay_degree": "",
     "sitting_splay_knee_rotation": "neutral",
     "sitting_m_spread_width": "wide",
@@ -11897,10 +11898,25 @@ def _build_sitting_splay_pattern_node(state: dict) -> dict:
     else:
         options = [
             {"id": "__silent_default__", "label": "Both splayed", "updates": {"sitting_splay_pattern": "both_splayed"}},
-            {"id": "splay_pattern_lower_only", "label": "One vertical", "updates": {"sitting_splay_pattern": "lower_splayed"}},
+            {"id": "splay_pattern_lower_only", "label": "One vertical", "updates": {"sitting_splay_pattern": "one_vertical", "sitting_splay_vertical_side": ""}},
         ]
     return {"id": "sitting_splay_pattern", "title": "Asymmetrical Splay-Sit — Shin Pattern",
             "prompt": "Is one shin vertical or are both shins splayed outwards?", "options": options}
+
+
+def _build_sitting_splay_vertical_side_node(state: dict) -> dict:
+    leg1, leg2 = get_leg_pair_labels(state)
+    return {
+        "id": "sitting_splay_vertical_side",
+        "title": "Asymmetrical Splay-Sit — Vertical Shin",
+        "prompt": "Which shin is vertical?",
+        "options": [
+            {"id": "splay_vertical_left", "label": f"{leg1.capitalize()} shin is vertical",
+             "updates": {"sitting_splay_vertical_side": leg1}},
+            {"id": "splay_vertical_right", "label": f"{leg2.capitalize()} shin is vertical",
+             "updates": {"sitting_splay_vertical_side": leg2}},
+        ],
+    }
 
 
 def _build_sitting_splay_detail_node(state: dict) -> dict:
@@ -12833,7 +12849,13 @@ def _compile_sitting_splay_legs(state: dict, toe_str: str = "") -> str:
     pattern = state.get("sitting_splay_pattern", "") or ("lower_splayed" if "one_splayed_other_vert" in chosen else "both_splayed")
     splay_modifier = (amount + " ") if amount else ""
 
-    if pattern == "lower_splayed":
+    if pattern == "one_vertical":
+        pair = get_leg_pair_labels(state)
+        vertical = state.get("sitting_splay_vertical_side", "")
+        splayed = pair[1] if vertical == pair[0] else pair[0] if vertical == pair[1] else ""
+        shin_detail = (f"the {vertical} shin is vertical, while the {splayed} shin is splayed {splay_modifier}outward"
+                       if splayed else f"one shin is vertical, while the other is splayed {splay_modifier}outward")
+    elif pattern == "lower_splayed":
         pair = get_leg_pair_labels(state)
         low = state.get("sitting_splay_side", "")
         other = pair[1] if low == pair[0] else pair[0] if low == pair[1] else ""
@@ -16591,6 +16613,7 @@ NODE_BUILDERS = {
     "sitting_splay_thigh_spacing": _build_sitting_splay_thigh_spacing_node,
     "sitting_splay_thigh_angle": _build_sitting_splay_thigh_angle_node,
     "sitting_splay_pattern": _build_sitting_splay_pattern_node,
+    "sitting_splay_vertical_side": _build_sitting_splay_vertical_side_node,
     "sitting_splay_detail": _build_sitting_splay_detail_node,
     "sitting_splay_degree": _build_sitting_splay_degree_node,
     "sitting_splay_knee_rotation": _build_sitting_splay_knee_rotation_node,
@@ -17546,6 +17569,9 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
     if current_node_id == "sitting_splay_pattern":
         if state.get("sitting_splay_pattern") == "unseen":
             return _resolve_sitting_post_leg_entry(state)
+        return "sitting_splay_vertical_side" if state.get("sitting_splay_pattern") == "one_vertical" else "sitting_splay_degree"
+
+    if current_node_id == "sitting_splay_vertical_side":
         return "sitting_splay_degree"
 
     if current_node_id == "sitting_splay_detail":
