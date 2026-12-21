@@ -9503,6 +9503,8 @@ def _build_sitting_archetype_node(state: dict) -> dict:
                 "sitting_surface_clause": "",
                 "crossed_legs_modifier": "",
                 "sitting_hip_sit_choice": "",
+                "sitting_hip_sit_edge": False,
+    "sitting_hip_sit_edge": False,
             },
         },
         {
@@ -10781,6 +10783,10 @@ def _compile_sitting_pose_head_base(state: dict, heels_str: str) -> str:
         return raw
     if arch in ("sitting_spread", "sitting_splay_sit", "sitting_m_spread", "sitting_hip_sit", "sitting_tilted_v", "sitting_half_butterfly") or (arch in _SITTING_NAMED_RECLINE_MODULES and state.get("sitting_recline_flow")):
         art, mod_name = _SITTING_NAMED_RECLINE_MODULES[arch]
+        if arch == "sitting_hip_sit" and state.get("sitting_hip_sit_edge"):
+            rec_level = _sitting_recline_prefix(state)
+            rec = f"{rec_level} " if rec_level in ("semi-reclined", "fully reclined") else ""
+            return f"Sitting on the edge of a raised seat in an edge-sit hip-sit pose, with the legs hanging off toward the ground{heels_str}"
         if arch == "sitting_splay_sit" and state.get("sitting_splay_mode") == "asymmetrical":
             art, mod_name = "an", "asymmetrical splay-sit"
         rec_level = _sitting_recline_prefix(state)
@@ -12119,8 +12125,8 @@ def _sitting_hip_sit_templates(state: dict) -> list[tuple[str, str, str]]:
             ),
             (
                 "hip_sit_knee_bent_shallow",
-                f"Legs held together & gently bent — thighs at a shallow angle along the {surf_noun}",
-                f"The legs are held together and bent at the knees, with the thighs at a shallow angle to the torso along the {surf_noun}.",
+                f"Legs held together & moderately bent — thighs at a shallow angle along the {surf_noun}",
+                f"The legs are held together and moderately bent at the knees, with the thighs at a shallow angle to the torso along the {surf_noun}.",
             ),
             (
                 "hip_sit_knee_ext_inline",
@@ -12137,7 +12143,7 @@ def _sitting_hip_sit_templates(state: dict) -> list[tuple[str, str, str]]:
             templates.append((
                 "hip_sit_knee_downward",
                 "Legs held together & bent — thighs angled mildly downward off the surface",
-                "The legs are held together and bent at the knees, with the thighs at a shallow angle to the torso and angled mildly downwards.",
+                "The legs are held together and moderately bent at the knees, with the thighs at a shallow angle to the torso and angled mildly downwards.",
             ))
         return templates
 
@@ -12149,8 +12155,8 @@ def _sitting_hip_sit_templates(state: dict) -> list[tuple[str, str, str]]:
         ),
         (
             "hip_sit_bent_shallow_stacked",
-            f"Stacked & gently bent — thighs at a shallow angle along the {surf_noun}, shins angled backward",
-            f"The legs are held together and bent at the knees, with the thighs at a shallow angle to the torso along the {surf_noun} and the shins angled backward__TOE_PROP__.",
+            f"Stacked & moderately bent — thighs at a shallow angle along the {surf_noun}, shins angled backward",
+            f"The legs are held together and moderately bent at the knees, with the thighs at a shallow angle to the torso along the {surf_noun} and the shins angled backward__TOE_PROP__.",
         ),
         (
             "hip_sit_ext_shallow_stacked",
@@ -12174,13 +12180,13 @@ def _sitting_hip_sit_templates(state: dict) -> list[tuple[str, str, str]]:
         ),
         (
             "hip_sit_stagger_fwd_bent",
-            f"Staggered & gently bent — upper leg shifted forward of the lower leg along the {surf_noun}",
-            f"The legs are staggered and bent at the knees, with the upper thigh at a shallow angle to the torso and shifted forward of the lower thigh along the {surf_noun}, with the shins angled backward__TOE_PROP__.",
+            f"Staggered & moderately bent — upper leg shifted forward of the lower leg along the {surf_noun}",
+            f"The legs are staggered and moderately bent at the knees, with the upper thigh at a shallow angle to the torso and shifted forward of the lower thigh along the {surf_noun}, with the shins angled backward__TOE_PROP__.",
         ),
         (
             "hip_sit_asym_upper_bent_lower_ext",
-            f"Asymmetrical — upper leg gently bent, lower leg extended along the {surf_noun}",
-            f"Asymmetrical; the upper leg is bent at the knee with the thigh at a shallow angle to the torso, while the lower leg is extended along the {surf_noun}__TOE_PROP__.",
+            f"Asymmetrical — upper leg moderately bent, lower leg extended along the {surf_noun}",
+            f"Asymmetrical; the upper leg is moderately bent at the knee with the thigh at a shallow angle to the torso, while the lower leg is extended along the {surf_noun}__TOE_PROP__.",
         ),
         (
             "hip_sit_asym_upper_ext_lower_slight",
@@ -12193,12 +12199,12 @@ def _sitting_hip_sit_templates(state: dict) -> list[tuple[str, str, str]]:
             (
                 "hip_sit_raised_draped_down",
                 "Draped off surface edge — outer thigh on the raised surface, knees bent with shins angled downward",
-                "The legs are held together and bent at the knees, with the thighs at a shallow angle to the torso along the raised surface and the shins angled downward__TOE_PROP__.",
+                "The legs are held together and moderately bent at the knees, with the thighs at a shallow angle to the torso along the raised surface and the shins angled downward__TOE_PROP__.",
             ),
             (
                 "hip_sit_raised_draped_vert",
                 "Perched on surface edge — outer thigh on the raised surface, knees bent with shins vertical",
-                "The legs are held together and bent at the knees, with the thighs at a shallow angle to the torso along the raised surface and the shins vertical__TOE_PROP__.",
+                "The legs are held together and moderately bent at the knees, with the thighs at a shallow angle to the torso along the raised surface and the shins vertical__TOE_PROP__.",
             ),
             (
                 "hip_sit_raised_stagger_draped",
@@ -12223,6 +12229,8 @@ def _build_sitting_hip_sit_detail_node(state: dict) -> dict:
         "title": "Seated Hip-Sit — Leg Configuration",
         "prompt": "Select the hip-sit leg geometry (outer thigh resting on the surface with minimal tucking):",
         "options": options,
+        "modifiers": [{"id": "sitting_hip_sit_edge", "label": "Edge sit?",
+                       "description": "Perched on the edge of a raised seat, with the legs hanging off the side toward the ground."}],
     }
 
 
