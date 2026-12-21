@@ -7259,6 +7259,9 @@ INDEX_HTML = r"""<!DOCTYPE html>
   .modifier-bucket[aria-pressed="true"] { border-color: #a78bfa; background: #493769; }
   .modifier-bucket[aria-pressed="mixed"], .modifier-bucket[aria-checked="mixed"] { border-color: #a78bfa; background: #382b50; }
   .modifier-bucket[aria-checked="true"] { border-color: #a78bfa; background: #493769; }
+  .modifier-bucket[data-opt-id="torso_support_arm_bent"][aria-checked="true"] { border-color: #4ade80; background: #166534; color: #f0fdf4; }
+  .modifier-bucket[data-opt-id="torso_support_arm_bent"][aria-checked="true"] .modifier-note { color: #dcfce7; }
+  .modifier-bucket[data-opt-id="torso_support_arm_bent"][aria-checked="true"]::before { background: #16a34a; border-color: #86efac; }
   .modifier-bucket[role="checkbox"]::before { content: ""; display: inline-flex; justify-content: center; align-items: center; width: 15px; height: 15px; margin-right: 8px; vertical-align: -3px; border: 1px solid #e5dcf7; border-radius: 3px; }
   .modifier-bucket[aria-checked="true"]::before { content: "✓"; }
   .modifier-bucket[aria-checked="mixed"]::before { content: "−"; }
@@ -7361,6 +7364,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
   .inline-node .modifier-bucket[role="checkbox"] { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .inline-node .modifier-bucket[role="checkbox"]::before { content: ""; width: 14px; height: 14px; border: 1px solid #94a3b8; border-radius: 3px; }
   .inline-node .modifier-bucket[role="checkbox"][aria-checked="true"]::before { content: "✓"; background: #2563eb; text-align: center; line-height: 14px; }
+  .inline-node .modifier-bucket[data-opt-id="torso_support_arm_bent"][aria-checked="true"]::before { background: #16a34a; border-color: #86efac; }
   .inline-node .modifier-note { width: 100%; }
   .inline-node .current-choice { outline: 2px solid #60a5fa; }
   .inline-node .inline-match:not(.current-choice) { border-color: #d5a540; }
@@ -11058,7 +11062,7 @@ function buildChoiceControls({nodeDef, nodeId, tab, editMode, updateFootLiftButt
     b.type = "button";
     b.className = "bucket bucket-target modifier-bucket";
     b.dataset.optId = modifier.id;
-    if (["head_tilted", "standing_wall_braced", "knee_up_knees_visible", "pose_dance", "pose_locomotion", "sitting_quarantined", "sitting_crossed_under_thigh", "sitting_hip_sit_edge", "torso_bent_laterally"].includes(modifier.id)) b.setAttribute("role", "checkbox");
+    if (["head_tilted", "standing_wall_braced", "knee_up_knees_visible", "pose_dance", "pose_locomotion", "sitting_quarantined", "sitting_crossed_under_thigh", "sitting_hip_sit_edge", "torso_bent_laterally", "torso_support_arm_bent"].includes(modifier.id)) b.setAttribute("role", "checkbox");
     b.append(document.createTextNode(""));
     const note = document.createElement("span");
     note.className = "modifier-note";
