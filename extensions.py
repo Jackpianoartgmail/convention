@@ -1235,14 +1235,26 @@ def resolve_next_node_id_extended(current_node_id: Optional[str], state: dict) -
         return "sitting_splay_thigh_angle"
 
     if current_node_id == "sitting_splay_thigh_angle":
-        return "sitting_splay_pattern" if state.get("sitting_splay_mode") == "asymmetrical" else "sitting_splay_degree"
+        if state.get("sitting_splay_mode") == "asymmetrical":
+            return "sitting_splay_pattern"
+        if trees.compute_visibility_flags(state)["feet_visible"]:
+            return trees._resolve_sitting_post_leg_entry(state, _resolve_post_leg_phase3_entry_ext)
+        return "sitting_splay_degree"
 
     if current_node_id == "sitting_splay_pattern":
         if state.get("sitting_splay_pattern") == "unseen":
             return trees._resolve_sitting_post_leg_entry(state, _resolve_post_leg_phase3_entry_ext)
-        return "sitting_splay_vertical_side" if state.get("sitting_splay_pattern") == "one_vertical" else "sitting_splay_degree"
+        if state.get("sitting_splay_pattern") == "one_vertical":
+            return "sitting_splay_vertical_side"
+        if trees.compute_visibility_flags(state)["feet_visible"]:
+            if state.get("sitting_splay_mode") == "asymmetrical" and trees.compute_visibility_flags(state)["knees_visible"]:
+                return "sitting_splay_knee_rotation"
+            return trees._resolve_sitting_post_leg_entry(state, _resolve_post_leg_phase3_entry_ext)
+        return "sitting_splay_degree"
 
     if current_node_id == "sitting_splay_vertical_side":
+        if trees.compute_visibility_flags(state)["feet_visible"]:
+            return "sitting_splay_knee_rotation" if state.get("sitting_splay_mode") == "asymmetrical" and trees.compute_visibility_flags(state)["knees_visible"] else trees._resolve_sitting_post_leg_entry(state, _resolve_post_leg_phase3_entry_ext)
         return "sitting_splay_degree"
 
     if current_node_id in ("sitting_splay_degree", "sitting_splay_knee_rotation", "sitting_splay_detail"):

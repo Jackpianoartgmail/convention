@@ -17564,14 +17564,27 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
         return "sitting_splay_thigh_angle"
 
     if current_node_id == "sitting_splay_thigh_angle":
-        return "sitting_splay_pattern" if state.get("sitting_splay_mode") == "asymmetrical" else "sitting_splay_degree"
+        if state.get("sitting_splay_mode") == "asymmetrical":
+            return "sitting_splay_pattern"
+        return (_resolve_sitting_post_leg_entry(state) if compute_visibility_flags(state)["feet_visible"]
+                else "sitting_splay_degree")
 
     if current_node_id == "sitting_splay_pattern":
         if state.get("sitting_splay_pattern") == "unseen":
             return _resolve_sitting_post_leg_entry(state)
-        return "sitting_splay_vertical_side" if state.get("sitting_splay_pattern") == "one_vertical" else "sitting_splay_degree"
+        if state.get("sitting_splay_pattern") == "one_vertical":
+            return "sitting_splay_vertical_side"
+        if compute_visibility_flags(state)["feet_visible"]:
+            if state.get("sitting_splay_mode") == "asymmetrical" and compute_visibility_flags(state)["knees_visible"]:
+                return "sitting_splay_knee_rotation"
+            return _resolve_sitting_post_leg_entry(state)
+        return "sitting_splay_degree"
 
     if current_node_id == "sitting_splay_vertical_side":
+        if compute_visibility_flags(state)["feet_visible"]:
+            if state.get("sitting_splay_mode") == "asymmetrical" and compute_visibility_flags(state)["knees_visible"]:
+                return "sitting_splay_knee_rotation"
+            return _resolve_sitting_post_leg_entry(state)
         return "sitting_splay_degree"
 
     if current_node_id == "sitting_splay_detail":
