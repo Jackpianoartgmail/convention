@@ -11839,23 +11839,23 @@ def _build_sitting_splay_side_node(state: dict) -> dict:
     leg1, leg2 = get_leg_pair_labels(state)
     return {
         "id": "sitting_splay_side",
-        "title": "Asymmetrical Splay-Sit — Lower-Leg Side",
-        "prompt": "Which leg is lower and turned inward? This identifies the lower-side shin in the next pattern choice.",
+        "title": "Asymmetrical Splay-Sit — Turned-In Lower Leg",
+        "prompt": "Which leg is turned inward lower with its knee positioned just below the other knee?",
         "options": [
             {
                 "id": "__silent_default__",
-                "label": "Lower-side leg unspecified",
+                "label": "Unspecified — one leg turned inward lower with its knee positioned just below the other knee",
                 "updates": {"sitting_splay_side": "unspecified"},
             },
             {
                 "id": f"splay_side_{leg1}",
-                "label": f"{leg1.capitalize()} leg is lower and turned inward",
+                "label": f"{leg1.capitalize()} leg turned inward lower ({leg1} knee positioned just below {leg2} knee)",
                 "leg_side": LEG_SIDE_CLASSES[leg1],
                 "updates": {"sitting_splay_side": leg1},
             },
             {
                 "id": f"splay_side_{leg2}",
-                "label": f"{leg2.capitalize()} leg is lower and turned inward",
+                "label": f"{leg2.capitalize()} leg turned inward lower ({leg2} knee positioned just below {leg1} knee)",
                 "leg_side": LEG_SIDE_CLASSES[leg2],
                 "updates": {"sitting_splay_side": leg2},
             },
@@ -11896,9 +11896,8 @@ def _build_sitting_splay_pattern_node(state: dict) -> dict:
         options = [{"id": "__silent_default__", "label": "Shin pattern not visible", "updates": {"sitting_splay_pattern": "unseen"}}]
     else:
         options = [
-            {"id": "__silent_default__", "label": "Both shins splayed outward (default)", "updates": {"sitting_splay_pattern": "both_splayed"}},
-            {"id": "splay_pattern_lower_only", "label": f"{low_label} splayed outward; {other_label.lower()} vertical", "updates": {"sitting_splay_pattern": "lower_splayed"}},
-            {"id": "splay_pattern_other_only", "label": f"{other_label} splayed outward; {low_label.lower()} vertical", "updates": {"sitting_splay_pattern": "other_splayed"}},
+            {"id": "__silent_default__", "label": "Both splayed", "updates": {"sitting_splay_pattern": "both_splayed"}},
+            {"id": "splay_pattern_lower_only", "label": "One vertical", "updates": {"sitting_splay_pattern": "lower_splayed"}},
         ]
     return {"id": "sitting_splay_pattern", "title": "Asymmetrical Splay-Sit — Shin Pattern",
             "prompt": "Is one shin vertical or are both shins splayed outwards?", "options": options}
