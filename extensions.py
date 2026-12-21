@@ -646,7 +646,7 @@ def get_node_extended(node_id: Optional[str], state: dict) -> dict:
 
     # Inject universal Silent Default at index 0
     opts = node.get("options", [])
-    if node_id not in ("pose_action", "hip_up_leg_visibility", "sitting_knee_pop_bend", "torso_chest_pitch_degree", "torso_twist_direction", "torso_twist_degree", "sitting_thigh_lift_cross_over", "sitting_thigh_lift_cross_depth", "sitting_leg_lift_detail") and not trees._secondary_node_id(node_id) and (not opts or opts[0].get("id") != "__silent_default__"):
+    if node_id not in ("pose_action", "hip_up_leg_visibility", "sitting_knee_pop_bend", "torso_chest_pitch_degree", "torso_twist_direction", "torso_twist_degree", "sitting_thigh_lift_cross_over", "sitting_thigh_lift_cross_depth", "sitting_leg_lift_detail", "sitting_leg_lift_thigh_cross", "sitting_leg_lift_thigh_cross_depth") and not trees._secondary_node_id(node_id) and (not opts or opts[0].get("id") != "__silent_default__"):
         silent_opt = {
             "id": "__silent_default__",
             "label": "🔇 Silent Default (Omit this step's clause from caption)",
@@ -1160,6 +1160,12 @@ def resolve_next_node_id_extended(current_node_id: Optional[str], state: dict) -
     if current_node_id == "sitting_leg_lift_detail":
         if arch == "sitting_leg_lift" and state.get("sitting_lift_count", "both") == "both":
             return "sitting_stagger"
+        return "sitting_leg_lift_thigh_cross" if arch == "sitting_leg_lift" else trees._resolve_sitting_post_leg_entry(state, _resolve_post_leg_phase3_entry_ext)
+    if current_node_id == "sitting_leg_lift_thigh_cross":
+        if state.get("sitting_leg_lift_thigh_cross_over") not in (None, "", "none"):
+            return "sitting_leg_lift_thigh_cross_depth"
+        return trees._resolve_sitting_post_leg_entry(state, _resolve_post_leg_phase3_entry_ext)
+    if current_node_id == "sitting_leg_lift_thigh_cross_depth":
         return trees._resolve_sitting_post_leg_entry(state, _resolve_post_leg_phase3_entry_ext)
 
     if current_node_id == "sitting_thigh_lift_cross_over":
@@ -1297,6 +1303,8 @@ def resolve_next_node_id_extended(current_node_id: Optional[str], state: dict) -
         return _resolve_post_leg_phase3_entry_ext(state)
 
     if current_node_id == "sitting_stagger":
+        if arch == "sitting_leg_lift" and state.get("sitting_stagger_tier") not in trees._STANDING_STAGGER_LABELS:
+            return "sitting_leg_lift_thigh_cross"
         if state.get("sitting_stagger_tier") in trees._STANDING_STAGGER_LABELS:
             return "sitting_stagger_side"
         if trees._sitting_foot_stance_eligible(state):
@@ -1304,6 +1312,8 @@ def resolve_next_node_id_extended(current_node_id: Optional[str], state: dict) -
         return _resolve_post_leg_phase3_entry_ext(state)
 
     if current_node_id == "sitting_stagger_side":
+        if arch == "sitting_leg_lift":
+            return "sitting_leg_lift_thigh_cross"
         if trees._sitting_foot_stance_eligible(state):
             return "sitting_foot_stance"
         return _resolve_post_leg_phase3_entry_ext(state)

@@ -98,6 +98,24 @@ class SittingLegLiftWorkflowTests(unittest.TestCase):
         self.assertIn("A single-leg shin lift", single_caption)
         self.assertNotIn("staggered shin lift", single_caption)
 
+    def test_thigh_crossing_routes_and_composes_with_shin_lift(self):
+        state = self.state(sitting_lift_count="single", sitting_lift_side="left")
+        self.assertEqual(app.advance_tab_node("pose", "sitting_leg_lift_detail", state),
+                         "sitting_leg_lift_thigh_cross")
+        node = trees.get_node("sitting_leg_lift_thigh_cross", state)
+        self.assertTrue(any(o["updates"].get("sitting_leg_lift_thigh_cross_over") == "left"
+                            for o in node["options"]))
+        state.update(sitting_leg_lift_thigh_cross_over="left")
+        self.assertEqual(app.advance_tab_node("pose", "sitting_leg_lift_thigh_cross", state),
+                         "sitting_leg_lift_thigh_cross_depth")
+        caption = trees._compile_sitting_structured_legs(state | {
+            "sitting_leg_lift_shin_height": "near_horizontal",
+            "sitting_leg_lift_thigh_cross_depth": "partial"})
+        self.assertIn("A single-leg shin lift", caption)
+        self.assertIn("left shin raised to approximately horizontal", caption)
+        self.assertIn("thighs partially crossed", caption)
+        self.assertIn("left thigh crossed over the right thigh", caption)
+
     def test_old_choice_is_mapped_without_reusing_whole_leg_caption(self):
         caption = trees._compile_sitting_structured_legs(self.state(
             sitting_leg_lift_shin_height="", sitting_leg_lift_choice="leglift_single_bent_level_other_ext"))

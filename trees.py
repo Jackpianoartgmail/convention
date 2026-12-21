@@ -10646,6 +10646,8 @@ _SITTING_STRUCTURED_LEG_RESET = {
     "sitting_thigh_lift_other_thigh_degree": "",
     "sitting_leg_lift_choice": "",
     "sitting_leg_lift_shin_height": "",
+    "sitting_leg_lift_thigh_cross_over": "none",
+    "sitting_leg_lift_thigh_cross_depth": "",
     "sitting_half_tuck_thigh_angle": "moderately_folded",
     "sitting_half_tuck_thigh_relation": "uncrossed",
     "sitting_half_tuck_cross_depth": "moderately_crossed",
@@ -11368,6 +11370,41 @@ def _build_sitting_leg_lift_detail_node(state: dict) -> dict:
                         for value, label in tiers]}
 
 
+def _build_sitting_leg_lift_thigh_cross_node(state: dict) -> dict:
+    options = [{"id": "no_thigh_cross", "label": "Thighs not crossed",
+                "updates": {"sitting_leg_lift_thigh_cross_over": "none",
+                            "sitting_leg_lift_thigh_cross_depth": ""}}]
+    for over, under in _crossed_leg_pairs(get_leg_pair_labels(state)):
+        options.append({"id": f"{over}_thigh_over_{under}",
+                        "label": f"{over.capitalize()} thigh crossed over {under} thigh",
+                        "updates": {"sitting_leg_lift_thigh_cross_over": over}})
+    return {"id": "sitting_leg_lift_thigh_cross", "title": "Shin-Lift — Thigh Crossing",
+            "prompt": "Are the thighs crossed? If so, which thigh crosses over which?",
+            "options": options}
+
+
+def _build_sitting_leg_lift_thigh_cross_depth_node(state: dict) -> dict:
+    tiers = [("partial", "Partially crossed"), ("moderate", "Moderately crossed"),
+             ("deep", "Deeply crossed"), ("unspecified", "Crossed; depth unclear")]
+    return {"id": "sitting_leg_lift_thigh_cross_depth", "title": "Shin-Lift — Thigh Cross Depth",
+            "prompt": "How deeply do the thighs cross?", "options": [
+                {"id": f"shinlift_cross_depth_{value}", "label": label,
+                 "updates": {"sitting_leg_lift_thigh_cross_depth": value}}
+                for value, label in tiers]}
+
+
+def _compile_sitting_leg_lift_thigh_cross(state: dict) -> str:
+    over = state.get("sitting_leg_lift_thigh_cross_over", "none")
+    if over in (None, "", "none"):
+        return ""
+    pair = get_leg_pair_labels(state)
+    under = pair[1] if over == pair[0] else pair[0] if over == pair[1] else "other"
+    depth = {"partial": "partially", "moderate": "moderately", "deep": "deeply"}.get(
+        state.get("sitting_leg_lift_thigh_cross_depth", ""))
+    over_clause = f"the {over} thigh crossed over the {under} thigh" if under != "other" else "one thigh crossed over the other"
+    return f", with the thighs {depth + ' ' if depth else ''}crossed and {over_clause}"
+
+
 def _legacy_sitting_leg_lift_shin_height(state: dict) -> str:
     """Approximate old bundled choices without retaining their whole-leg caption generator."""
     choice = state.get("sitting_leg_lift_choice", "")
@@ -11396,7 +11433,8 @@ def _compile_sitting_leg_lift_dimensions(state: dict) -> str:
             elevation = f"{lifted} {phrase}"
         else:
             return "The thighs are level."
-        return f"A single-leg shin lift; the thighs are level, with {elevation}, while the {other} shin remains vertical."
+        cross = _compile_sitting_leg_lift_thigh_cross(state)
+        return f"A single-leg shin lift; the thighs are level, with {elevation}, while the {other} shin remains vertical{cross}."
 
     tier = state.get("sitting_stagger_tier", "")
     stagger_words = {"slight": "slight", "moderate": "moderate", "long": "long", "very_long": "very long"}
@@ -11412,7 +11450,8 @@ def _compile_sitting_leg_lift_dimensions(state: dict) -> str:
         elevation = f"both shins {phrase}"
     else:
         return "The thighs are level."
-    return f"{pose}; the thighs are level, with {elevation}."
+    cross = _compile_sitting_leg_lift_thigh_cross(state)
+    return f"{pose}; the thighs are level, with {elevation}{cross}."
 
 
 def _build_sitting_knee_pop_side_node(state: dict) -> dict:
@@ -16417,6 +16456,8 @@ NODE_BUILDERS = {
     "sitting_thigh_lift_other_thigh_degree": _build_sitting_thigh_lift_other_thigh_degree_node,
     "sitting_thigh_lift_detail": _build_sitting_thigh_lift_detail_node,
     "sitting_leg_lift_detail": _build_sitting_leg_lift_detail_node,
+    "sitting_leg_lift_thigh_cross": _build_sitting_leg_lift_thigh_cross_node,
+    "sitting_leg_lift_thigh_cross_depth": _build_sitting_leg_lift_thigh_cross_depth_node,
     "sitting_knee_pop_side": _build_sitting_knee_pop_side_node,
     "sitting_knee_pop_bend": _build_sitting_knee_pop_bend_node,
     "sitting_knee_pop_detail": _build_sitting_knee_pop_detail_node,
@@ -17316,6 +17357,16 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
     if current_node_id == "sitting_leg_lift_detail":
         if arch == "sitting_leg_lift" and state.get("sitting_lift_count", "both") == "both":
             return "sitting_stagger"
+        return "sitting_leg_lift_thigh_cross" if arch == "sitting_leg_lift" else _resolve_sitting_post_leg_entry(state)
+    if current_node_id == "sitting_stagger" and arch == "sitting_leg_lift":
+        return "sitting_stagger_side" if state.get("sitting_stagger_tier") in _STANDING_STAGGER_LABELS else "sitting_leg_lift_thigh_cross"
+    if current_node_id == "sitting_stagger_side" and arch == "sitting_leg_lift":
+        return "sitting_leg_lift_thigh_cross"
+    if current_node_id == "sitting_leg_lift_thigh_cross":
+        return ("sitting_leg_lift_thigh_cross_depth"
+                if state.get("sitting_leg_lift_thigh_cross_over") not in (None, "", "none")
+                else _resolve_sitting_post_leg_entry(state))
+    if current_node_id == "sitting_leg_lift_thigh_cross_depth":
         return _resolve_sitting_post_leg_entry(state)
 
     if current_node_id == "sitting_knee_pop_side":
