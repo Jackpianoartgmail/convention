@@ -13,6 +13,11 @@ class TorsoSideSupportPairChoiceTests(unittest.TestCase):
             "camera_azimuth": "front",
         }
 
+    def test_bilateral_mixed_support_caption_does_not_overstate_both_arms(self):
+        clause = trees._torso_arm_brace_prefix("both", "mixed")
+        self.assertIn("with the arms braced at different contact points", clause)
+        self.assertNotIn("both arms", clause.lower())
+
     def test_upright_sideways_pair_has_supported_side_lean_choice(self):
         state = self.state()
         pitch = app.get_tab_node("pose", "torso_pitch", state)

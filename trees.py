@@ -3708,7 +3708,7 @@ def _build_torso_support_arm_count_node(state: Dict[str, Any]) -> Dict[str, Any]
 
 def _torso_arm_brace_prefix(count: str, part: str) -> str:
     if count == "both" and part == "mixed":
-        return ", with both arms braced at different contact points "
+        return ", with the arms braced at different contact points "
     if count == "both":
         noun = {"hand": "the hands", "forearm": "the forearms", "elbow": "the elbows", "arm": "the arms"}.get(part, "the arms")
     else:
