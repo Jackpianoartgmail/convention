@@ -12269,6 +12269,8 @@ def _build_sitting_hip_sit_lower_knee_node(state: dict) -> dict:
 
 def _build_sitting_hip_sit_shin_direction_node(state: dict) -> dict:
     return {"id": "sitting_hip_sit_shin_direction", "title": "Hip-Sit — Shin Direction", "prompt": "How are the visible shins directed?", "options": [
+        {"id": "__silent_default__", "label": "Silent — leave shin direction unspecified",
+         "updates": {"sitting_hip_sit_shin_direction": ""}},
         {"id": "hip_sit_shins_backward", "label": "Angled backward", "updates": {"sitting_hip_sit_shin_direction": "backward"}},
         {"id": "hip_sit_shins_vertical", "label": "Vertical", "updates": {"sitting_hip_sit_shin_direction": "vertical"}},
         {"id": "hip_sit_shins_outward", "label": "Splayed outward", "updates": {"sitting_hip_sit_shin_direction": "outward"}},

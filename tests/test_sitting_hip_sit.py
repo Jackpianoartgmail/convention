@@ -64,6 +64,9 @@ class SittingHipSitTests(unittest.TestCase):
 
     def test_hip_sit_shin_choices_use_anatomically_sensible_directions(self):
         node = app.get_tab_node("pose", "sitting_hip_sit_shin_direction", self.state())
+        self.assertEqual(node["options"][0]["id"], "__silent_default__")
+        self.assertEqual({k: v for k, v in node["options"][0]["updates"].items() if not k.startswith("_")},
+                         {"sitting_hip_sit_shin_direction": ""})
         values = [o["updates"].get("sitting_hip_sit_shin_direction")
                   for o in node["options"] if o["id"] != "__silent_default__"]
         self.assertEqual(values, ["backward", "vertical", "outward"])
@@ -71,6 +74,9 @@ class SittingHipSitTests(unittest.TestCase):
         caption = trees._compile_sitting_hip_sit_dimensions(self.state(
             sitting_hip_sit_relation="together", sitting_hip_sit_shin_direction="outward"))
         self.assertIn("the shins are splayed outward", caption)
+        silent = trees._compile_sitting_hip_sit_dimensions(self.state(
+            sitting_hip_sit_relation="together", sitting_hip_sit_shin_direction=""))
+        self.assertNotIn("shins", silent)
 
     def test_routing_and_cropped_visibility(self):
         state = self.state()
