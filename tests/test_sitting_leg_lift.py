@@ -116,6 +116,18 @@ class SittingLegLiftWorkflowTests(unittest.TestCase):
         self.assertIn("thighs partially crossed", caption)
         self.assertIn("left thigh crossed over the right thigh", caption)
 
+    def test_full_alignment_shortcut_skips_torso_and_pelvis_details(self):
+        state = self.state()
+        node = trees.get_node("full_alignment", state)
+        self.assertEqual(node["prompt"], "Is everything from the pelvis through the torso upright and aligned, with no twist or back arch?")
+        self.assertEqual(len(node["options"]), 2)
+        self.assertEqual(trees.resolve_next_node_id("full_alignment", state | {"full_alignment": True}),
+                         "secondary_figure")
+        aligned = state | node["options"][0]["updates"]
+        fields = trees.compile_all_fields(aligned)
+        self.assertFalse(fields.get("TORSO ORIENTATION"))
+        self.assertFalse(fields.get("PELVIS ORIENTATION"))
+
     def test_old_choice_is_mapped_without_reusing_whole_leg_caption(self):
         caption = trees._compile_sitting_structured_legs(self.state(
             sitting_leg_lift_shin_height="", sitting_leg_lift_choice="leglift_single_bent_level_other_ext"))

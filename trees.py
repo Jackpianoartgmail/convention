@@ -2917,6 +2917,24 @@ def _build_arm_limb_holding_and_reach_node(state: Dict[str, Any]) -> Dict[str, A
     }
 
 
+def _build_full_alignment_node(state: dict) -> dict:
+    return {"id": "full_alignment", "title": "Full Alignment?",
+            "prompt": "Is everything from the pelvis through the torso upright and aligned, with no twist or back arch?",
+            "options": [
+                {"id": "full_alignment_yes", "label": "Yes — Full alignment",
+                 "updates": {"full_alignment": True, "torso_base_pitch": "Upright",
+                             "torso_lateral_mode": "none", "torso_arched": False,
+                             "torso_slouched": False, "torso_slouch_arch_active": False,
+                             "torso_decoupled_chest": "none", "torso_axial_twist": False,
+                             "pelvis_sagittal": "Upright", "pelvis_lateral_tilt": False,
+                             "_silenced_torso_pitch": True, "_silenced_torso_lat": True,
+                             "_silenced_torso_slouch_arch": True, "_silenced_torso_twist": True,
+                             "_silenced_pelvis": True}},
+                {"id": "full_alignment_no", "label": "No / not sure — Describe alignment separately",
+                 "updates": {"full_alignment": False}},
+            ]}
+
+
 def _build_torso_pitch_node(state: Dict[str, Any]) -> Dict[str, Any]:
     unseen_support = state.get("unseen_support", False)
     support_suffix = " with support" if unseen_support else ""
@@ -11172,7 +11190,7 @@ def _build_sitting_thigh_lift_cross_over_node(state: dict) -> dict:
             "updates": {"sitting_thigh_lift_cross_over": over_thigh},
         })
     return {"id": "sitting_thigh_lift_cross_over", "title": "Seated Thigh-Lift — Thigh Crossing",
-            "prompt": "Are the thighs crossed? If so, which thigh crosses over which?", "options": options}
+            "prompt": "Are the thighs crossed?", "options": options}
 
 
 def _build_sitting_thigh_lift_cross_depth_node(state: dict) -> dict:
@@ -16537,6 +16555,7 @@ NODE_BUILDERS = {
     "arm_configuration": _build_arm_configuration_node,
     "arm_limb_holding": _build_arm_limb_holding_and_reach_node,
     "pose_action": _build_pose_action_node,
+    "full_alignment": _build_full_alignment_node,
     "torso_pitch": _build_torso_pitch_node,
     "torso_recline_side_lean": _build_torso_recline_side_lean_node,
     "torso_pitch_sideways_pair_tier": _build_torso_pitch_sideways_pair_tier_node,
@@ -16892,6 +16911,10 @@ def _is_pelvis_omitted(state: dict) -> bool:
 
 
 def _resolve_torso_or_next(state: dict) -> str:
+    if state.get("full_alignment"):
+        return "secondary_figure"
+    if not state.get("_full_alignment_asked", False):
+        return "full_alignment"
     if not _is_torso_omitted(state):
         if state.get("root_posture") == "sitting" and _sitting_recline_prefix(state) in ("semi-reclined", "fully reclined"):
             return "torso_recline_side_lean"
@@ -17661,6 +17684,11 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
     if current_node_id == "pose_action":
         return _resolve_torso_or_next(state)
 
+    if current_node_id == "full_alignment":
+        if state.get("full_alignment"):
+            return "secondary_figure"
+        state["_full_alignment_asked"] = True
+        return _resolve_torso_or_next(state)
     if current_node_id == "torso_pitch":
         if state.get("torso_sideways_pair_flow"):
             return "torso_pitch_sideways_pair_tier"

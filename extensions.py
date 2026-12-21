@@ -646,7 +646,7 @@ def get_node_extended(node_id: Optional[str], state: dict) -> dict:
 
     # Inject universal Silent Default at index 0
     opts = node.get("options", [])
-    if node_id not in ("pose_action", "hip_up_leg_visibility", "sitting_knee_pop_bend", "torso_chest_pitch_degree", "torso_twist_direction", "torso_twist_degree", "sitting_thigh_lift_cross_over", "sitting_thigh_lift_cross_depth", "sitting_leg_lift_detail", "sitting_leg_lift_thigh_cross", "sitting_leg_lift_thigh_cross_depth") and not trees._secondary_node_id(node_id) and (not opts or opts[0].get("id") != "__silent_default__"):
+    if node_id not in ("pose_action", "hip_up_leg_visibility", "sitting_knee_pop_bend", "torso_chest_pitch_degree", "torso_twist_direction", "torso_twist_degree", "sitting_thigh_lift_cross_over", "sitting_thigh_lift_cross_depth", "sitting_leg_lift_detail", "sitting_leg_lift_thigh_cross", "sitting_leg_lift_thigh_cross_depth", "full_alignment") and not trees._secondary_node_id(node_id) and (not opts or opts[0].get("id") != "__silent_default__"):
         silent_opt = {
             "id": "__silent_default__",
             "label": "🔇 Silent Default (Omit this step's clause from caption)",
@@ -717,6 +717,10 @@ def _resolve_pelvis_or_next_ext(state: dict) -> str:
 
 
 def _resolve_torso_or_next_ext(state: dict) -> str:
+    if state.get("full_alignment"):
+        return "secondary_figure"
+    if not state.get("_full_alignment_asked", False):
+        return "full_alignment"
     if not _is_torso_omitted_ext(state):
         if state.get("root_posture") == "sitting" and trees._sitting_recline_prefix(state) in ("semi-reclined", "fully reclined"):
             return "torso_recline_side_lean"
@@ -1457,6 +1461,15 @@ def resolve_next_node_id_extended(current_node_id: Optional[str], state: dict) -
         return _resolve_post_arm_phase_entry_ext(state)
     if current_node_id == "pose_action":
         return _resolve_torso_or_next_ext(state)
+    if current_node_id == "full_alignment":
+        if state.get("full_alignment"):
+            return "secondary_figure"
+        state["_full_alignment_asked"] = True
+        if not _is_torso_omitted_ext(state):
+            if state.get("root_posture") == "sitting" and trees._sitting_recline_prefix(state) in ("semi-reclined", "fully reclined"):
+                return "torso_recline_side_lean"
+            return "torso_pitch"
+        return _resolve_pelvis_or_next_ext(state)
     if current_node_id == "torso_pitch":
         if state.get("torso_sideways_pair_flow"):
             return "torso_pitch_sideways_pair_tier"
