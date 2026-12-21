@@ -62,6 +62,16 @@ class SittingHipSitTests(unittest.TestCase):
             "sitting_hip_sit_thigh_angle_degree": "moderately"})
         self.assertIn("moderately downward", caption)
 
+    def test_hip_sit_shin_choices_use_anatomically_sensible_directions(self):
+        node = app.get_tab_node("pose", "sitting_hip_sit_shin_direction", self.state())
+        values = [o["updates"].get("sitting_hip_sit_shin_direction")
+                  for o in node["options"] if o["id"] != "__silent_default__"]
+        self.assertEqual(values, ["backward", "vertical", "outward"])
+        self.assertFalse(any("downward" in o["label"].lower() for o in node["options"]))
+        caption = trees._compile_sitting_hip_sit_dimensions(self.state(
+            sitting_hip_sit_relation="together", sitting_hip_sit_shin_direction="outward"))
+        self.assertIn("the shins are splayed outward", caption)
+
     def test_routing_and_cropped_visibility(self):
         state = self.state()
         self.assertEqual(app.advance_tab_node("pose", "sitting_hip_sit_detail", state), "sitting_hip_sit_thigh_angle")

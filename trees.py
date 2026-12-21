@@ -12268,10 +12268,10 @@ def _build_sitting_hip_sit_lower_knee_node(state: dict) -> dict:
 
 
 def _build_sitting_hip_sit_shin_direction_node(state: dict) -> dict:
-    return {"id": "sitting_hip_sit_shin_direction", "title": "Hip-Sit — Shin Direction", "prompt": "Which direction are the visible shins angled?", "options": [
+    return {"id": "sitting_hip_sit_shin_direction", "title": "Hip-Sit — Shin Direction", "prompt": "How are the visible shins directed?", "options": [
         {"id": "hip_sit_shins_backward", "label": "Angled backward", "updates": {"sitting_hip_sit_shin_direction": "backward"}},
         {"id": "hip_sit_shins_vertical", "label": "Vertical", "updates": {"sitting_hip_sit_shin_direction": "vertical"}},
-        {"id": "hip_sit_shins_downward", "label": "Angled downward", "updates": {"sitting_hip_sit_shin_direction": "downward"}},
+        {"id": "hip_sit_shins_outward", "label": "Splayed outward", "updates": {"sitting_hip_sit_shin_direction": "outward"}},
     ]}
 
 
@@ -12298,7 +12298,7 @@ def _compile_sitting_hip_sit_dimensions(state: dict, toe_str: str = "") -> str:
             state.get("sitting_hip_sit_thigh_angle_degree", ""), "")
         if degree:
             angle_text = f"angled {degree} downward off the seat"
-    shin = {"backward": "angled backward", "vertical": "vertical", "downward": "angled downward"}.get(state.get("sitting_hip_sit_shin_direction", ""), "")
+    shin = {"backward": "angled backward", "vertical": "vertical", "outward": "splayed outward"}.get(state.get("sitting_hip_sit_shin_direction", ""), "")
     first_sentence = relation + knee
     second_sentence = "The thighs are " + angle_text if angle_text else ""
     if shin:
