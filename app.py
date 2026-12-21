@@ -43,6 +43,7 @@ IMAGE_EXTS = {".jpg", ".jpeg", ".jfif", ".png", ".webp", ".avif", ".bmp"}
 BACKUP_DIR_NAME = '.convention_backups'
 BACKUP_RETAIN = 25
 CLOTHING_PLACEHOLDER = re.compile(r'(?<![\w-])X(?![\w-])')
+BODY_PART_PLACEHOLDER = re.compile(r'(?<![\w-])Y(?![\w-])')
 
 
 def _valid_clothing_items(items):
@@ -50,6 +51,10 @@ def _valid_clothing_items(items):
             all(isinstance(v, str) and v.strip() == v and 0 < len(v) <= 80 and
                 not any(ord(c) < 32 or ord(c) == 127 for c in v) for v in items) and
             len({v.casefold() for v in items}) == len(items))
+
+
+def _valid_body_parts(items):
+    return _valid_clothing_items(items)
 
 
 def _workspace_valid(data):
@@ -92,6 +97,7 @@ def _singleton_library_valid(items):
                        for k, limit in (('label', 80), ('caption', 300), ('second_caption', 300)))
                 or not item['label'].strip()
                 or ('clothing_items' in item and not _valid_clothing_items(item['clothing_items']))
+                or ('body_parts' in item and not _valid_body_parts(item['body_parts']))
                 or ('silent_name' in item and not isinstance(item['silent_name'], bool))
                 or (item.get('silent_name') and not item['caption'].strip())):
             return False
@@ -792,15 +798,20 @@ class GroupModuleSettings:
                 category['plates'] = [p for p in category['plates'] if p != module_id]
             self._write_unlocked(data, backup_folder)
 
-    def save_singleton_action(self, label, caption, second_caption='', module_id='', backup_folder=None, silent_name=None, clothing_items=None):
+    def save_singleton_action(self, label, caption, second_caption='', module_id='', backup_folder=None, silent_name=None, clothing_items=None, body_parts=None):
         label = group._text(label, 'Plate name', 80)
         caption = group._text(caption, 'Action text', 300)
         second_caption = group._text(second_caption, 'Second action text', 300)
         if clothing_items is None: clothing_items = []
+        if body_parts is None: body_parts = []
         if not _valid_clothing_items(clothing_items):
             raise ValueError('Clothing items must be unique, non-empty single lines of at most 80 characters (maximum 50).')
+        if not _valid_body_parts(body_parts):
+            raise ValueError('Body parts must be unique, non-empty single lines of at most 80 characters (maximum 50).')
         if any(CLOTHING_PLACEHOLDER.search(text) for text in (caption, second_caption)) and not clothing_items:
             raise ValueError('Add at least one clothing item for X.')
+        if any(BODY_PART_PLACEHOLDER.search(text) for text in (caption, second_caption)) and not body_parts:
+            raise ValueError('Add at least one body part for Y.')
         if not label:
             raise ValueError('Enter a plate name')
         if not isinstance(module_id, str) or (module_id and not re.fullmatch(r'custom_[0-9a-f]{32}', module_id)):
@@ -833,6 +844,8 @@ class GroupModuleSettings:
             if silent: item['silent_name'] = True
             if clothing_items and any(CLOTHING_PLACEHOLDER.search(text) for text in (caption, second_caption)):
                 item['clothing_items'] = list(clothing_items)
+            if body_parts and any(BODY_PART_PLACEHOLDER.search(text) for text in (caption, second_caption)):
+                item['body_parts'] = list(body_parts)
             if existing:
                 data['singleton_action'] = [item if m['id'] == module_id else m for m in modules]
             else:
@@ -3259,6 +3272,7 @@ def _singleton_action_candidates(modules):
                     'source': source, 'hidden': module['id'] in hidden}
             if source == 'singleton' and module.get('silent_name') is True: item['silent_name'] = True
             if source == 'singleton' and module.get('clothing_items'): item['clothing_items'] = list(module['clothing_items'])
+            if source == 'singleton' and module.get('body_parts'): item['body_parts'] = list(module['body_parts'])
             result.append(item)
     return result
 
@@ -3376,10 +3390,10 @@ class Workspace:
             GROUP_MODULE_SETTINGS.save(stage, label, caption, pair_only, module_id, self.folder, counts, contexts, model_specific, singular, plural, parent_id, number_forms, pose_module, pose_text, pose_only)
             return self._get_summary_unlocked()
 
-    def save_singleton_action(self, label, caption, second_caption='', module_id='', silent_name=None, clothing_items=None):
+    def save_singleton_action(self, label, caption, second_caption='', module_id='', silent_name=None, clothing_items=None, body_parts=None):
         with self.lock:
             if not self.folder: raise ValueError('Load a folder before editing custom actions')
-            GROUP_MODULE_SETTINGS.save_singleton_action(label, caption, second_caption, module_id, self.folder, silent_name, clothing_items)
+            GROUP_MODULE_SETTINGS.save_singleton_action(label, caption, second_caption, module_id, self.folder, silent_name, clothing_items, body_parts)
             return self._get_summary_unlocked()
 
     def save_group_action_v2(self, draft):
@@ -3586,7 +3600,7 @@ class Workspace:
                 self._save_unlocked()
             return self._get_summary_unlocked()
 
-    def set_pose_action_tags(self, images, option_id='', operation='add', singleton_mode=None, variant_choices=None, inspect_variants=False, clothing_item=None, inspect_clothing=False, search_preview=False, search_expected=None):
+    def set_pose_action_tags(self, images, option_id='', operation='add', singleton_mode=None, variant_choices=None, inspect_variants=False, clothing_item=None, inspect_clothing=False, search_preview=False, search_expected=None, body_part=None, inspect_body_parts=False):
         if (not isinstance(images, list) or not images or any(not isinstance(i, str) for i in images)
                 or not isinstance(option_id, str) or operation not in ('add', 'remove', 'clear')):
             raise ValueError('Invalid action assignment')
@@ -3607,17 +3621,24 @@ class Workspace:
                     text = next(m['text'] for m in candidate['modes'] if m['id'] == singleton_mode)
                     new_item = {'id': option_id, 'label': candidate['label'], 'caption': text}
                     if candidate.get('silent_name') is True: new_item['silent_name'] = True
-                    if inspect_variants and not inspect_clothing:
+                    if inspect_variants and not inspect_clothing and not inspect_body_parts:
                         return _resolve_interaction_variants([new_item], variant_choices, inspect=True)
                     _resolve_interaction_variants([new_item], variant_choices)
                     clothing_options = candidate.get('clothing_items', [])
+                    body_options = candidate.get('body_parts', [])
                     needs_clothing = bool(clothing_options and CLOTHING_PLACEHOLDER.search(new_item['caption']))
+                    needs_body_part = bool(body_options and BODY_PART_PLACEHOLDER.search(new_item['caption']))
                     if inspect_variants:
-                        return {'needs_clothing': needs_clothing, 'clothing_items': clothing_options if needs_clothing else []}
-                    if needs_clothing:
-                        if not isinstance(clothing_item, str) or clothing_item not in clothing_options:
-                            raise ValueError('Choose a clothing item for X.')
-                        new_item['caption'] = CLOTHING_PLACEHOLDER.sub(lambda _: clothing_item, new_item['caption'])
+                        return {'needs_clothing': needs_clothing, 'clothing_items': clothing_options if needs_clothing else [],
+                                'needs_body_part': needs_body_part, 'body_parts': body_options if needs_body_part else []}
+                    if needs_clothing and (not isinstance(clothing_item, str) or clothing_item not in clothing_options):
+                        raise ValueError('Choose a clothing item for X.')
+                    if needs_body_part and (not isinstance(body_part, str) or body_part not in body_options):
+                        raise ValueError('Choose a body part for Y.')
+                    substitutions = {'X': clothing_item if needs_clothing else 'X',
+                                     'Y': body_part if needs_body_part else 'Y'}
+                    new_item['caption'] = re.sub(r'(?<![\w-])[XY](?![\w-])',
+                                                 lambda match: substitutions[match.group(0)], new_item['caption'])
                     if _SINGLETON_PAIR_TEXT.search(new_item['caption']):
                         raise ValueError('This wording describes more than one person; choose an individual alternative')
                     new_item.pop('_slash_templates', None)
@@ -9728,7 +9749,7 @@ function soloActionSearchCatalog() {
   return (state.singletonActions || []).filter(action => !action.hidden).map(action => ({
     group: 'singleton_action', tab: 'pose-actions', section: 'Pose Actions',
     title: action.label, actionId: action.id,
-    words: [action.label, action.label.replace(/\s+/g, ''), 'pose action', ...action.modes.map(mode => mode.text), ...(action.clothing_items || [])].join(' '),
+    words: [action.label, action.label.replace(/\s+/g, ''), 'pose action', ...action.modes.map(mode => mode.text), ...(action.clothing_items || []), ...(action.body_parts || [])].join(' '),
   }));
 }
 
@@ -9990,12 +10011,17 @@ async function setPoseActionTags(images, optionId = '', operation = 'add', singl
         }
       }
       request.variant_choices = choices;
-      if (action.clothing_items?.length) {
-        const clothing = await api('/api/singleton_action_variants', {...request, inspect_clothing:true});
-        if (clothing.needs_clothing) {
-          const groups = [{context:'Choose the clothing item for X', occurrence:0, options:clothing.clothing_items}];
+      if (action.clothing_items?.length || action.body_parts?.length) {
+        const variables = await api('/api/singleton_action_variants', {...request, inspect_clothing:true});
+        if (variables.needs_clothing) {
+          const groups = [{context:'Choose the clothing item for X', occurrence:0, options:variables.clothing_items}];
           const selected = await chooseInteractionVariants(groups, action.label); if (!selected) return;
-          request.clothing_item = clothing.clothing_items[selected[0].choice];
+          request.clothing_item = variables.clothing_items[selected[0].choice];
+        }
+        if (variables.needs_body_part) {
+          const groups = [{context:'Choose the body part for Y', occurrence:0, options:variables.body_parts}];
+          const selected = await chooseInteractionVariants(groups, action.label); if (!selected) return;
+          request.body_part = variables.body_parts[selected[0].choice];
         }
       }
     }
@@ -10459,10 +10485,15 @@ function openSingletonActionBuilder(existing = null) {
   const clothing = document.createElement('textarea'); clothing.rows = 3; clothing.maxLength = 4096;
   clothing.placeholder = 'One item per line or separated by commas';
   clothing.value = (original?.clothing_items || []).join('\n'); clothingLabel.appendChild(clothing); form.appendChild(clothingLabel);
+  const bodyPartsLabel = v2Element('label', 'Body parts for Y', 'v2-field');
+  const bodyParts = document.createElement('textarea'); bodyParts.rows = 3; bodyParts.maxLength = 4096;
+  bodyParts.placeholder = 'One body part per line or separated by commas';
+  bodyParts.value = (original?.body_parts || []).join('\n'); bodyPartsLabel.appendChild(bodyParts); form.appendChild(bodyPartsLabel);
   const hasClothingX = text => /(?<![\p{L}\p{N}_-])X(?![\p{L}\p{N}_-])/u.test(text);
+  const hasBodyY = text => /(?<![\p{L}\p{N}_-])Y(?![\p{L}\p{N}_-])/u.test(text);
   form.appendChild(v2Element('p', 'Leave action text blank to use the plate name alone. When the name is silent, action text is required. Write an action for one person, such as lifting her arm. Use left/right for a word choice or "lifting her arm", "resting her hand" for phrase choices. Choices are selected when applying the plate.', 'choice-hint'));
   if (editing && existing.source === 'group') form.appendChild(v2Element('p', 'Edits apply to Pose Actions only; the Group plate and existing image captions are unchanged.', 'choice-hint'));
-  form.appendChild(v2Element('p', 'Use a standalone uppercase X in action text to choose a clothing item when applying this plate. Enter each item exactly as it should appear.', 'choice-hint'));
+  form.appendChild(v2Element('p', 'Use standalone uppercase X for a clothing item and Y for a body part. When applying the plate, X is chosen first, then Y.', 'choice-hint'));
   const preview = v2Element('div', '', 'v2-preview'); form.appendChild(preview);
   const buttons = v2Element('div', null, 'variant-buttons');
   const cancel = v2Element('button', 'Cancel'); cancel.type = 'button'; cancel.onclick = () => dialog.close();
@@ -10471,6 +10502,7 @@ function openSingletonActionBuilder(existing = null) {
     secondLabel.hidden = !multi.checked; second.required = multi.checked; first.required = silentName.checked;
     const values = [first.value.trim(), ...(multi.checked ? [second.value.trim()] : [])];
     const needsClothing = values.some(hasClothingX); clothingLabel.hidden = !needsClothing; clothing.required = needsClothing;
+    const needsBodyParts = values.some(hasBodyY); bodyPartsLabel.hidden = !needsBodyParts; bodyParts.required = needsBodyParts;
     const plateName = name.value.trim();
     preview.textContent = plateName ? values.map((v, i) => { const action = [silentName.checked ? '' : plateName, v].filter(Boolean).join(', '); return (multi.checked ? `${i + 1}: ` : '') + `POSE DESCRIPTION: Standing.\n${action ? `ACTION: ${action}.` : 'Enter action text when the plate name is silent.'}`; }).join('\n') : 'Enter a plate name to preview the ACTION line.';
   }
@@ -10478,7 +10510,7 @@ function openSingletonActionBuilder(existing = null) {
   form.onsubmit = async event => {
     event.preventDefault(); save.disabled = true;
     try {
-      const data = await api('/api/singleton_action_save', {id:editing ? existing.id : '', label:name.value, caption:first.value, second_caption:multi.checked ? second.value : '', silent_name:silentName.checked, clothing_items: clothingLabel.hidden ? [] : clothing.value.split(/[\n,]+/).map(v => v.trim()).filter(Boolean)});
+      const data = await api('/api/singleton_action_save', {id:editing ? existing.id : '', label:name.value, caption:first.value, second_caption:multi.checked ? second.value : '', silent_name:silentName.checked, clothing_items: clothingLabel.hidden ? [] : clothing.value.split(/[\n,]+/).map(v => v.trim()).filter(Boolean), body_parts: bodyPartsLabel.hidden ? [] : bodyParts.value.split(/[\n,]+/).map(v => v.trim()).filter(Boolean)});
       singletonActionSearch = ''; dialog.close(); syncState(data);
     } catch (_) { save.disabled = false; }
   };
@@ -12703,7 +12735,7 @@ class Handler(BaseHTTPRequestHandler):
                     return {**result, 'captioned_in_folder': paired, 'checked_folder': folder}
                 self._send_json(run_learning_job(body, 'train', train))
             elif self.path == "/api/singleton_action_save":
-                self._send_json(WORKSPACE.save_singleton_action(body.get('label'), body.get('caption'), body.get('second_caption', ''), body.get('id', ''), body.get('silent_name'), body.get('clothing_items')))
+                self._send_json(WORKSPACE.save_singleton_action(body.get('label'), body.get('caption'), body.get('second_caption', ''), body.get('id', ''), body.get('silent_name'), body.get('clothing_items'), body.get('body_parts')))
             elif self.path == "/api/singleton_action_hide":
                 with WORKSPACE.lock:
                     if not WORKSPACE.folder: raise ValueError('Load a folder before editing action plates')
@@ -12711,9 +12743,9 @@ class Handler(BaseHTTPRequestHandler):
                     self._send_json(WORKSPACE._get_summary_unlocked())
             elif self.path == "/api/singleton_action_variants":
                 if body.get('singleton_mode') not in ('one', 'two'): raise ValueError('Invalid action wording')
-                self._send_json(WORKSPACE.set_pose_action_tags(body.get('images', []), body.get('option_id', ''), 'add', body.get('singleton_mode'), body.get('variant_choices'), True, inspect_clothing=bool(body.get('inspect_clothing', False))))
+                self._send_json(WORKSPACE.set_pose_action_tags(body.get('images', []), body.get('option_id', ''), 'add', body.get('singleton_mode'), body.get('variant_choices'), True, inspect_clothing=bool(body.get('inspect_clothing', False)), inspect_body_parts=bool(body.get('inspect_body_parts', False))))
             elif self.path == "/api/pose_action_tag":
-                self._send_json(WORKSPACE.set_pose_action_tags(body.get("images", []), body.get("option_id", ""), body.get("operation", "add"), body.get('singleton_mode'), body.get('variant_choices'), clothing_item=body.get('clothing_item'), search_preview=body.get('search_preview', False), search_expected=body.get('search_expected')))
+                self._send_json(WORKSPACE.set_pose_action_tags(body.get("images", []), body.get("option_id", ""), body.get("operation", "add"), body.get('singleton_mode'), body.get('variant_choices'), clothing_item=body.get('clothing_item'), search_preview=body.get('search_preview', False), search_expected=body.get('search_expected'), body_part=body.get('body_part')))
             elif self.path == "/api/pose_action_batch":
                 self._send_json(WORKSPACE.set_pose_action_batch(body.get("images", []), body.get("option_id", "")))
             elif self.path == "/api/group_male_positions":
