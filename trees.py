@@ -789,7 +789,7 @@ def build_leg_pair_buckets(options: List[Dict[str, Any]]) -> List[Dict[str, Any]
 
 def _build_hip_up_leg_visibility_node(state: Dict[str, Any]) -> Dict[str, Any]:
     return {"id": "hip_up_leg_visibility", "title": "Hip-up framing — Are the legs visible?",
-            "prompt": "Are any thigh or leg contours visible? Knees and feet are not assumed visible. Mark any separately hidden thigh in the next cutoff or occlusion step.",
+            "prompt": "Are any thigh or leg contours visible? Knees and feet are not assumed visible.",
             "options": [
                 {"id": "hip_up_legs_visible", "label": "Yes — legs or upper thighs visible",
                  "updates": {"hip_up_legs_visible": True}},
@@ -1382,7 +1382,7 @@ def _build_secondary_crop_and_occlusion_node(state: Dict[str, Any]) -> Dict[str,
     mixed = state.get("primary_framing") == "Mixed crop"
     return {"id": "secondary_crop", "title": "Phase 1.2 — Secondary Cutoff & Occlusion",
             "prompt": ("Optional: choose no secondary cutoff to leave the crop as Mixed crop, pick a quick detail, or choose anatomy for more options."
-                       if mixed else "Choose the affected anatomy. Details and the cause come next; you can add more than one."),
+                       if mixed else "Choose the affected anatomy. You can add more than one."),
             "options": _secondary_region_options(0, state, True)}
 
 
@@ -3108,7 +3108,7 @@ def _build_torso_pitch_node(state: Dict[str, Any]) -> Dict[str, Any]:
             },
             {
                 "id": "upright_leaning_side_support",
-                "label": "Upright, leaning to the side with support (Choose visible hand support next, or leave support unspecified)",
+                "label": "Upright, leaning to the side with support (choose hand support, or leave it unspecified)",
                 "legacy_torso_pitch": True,
                 "updates": {"torso_base_pitch": "Upright, leaning to the side with support"},
             },
@@ -3120,7 +3120,7 @@ def _build_torso_pitch_node(state: Dict[str, Any]) -> Dict[str, Any]:
             },
             {
                 "id": "pitched_side_support",
-                "label": "Pitched to the side with support (Choose visible hand support next, or leave support unspecified)",
+                "label": "Pitched to the side with support (choose hand support, or leave it unspecified)",
                 "legacy_torso_pitch": True,
                 "updates": {"torso_base_pitch": "Pitched to the side with support"},
             },
@@ -3253,7 +3253,7 @@ def _build_torso_pitch_sideways_pair_tier_node(state: dict) -> dict:
     return {
         "id": "torso_pitch_sideways_pair_tier",
         "title": "Torso Pitch Pair Choice",
-        "prompt": f"Sort the {base or 'paired'} torso orientation first; sideways sorting comes next:",
+        "prompt": f"Sort the {base or 'paired'} torso orientation:",
         "options": options,
     }
 
@@ -3288,7 +3288,7 @@ def _build_torso_pitch_pair_sagittal_lean_degree_node(state: dict) -> dict:
     return {
         "id": "torso_pitch_pair_sagittal_lean_degree",
         "title": "Forward / Backward Lean Degree",
-        "prompt": f"How far is the torso leaning {direction}? The sideways axis will be sorted next:",
+        "prompt": f"How far is the torso leaning {direction}?",
         "options": options,
     }
 
@@ -3640,6 +3640,7 @@ def _build_torso_support_type_node(state: Dict[str, Any]) -> Dict[str, Any]:
         "torso_support_arm_part": "",
         "torso_support_arm_target": "",
         "torso_support_arm_target_text": "",
+        "torso_support_arm_bent": False,
     }
     options = [
         {
@@ -3721,6 +3722,7 @@ def _build_torso_support_arm_count_node(state: Dict[str, Any]) -> Dict[str, Any]
         "torso_support_arm_part": "",
         "torso_support_arm_target": "",
         "torso_support_arm_target_text": "",
+        "torso_support_arm_bent": False,
     }
     options = [
         {
@@ -3798,6 +3800,9 @@ def _build_torso_support_arm_part_node(state: Dict[str, Any]) -> Dict[str, Any]:
         "title": "Arm Support — Bracing Contact",
         "prompt": "Select the anatomical contact point bearing weight:",
         "options": options,
+        "modifiers": [{"id": "torso_support_arm_bent",
+                       "label": "Supporting arm(s) bent at the elbow (leave unchecked if straight)",
+                       "description": "Tick when the weight-bearing arm or arms are bent; unchecked means straight."}],
     }
 
 
@@ -3813,7 +3818,7 @@ def _build_torso_support_arm_target_category_node(state: Dict[str, Any]) -> Dict
     return {
         "id": "torso_support_arm_target_category",
         "title": "Arm Support — Placement Category",
-        "prompt": "Where is the supporting arm placed? Choose a category; the next page shows the specific targets:",
+        "prompt": "Where is the supporting arm placed?",
         "options": [
             {"id": "arm_target_group_position", "label": "Behind, in front, or to the side", "updates": {"torso_support_arm_target_category": "position"}},
             {"id": "arm_target_group_ground_body", "label": "Ground or body contact", "updates": {"torso_support_arm_target_category": "ground_body"}},
@@ -3908,7 +3913,11 @@ def _torso_support_clause(state: Dict[str, Any]) -> str:
             phrase = str(state.get("torso_support_arm_target_text", "")).strip()
         if not phrase:
             return ""
-        return _torso_arm_brace_prefix(count, part) + phrase
+        clause = _torso_arm_brace_prefix(count, part) + phrase
+        if state.get("torso_support_arm_bent"):
+            clause += (" and both supporting arms are bent at the elbows" if count == "both"
+                       else " and the supporting arm is bent at the elbow")
+        return clause
     return ""
 
 
@@ -4761,7 +4770,7 @@ def _build_secondary_figure_node(state: Dict[str, Any]) -> Dict[str, Any]:
             },
             {
                 "id": "rule_b_custom",
-                "label": "Rule B — Contrasting secondary figure (Select posture adjective, spatial slot, and attachment zone next)",
+                "label": "Rule B — Contrasting secondary figure (Select posture adjective, spatial slot, and attachment zone)",
                 "updates": {
                     "secondary_figure_mode": "rule_b",
                 },
@@ -5275,9 +5284,9 @@ def _build_standing_archetype_node(state: Dict[str, Any]) -> Dict[str, Any]:
         _standing_l_split_option(),
         {
             "id": "standing_leg_lift",
-            "label": ("Standing in a leg-lift pose (choose a raised or raised-high thigh next)"
+            "label": ("Standing in a leg-lift pose (choose a raised or raised-high thigh)"
                       if state.get("secondary_crop") == "lower_legs_cropped"
-                      else "Standing in a foot-lift or leg-lift pose (choose foot, shin, or thigh lift next)"),
+                      else "Standing in a foot-lift or leg-lift pose (choose foot, shin, or thigh lift)"),
             "updates": {
                 "pose_archetype": "standing_leg_lift",
                 "standing_mode": "leg_lift",
@@ -5386,7 +5395,7 @@ def _build_standing_archetype_node(state: Dict[str, Any]) -> Dict[str, Any]:
     if _standing_cross_uses_thigh_module(state):
         options.append({
             "id": "standing_thigh_up_thighs_crossed",
-            "label": "Standing in a thigh-cross pose (lower legs cropped; choose the crossed thigh next)",
+            "label": "Standing in a thigh-cross pose (lower legs cropped; choose the crossed thigh)",
             "updates": {"pose_archetype": "standing_thighs_crossed", "standing_mode": "thigh_up_crossed",
                         "standing_hip_cock": False},
         })
@@ -6339,7 +6348,7 @@ def _build_standing_leg_details_node(state: Dict[str, Any]) -> Dict[str, Any]:
                 if opt["id"].startswith(("r4_cross_step_", "r4_high_scissor_", "r4_low_cross_")):
                     opt["legacy_cropped_cross"] = True
             options.insert(0, {"id": "choose_module_standing_thigh_up_thighs_crossed",
-                "label": "Thigh-cross pose (lower legs cropped; choose crossed thigh next)",
+                "label": "Thigh-cross pose (lower legs cropped; choose crossed thigh)",
                 "updates": {"pose_archetype": "standing_thighs_crossed", "standing_mode": "thigh_up_crossed",
                             "standing_hip_cock": False, "crossed_legs_modifier": "", "standing_trailing_leg_clause": "",
                             "_standing_module_next": "standing_leg_details"}})
@@ -6448,7 +6457,7 @@ def _build_standing_leg_details_node(state: Dict[str, Any]) -> Dict[str, Any]:
                   else "Phase 2 (Standing) — LEG CONFIGURATION Mechanics"),
         "prompt": ("Choose the sideways raise relative to the pelvis: 90° is at hip level. Torso tilt and both knee bends are chosen separately." if mode == "standing_l_split" else
                    "Choose the raised leg position. Torso tilt and both knee bends are chosen separately." if mode == "standing_split" else
-                   ("Choose a foot, shin, or thigh lift and its height; select the lifted leg on the next page."
+                   ("Choose a foot, shin, or thigh lift and its height; select the lifted leg."
                     if vis["shins_visible"] and state.get("secondary_crop") != "lower_legs_cropped"
                     else "Choose the thigh lift height and select the lifted leg on the split button.")
                    if mode in ("leg_lift", "knee_lift")
@@ -6596,7 +6605,7 @@ def _build_generic_standing_width_node(state: Dict[str, Any]) -> Dict[str, Any]:
                ("moderate", "The legs are spread moderately apart"),
                ("wide", "The legs are spread wide apart")]
     return {"id": "standing_generic_width", "title": "Standing — Leg Spread",
-            "prompt": "Choose how far apart the legs are spread; other leg details come next.",
+            "prompt": "Choose how far apart the legs are spread.",
             "options": [{"id": "__silent_default__", "label": "Spread apart — degree unspecified",
                          "updates": {"standing_generic_spread": "", "standing_leg_clause": "The legs are spread apart"}}]
                        + [{"id": "generic_width_" + key, "label": label,
@@ -6628,7 +6637,7 @@ def _build_generic_standing_detail_node(state: Dict[str, Any]) -> Dict[str, Any]
         if thigh_visible:
             choices.append(("generic_detail_backward", "One thigh shifted backward", "backward"))
     node = {"id": "standing_generic_detail", "title": "Standing — Additional Leg Detail",
-            "prompt": "Choose an additional leg detail, or leave it unspecified. Select the side and any shift degree afterwards.",
+            "prompt": "Choose an additional leg detail, or leave it unspecified.",
             "options": [{"id": oid, "label": label,
                          "updates": {"standing_generic_detail": value, "standing_generic_side": "",
                                      "standing_generic_shift_degree": "", "standing_generic_bend_degree": "", "standing_flush_knee_bend": "",
@@ -6696,7 +6705,7 @@ def _build_flush_wall_knee_node(state: Dict[str, Any]) -> Dict[str, Any]:
 
 def _build_generic_standing_shift_node(state: Dict[str, Any]) -> Dict[str, Any]:
     return {"id": "standing_generic_shift", "title": "Standing — Outward Leg Shift",
-            "prompt": "Choose how far the leg is shifted outward; choose its side next.",
+            "prompt": "Choose how far the leg is shifted outward.",
             "options": [{"id": "__silent_default__", "label": "Outward — degree unspecified",
                          "updates": {"standing_generic_shift_degree": "", "standing_generic_side": ""}}]
                        + [{"id": "generic_shift_" + key, "label": label,
@@ -6711,7 +6720,7 @@ def _build_generic_standing_bend_node(state: Dict[str, Any]) -> Dict[str, Any]:
                ("generic_bend_moderate", "Moderately bent", "moderately"),
                ("generic_bend_sharp", "Sharply bent", "sharply"))
     return {"id": "standing_generic_bend", "title": "Standing — One-Leg Knee Bend",
-            "prompt": "Choose the visible knee bend; choose the affected leg next. Thigh direction and foot angle are independent.",
+            "prompt": "Choose the visible knee bend. Thigh direction and foot angle are independent.",
             "options": [{"id": oid, "label": label,
                          "updates": {"standing_generic_bend_degree": degree, "standing_generic_side": ""}}
                         for oid, label, degree in choices]}
@@ -7271,7 +7280,7 @@ def _build_standing_stagger_node(state: Dict[str, Any]) -> Dict[str, Any]:
         choices.append({"id": "stagger_" + tier, "label": label.capitalize(),
                         "updates": {"standing_stagger_tier": tier, "standing_stagger_side": ""}})
     return {"id": "standing_stagger", "title": "Standing — Front-to-Back Stagger",
-            "prompt": "Choose the front-to-back separation independently of lateral width; select the forward leg next.",
+            "prompt": "Choose the front-to-back separation independently of lateral width.",
             "options": choices}
 
 
@@ -7430,7 +7439,6 @@ def _build_standing_distal_orientation_node(state: Dict[str, Any]) -> Dict[str, 
     lift_choices = _standing_foot_lift_choices(state)
     if lift_choices:
         node["foot_lift_choices"] = lift_choices
-        node["prompt"] += " Optionally choose a lifted foot before sorting direction and toe support."
     return node
 
 
@@ -8253,7 +8261,7 @@ def _build_crouching_archetype_node(state: Dict[str, Any]) -> Dict[str, Any]:
             },
             {
                 "id": "crouching_glute_shelf",
-                "label": "Crouching in a glute-shelf pose (rear / angled-rear squat; choose visible leg details next)",
+                "label": "Crouching in a glute-shelf pose (rear / angled-rear squat; choose visible leg details)",
                 "updates": {
                     "pose_archetype": "crouching_glute_shelf",
                     "crouch_mode": "glute_shelf",
@@ -8262,13 +8270,13 @@ def _build_crouching_archetype_node(state: Dict[str, Any]) -> Dict[str, Any]:
             },
             {
                 "id": "crouching_over_lower_figure",
-                "label": "Crouching over a lower figure (no contact implied; choose the squat geometry next)",
+                "label": "Crouching over a lower figure (no contact implied; choose the squat geometry)",
                 "updates": {"pose_archetype": "crouching_base", "crouch_mode": "all_squat_geometries",
                             "crouch_rear_brace_clause": "", "crouch_figure_relation": "over"},
             },
             {
                 "id": "crouching_straddling_lower_figure",
-                "label": "Crouching while straddling a lower figure (figure between the legs; choose the squat geometry next)",
+                "label": "Crouching while straddling a lower figure (figure between the legs; choose the squat geometry)",
                 "updates": {"pose_archetype": "crouching_base", "crouch_mode": "all_squat_geometries",
                             "crouch_rear_brace_clause": "", "crouch_figure_relation": "straddling"},
             },
@@ -9354,7 +9362,7 @@ def _build_sitting_archetype_node(state: dict) -> dict:
 
     options = [
         _ledge_sit_archetype_option(),
-        {"id": "sit_straddling", "label": "Straddling a prop or figure (choose the support next)",
+        {"id": "sit_straddling", "label": "Straddling a prop or figure (choose the support)",
          "updates": {"pose_archetype": "sitting_straddling", "secondary_figure_embedded_in_root": False}},
     ]
 
@@ -9445,7 +9453,7 @@ def _build_sitting_archetype_node(state: dict) -> dict:
     # Collapsed Rear-Braced Sitting (hand / arm / elbow bracing + optional knee-pop downstream)
     options.append({
         "id": "sit_rear_braced",
-        "label": "Sitting, leaning backward — rear-braced sit (choose hand, arm, or elbow brace and optional knee-pop next)",
+        "label": "Sitting, leaning backward — rear-braced sit (choose a hand, arm, or elbow brace and optional knee-pop)",
         "updates": {
             "pose_archetype": "sitting_rear_braced",
             "sitting_base_text": "Sitting, leaning backward",
@@ -9488,7 +9496,7 @@ def _build_sitting_archetype_node(state: dict) -> dict:
     options.extend([
         {
             "id": "sit_thigh_lift",
-            "label": "Sitting in a thigh-lift pose (one or both thighs raised above surface with knees bent; choose recline next)",
+            "label": "Sitting in a thigh-lift pose (one or both thighs raised above surface with knees bent; choose a recline)",
             "updates": {
                 "pose_archetype": "sitting_thigh_lift",
                 "sitting_base_text": "Sitting in a thigh-lift pose",
@@ -9504,7 +9512,7 @@ def _build_sitting_archetype_node(state: dict) -> dict:
         },
         {
             "id": "sit_leg_lift",
-            "label": "Sitting in a shin-lift pose (one or both shins raised from level thighs; choose recline next)",
+            "label": "Sitting in a shin-lift pose (one or both shins raised from level thighs; choose a recline)",
             "updates": {
                 "pose_archetype": "sitting_leg_lift",
                 "sitting_base_text": "Sitting in a shin-lift pose",
@@ -9520,7 +9528,7 @@ def _build_sitting_archetype_node(state: dict) -> dict:
         },
         {
             "id": "sit_spread",
-            "label": "Sitting in a spread pose (legs spread wide or fully apart — ~110°–180° to pelvis, with or without thigh cropping; choose recline next)",
+            "label": "Sitting in a spread pose (legs spread wide or fully apart — ~110°–180° to pelvis, with or without thigh cropping; choose a recline)",
             "updates": {
                 "pose_archetype": "sitting_spread",
                 "sitting_base_text": "Sitting in a spread pose",
@@ -9537,7 +9545,7 @@ def _build_sitting_archetype_node(state: dict) -> dict:
         },
         {
             "id": "sit_splay_sit",
-            "label": "Sitting in a splay-sit pose (sitting normally with lower legs diverging — symmetrical or asymmetrical splay-sit; choose recline next)",
+            "label": "Sitting in a splay-sit pose (sitting normally with lower legs diverging — symmetrical or asymmetrical splay-sit; choose a recline)",
             "updates": {
                 "pose_archetype": "sitting_splay_sit",
                 "sitting_base_text": "Sitting in a splay-sit pose",
@@ -9557,7 +9565,7 @@ def _build_sitting_archetype_node(state: dict) -> dict:
         *([
             {
                 "id": "sit_m_spread",
-                "label": "Sitting in an M-spread pose [in high heels] (both thighs angled upward and spread apart/wide/fully apart with bent knees and planted/vertical shins; choose recline next)",
+                "label": "Sitting in an M-spread pose [in high heels] (both thighs angled upward and spread apart/wide/fully apart with bent knees and planted/vertical shins; choose a recline)",
                 "updates": {
                     "pose_archetype": "sitting_m_spread",
                     "sitting_base_text": "Sitting in an M-spread pose",
@@ -9576,7 +9584,7 @@ def _build_sitting_archetype_node(state: dict) -> dict:
         ] if (vis["knees_visible"] and vis["shins_visible"]) else []),
         {
             "id": "sit_hip_sit",
-            "label": "Sitting in a hip-sit pose (sitting upright on the side of one thigh/hip with little or no tucking; choose recline next)",
+            "label": "Sitting in a hip-sit pose (sitting upright on the side of one thigh/hip with little or no tucking; choose a recline)",
             "updates": {
                 "pose_archetype": "sitting_hip_sit",
                 "sitting_base_text": "Sitting in a hip-sit pose",
@@ -9600,7 +9608,7 @@ def _build_sitting_archetype_node(state: dict) -> dict:
         },
         {
             "id": "sit_l_tuck",
-            "label": "Sitting in an L-tuck pose (hips on side, thighs perpendicular or drawn up; choose recline next)",
+            "label": "Sitting in an L-tuck pose (hips on side, thighs perpendicular or drawn up; choose a recline)",
             "updates": {
                 "pose_archetype": "sitting_l_tuck",
                 "sitting_base_text": "Sitting in an L-tuck pose",
@@ -9618,7 +9626,7 @@ def _build_sitting_archetype_node(state: dict) -> dict:
         },
         {
             "id": "sit_half_tuck",
-            "label": "Sitting in a half-tuck pose (upper leg extended, lower leg bent/folded; choose recline next)",
+            "label": "Sitting in a half-tuck pose (upper leg extended, lower leg bent/folded; choose a recline)",
             "updates": {
                 "pose_archetype": "sitting_half_tuck",
                 "sitting_base_text": "Sitting in a half-tuck pose",
@@ -9636,7 +9644,7 @@ def _build_sitting_archetype_node(state: dict) -> dict:
         },
         {
             "id": "sit_butterfly",
-            "label": "Sitting in a butterfly pose (bilateral abduct + knee bend + soles facing each other; choose recline next)",
+            "label": "Sitting in a butterfly pose (bilateral abduct + knee bend + soles facing each other; choose a recline)",
             "updates": {
                 "pose_archetype": "sitting_butterfly",
                 "sitting_base_text": "Sitting in a butterfly pose",
@@ -9654,7 +9662,7 @@ def _build_sitting_archetype_node(state: dict) -> dict:
         },
         {
             "id": "sit_tilted_v",
-            "label": "Sitting in a tilted V pose (one leg/thigh angled upward, other leg/thigh level and angled outward — with or without cropping; choose recline next)",
+            "label": "Sitting in a tilted V pose (one leg/thigh angled upward, other leg/thigh level and angled outward — with or without cropping; choose a recline)",
             "updates": {
                 "pose_archetype": "sitting_tilted_v",
                 "sitting_base_text": "Sitting in a tilted V pose",
@@ -9678,7 +9686,7 @@ def _build_sitting_archetype_node(state: dict) -> dict:
         },
         {
             "id": "sit_straddle_sit",
-            "label": "Sitting in a straddle-sit pose (legs spread in a straddle-sit, tightly folded along the ground; choose recline next)",
+            "label": "Sitting in a straddle-sit pose (legs spread in a straddle-sit, tightly folded along the ground; choose a recline)",
             "updates": {
                 "pose_archetype": "sitting_straddle_sit",
                 "sitting_base_text": "Sitting in a straddle-sit pose",
@@ -9696,7 +9704,7 @@ def _build_sitting_archetype_node(state: dict) -> dict:
         },
         {
             "id": "sit_side_tuck",
-            "label": "Sitting in a side-tuck pose (both legs tucked to the side on one hip; choose recline next)",
+            "label": "Sitting in a side-tuck pose (both legs tucked to the side on one hip; choose a recline)",
             "updates": {
                 "pose_archetype": "sitting_side_tuck",
                 "sitting_base_text": "Sitting in a side-tuck pose",
@@ -10250,7 +10258,7 @@ def _build_sitting_crossed_module_node(state: dict) -> dict:
     return {
         "id": "sitting_crossed_module",
         "title": "Seated Crossed Legs — Pose Module",
-        "prompt": "Choose the seated crossed-leg pose module (recline is chosen in the next step):",
+        "prompt": "Choose the seated crossed-leg pose module (choose a recline):",
         "options": [
             {
                 "id": "__silent_default__",
@@ -10265,7 +10273,7 @@ def _build_sitting_crossed_module_node(state: dict) -> dict:
             },
             {
                 "id": "standard_cross",
-                "label": "Standard cross ('Sitting … in a standard cross pose' — choose recline next)",
+                "label": "Standard cross ('Sitting … in a standard cross pose' — choose a recline)",
                 "updates": {
                     "sitting_crossed_module": "standard cross",
                     "sitting_crossed_recline_flow": True,
@@ -10273,7 +10281,7 @@ def _build_sitting_crossed_module_node(state: dict) -> dict:
             },
             {
                 "id": "low_sit_cross",
-                "label": "Low-sit cross ('Sitting … in a low-sit cross pose' — shallow hip-to-foot drop / ultra-low seat cross; choose recline next)",
+                "label": "Low-sit cross ('Sitting … in a low-sit cross pose' — shallow hip-to-foot drop / ultra-low seat cross; choose a recline)",
                 "updates": {
                     "sitting_crossed_module": "low-sit cross",
                     "sitting_crossed_recline_flow": True,
@@ -10281,7 +10289,7 @@ def _build_sitting_crossed_module_node(state: dict) -> dict:
             },
             {
                 "id": "tilted_hip_cross",
-                "label": "Tilted hip cross ('Sitting … in a tilted hip cross pose' — choose recline next)",
+                "label": "Tilted hip cross ('Sitting … in a tilted hip cross pose' — choose a recline)",
                 "updates": {
                     "sitting_crossed_module": "tilted hip cross",
                     "sitting_crossed_recline_flow": True,
@@ -10289,7 +10297,7 @@ def _build_sitting_crossed_module_node(state: dict) -> dict:
             },
             {
                 "id": "edge_sit_cross",
-                "label": "Edge sit cross ('Sitting … in an edge sit cross pose' — choose recline next)",
+                "label": "Edge sit cross ('Sitting … in an edge sit cross pose' — choose a recline)",
                 "updates": {
                     "sitting_crossed_module": "edge sit cross",
                     "sitting_crossed_recline_flow": True,
@@ -10297,7 +10305,7 @@ def _build_sitting_crossed_module_node(state: dict) -> dict:
             },
             {
                 "id": "leg_hook_cross",
-                "label": "Leg-hook cross ('Sitting … in a leg-hook cross pose' — crossed leg hooked over armrest / edge; choose recline next)",
+                "label": "Leg-hook cross ('Sitting … in a leg-hook cross pose' — crossed leg hooked over armrest / edge; choose a recline)",
                 "updates": {
                     "sitting_crossed_module": "leg-hook cross",
                     "sitting_crossed_recline_flow": True,
@@ -10305,7 +10313,7 @@ def _build_sitting_crossed_module_node(state: dict) -> dict:
             },
             {
                 "id": "under_thigh_cross",
-                "label": "Under-thigh cross ('Sitting … in an under-thigh cross pose' — underside of thigh exposed to camera; choose recline next)",
+                "label": "Under-thigh cross ('Sitting … in an under-thigh cross pose' — underside of thigh exposed to camera; choose a recline)",
                 "updates": {
                     "sitting_crossed_module": "under-thigh cross",
                     "sitting_crossed_under_thigh": False,
@@ -10315,7 +10323,7 @@ def _build_sitting_crossed_module_node(state: dict) -> dict:
             # Legacy IDs preserved for saved workspaces
             {
                 "id": "raised_thigh_cross",
-                "label": "Under-thigh cross ('Sitting … in an under-thigh cross pose' — underside of thigh exposed to camera; choose recline next)",
+                "label": "Under-thigh cross ('Sitting … in an under-thigh cross pose' — underside of thigh exposed to camera; choose a recline)",
                 "legacy_sitting_crossed": True,
                 "updates": {
                     "sitting_crossed_module": "under-thigh cross",
@@ -11068,7 +11076,7 @@ def _build_sitting_lift_count_node(state: dict) -> dict:
         },
         {
             "id": "lift_single",
-            "label": f"One {noun_sg} raised — choose side next",
+            "label": f"One {noun_sg} raised — choose a side",
             "updates": {"sitting_lift_count": "single", "sitting_side_hip_stack": False,
                         "sitting_stagger_tier": "", "sitting_stagger_side": ""},
         },
@@ -13603,7 +13611,7 @@ def _build_sitting_stagger_node(state: dict) -> dict:
     return {
         "id": "sitting_stagger",
         "title": "Shin-Lift — Double or Staggered" if shin_lift else "Sitting — Front-to-Back Stagger",
-        "prompt": "Are the two raised shins level with each other or staggered front-to-back?" if shin_lift else "Choose the front-to-back separation independently of lateral foot placement; select the forward leg next.",
+        "prompt": "Are the two raised shins level with each other or staggered front-to-back?" if shin_lift else "Choose the front-to-back separation independently of lateral foot placement.",
         "options": choices,
     }
 
@@ -13756,7 +13764,7 @@ def _build_sitting_foot_stance_node(state: dict) -> dict:
                 },
                 {
                     "id": "sit_feet_crossed_shins",
-                    "label": "Crossed at the shins (', [tier] crossed at the shins' — leg description only; choose cross tier & over-shin next)",
+                    "label": "Crossed at the shins (', [tier] crossed at the shins' — leg description only; choose cross tier and over-shin)",
                     "updates": {"sitting_foot_stance": "crossed_shins", "sitting_lower_cross_tier": ""},
                 },
             ],
@@ -13799,19 +13807,19 @@ def _build_sitting_foot_stance_node(state: dict) -> dict:
         },
         {
             "id": "sit_feet_stagger_slight",
-            "label": "Feet slightly staggered (choose forward foot next)",
+            "label": "Feet slightly staggered (choose the forward foot)",
             "updates": {"sitting_foot_stance": "stagger_slight", "sitting_lower_cross_tier": ""},
             "legacy_sitting_foot_stagger": True,
         },
         {
             "id": "sit_feet_stagger",
-            "label": "Feet staggered (choose forward foot next)",
+            "label": "Feet staggered (choose the forward foot)",
             "updates": {"sitting_foot_stance": "stagger", "sitting_lower_cross_tier": ""},
             "legacy_sitting_foot_stagger": True,
         },
         {
             "id": "sit_feet_stagger_wide",
-            "label": "Feet widely staggered (choose forward foot next)",
+            "label": "Feet widely staggered (choose the forward foot)",
             "updates": {"sitting_foot_stance": "stagger_wide", "sitting_lower_cross_tier": ""},
             "legacy_sitting_foot_stagger": True,
         },
@@ -13819,12 +13827,12 @@ def _build_sitting_foot_stance_node(state: dict) -> dict:
     if shin_cross_ok:
         options.append({
             "id": "sit_feet_crossed_shins",
-            "label": "Crossed at the shins (', [tier] crossed at the shins' — leg description only; choose cross tier & over-shin next)",
+            "label": "Crossed at the shins (', [tier] crossed at the shins' — leg description only; choose cross tier and over-shin)",
             "updates": {"sitting_foot_stance": "crossed_shins", "sitting_lower_cross_tier": ""},
         })
     options.append({
         "id": "sit_feet_crossed_ankles",
-        "label": "Crossed at the ankles (', [tier] crossed at the ankles' — leg description only; choose cross tier & over-ankle next)",
+        "label": "Crossed at the ankles (', [tier] crossed at the ankles' — leg description only; choose cross tier and over-ankle)",
         "updates": {"sitting_foot_stance": "crossed_ankles", "sitting_lower_cross_tier": ""},
     })
     return {

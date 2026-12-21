@@ -1888,8 +1888,6 @@ def _build_tab_node_raw(tab: str, node_id: str, state: dict) -> dict:
             elif bucket.get("id") != "__silent_default__":
                 bucket.pop("leg_side", None)
                 bucket["pose_class"] = _pose_bucket_class(bucket.get("id", ""), state)
-        if node_id != "sitting_splay_pattern":
-            node["prompt"] = node.get("prompt", "") + " Choose the pose or tier first; select its leg on the next page."
     # Hip-cock is selected later with the pelvis, not as a second version of
     # an otherwise identical standing geometry. Keep historical IDs in the
     # raw options for saved paths and API compatibility.
@@ -3964,6 +3962,33 @@ class Workspace:
                         rec["state"].pop("torso_bent_laterally", None)
                 self._save_unlocked()
             return self._get_summary_unlocked()
+    def set_torso_support_arm_bent(self, images: list[str], enabled: bool, editing: bool = False) -> dict:
+        if not isinstance(enabled, bool) or not isinstance(editing, bool) or not isinstance(images, list) or not images:
+            raise ValueError("Invalid arm-support modifier request")
+        with self.lock:
+            if editing and len(images) != 1:
+                raise ValueError("Edit one image at a time")
+            records = []
+            for img in dict.fromkeys(images):
+                rec = self.data.get(img)
+                if not rec or rec["state"].get("group_mode") or rec.get("reviews"):
+                    raise ValueError("Finish the affected review before changing this arm-support modifier")
+                if editing:
+                    if not any(choice.get("node_id") == "torso_support_arm_part" for choice in _choice_path(rec, "pose")):
+                        raise ValueError("This arm-support choice is not available for editing")
+                elif rec.get("pose_node_id") != "torso_support_arm_part":
+                    raise ValueError("Images must be at the arm-support bracing-contact step")
+                records.append(rec)
+            if any(bool(rec["state"].get("torso_support_arm_bent")) != enabled for rec in records):
+                self._push_history_unlocked()
+                for rec in records:
+                    if enabled:
+                        rec["state"]["torso_support_arm_bent"] = True
+                    else:
+                        rec["state"].pop("torso_support_arm_bent", None)
+                self._save_unlocked()
+            return self._get_summary_unlocked()
+
     def set_pelvis_side_sway(self, images: list[str], enabled: bool, editing: bool = False) -> dict:
         """Set an independent pose modifier without choosing or advancing pelvis."""
         if not isinstance(enabled, bool) or not isinstance(editing, bool) or not isinstance(images, list):
@@ -8952,7 +8977,11 @@ function announceNodePrompt(nodeId, prompt) {
   if (!nodeSpeechEnabled || !prompt || !('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) return;
   // Speak words only: punctuation can introduce awkward pauses in browser voices.
   // Replace all Unicode punctuation (slashes, commas, colons, dashes, etc.) with spaces.
-  const spokenPrompt = prompt.replace(/\p{P}/gu, ' ').replace(/\s+/g, ' ').trim();
+  const spokenPrompt = prompt
+    .split(/(?<=[.!?])\s+|;\s*/)
+    .filter(part => !/\b(next|afterwards|later|following)\b/i.test(part))
+    .join(' ')
+    .replace(/\p{P}/gu, ' ').replace(/\s+/g, ' ').trim();
   const key = `${state.tab}:${nodeId}:${editMode ? 'edit' : 'normal'}:${spokenPrompt}`;
   if (key === lastSpokenNodeKey) return;
   lastSpokenNodeKey = key;
@@ -10764,7 +10793,7 @@ async function renderBuckets() {
       state.items[img]?.state?.[modifier.id] !== false : !!state.items[img]?.state?.[modifier.id]);
     const enabled = modifierStates.length > 0 && modifierStates.every(Boolean);
     const mixed = modifierStates.some(Boolean) && !enabled;
-    const isCheckbox = ["head_tilted", "standing_wall_braced", "knee_up_knees_visible", "pose_dance", "pose_locomotion", "sitting_quarantined", "sitting_crossed_under_thigh", "sitting_hip_sit_edge", "torso_bent_laterally"].includes(modifier.id);
+    const isCheckbox = ["head_tilted", "standing_wall_braced", "knee_up_knees_visible", "pose_dance", "pose_locomotion", "sitting_quarantined", "sitting_crossed_under_thigh", "sitting_hip_sit_edge", "torso_bent_laterally", "torso_support_arm_bent"].includes(modifier.id);
     button.setAttribute(isCheckbox ? "aria-checked" : "aria-pressed", mixed ? "mixed" : String(enabled));
     button.disabled = modifierStates.length === 0 || (!!editMode && modifier.id === "sitting_quarantined");
     if (modifier.id === "sitting_quarantined") {
@@ -10774,7 +10803,7 @@ async function renderBuckets() {
         : "Select misplaced images (or drag onto this button) to quarantine them.";
     } else {
       const stableShoulderToggle = modifier.id === "head_tilted";
-      button.firstChild.textContent = stableShoulderToggle || ["knee_up_knees_visible", "pose_dance", "pose_locomotion", "sitting_crossed_under_thigh", "sitting_hip_sit_edge", "torso_bent_laterally"].includes(modifier.id) ? modifier.label :
+      button.firstChild.textContent = stableShoulderToggle || ["knee_up_knees_visible", "pose_dance", "pose_locomotion", "sitting_crossed_under_thigh", "sitting_hip_sit_edge", "torso_bent_laterally", "torso_support_arm_bent"].includes(modifier.id) ? modifier.label :
         `${modifier.label} — pose modifier (${mixed ? "Mixed" : enabled ? "On" : "Off"})`;
       button.querySelector(".modifier-note").textContent = stableShoulderToggle
         ? modifier.description + " Select images to toggle."
@@ -11566,7 +11595,7 @@ async function renderInlineNode(host,item,image,gen,blocked) {
     (!stagedPending.startsWith('seated_leg_tier__') && (stagedOrigin===item.node_id || (stagedOrigin && item.node_id===stagedParent && item.node_id.startsWith('seated_leg_tier__'))))) &&
     item.tab===(state.tab==='pose-actions'?'pose':state.tab);
   const values=()=>state.items[image]?.state || {};
-  const checkIds=['head_tilted','standing_wall_braced','knee_up_knees_visible','pose_dance','pose_locomotion','sitting_quarantined','sitting_crossed_under_thigh','sitting_hip_sit_edge','torso_bent_laterally'];
+  const checkIds=['head_tilted','standing_wall_braced','knee_up_knees_visible','pose_dance','pose_locomotion','sitting_quarantined','sitting_crossed_under_thigh','sitting_hip_sit_edge','torso_bent_laterally','torso_support_arm_bent'];
   function modifierButton(button,modifier) {
     if(!item.pending && modifier.id==='sitting_quarantined'){button.hidden=true;button.disabled=true;return;}
     if(modifier.id==='sitting_crossed_under_thigh' && item.node_id==='sitting_crossed_recline' && values().sitting_crossed_module==='under-thigh cross'){
@@ -11592,7 +11621,7 @@ async function renderInlineNode(host,item,image,gen,blocked) {
       return;
     }
     if(mod){
-      const endpoints={head_tilted:'/api/head_tilt',standing_wall_braced:'/api/standing_wall_braced',sitting_crossed_under_thigh:'/api/sitting_crossed_under_thigh',sitting_hip_sit_edge:'/api/sitting_hip_sit_edge',torso_bent_laterally:'/api/torso_bent_laterally',knee_up_knees_visible:'/api/knee_up_knees_visible',pose_dance:'/api/pose_motion',pose_locomotion:'/api/pose_motion',pelvis_side_sway:'/api/pelvis_side_sway',sitting_quarantined:'/api/sitting_quarantine'};
+      const endpoints={head_tilted:'/api/head_tilt',standing_wall_braced:'/api/standing_wall_braced',sitting_crossed_under_thigh:'/api/sitting_crossed_under_thigh',sitting_hip_sit_edge:'/api/sitting_hip_sit_edge',torso_bent_laterally:'/api/torso_bent_laterally',torso_support_arm_bent:'/api/torso_support_arm_bent',knee_up_knees_visible:'/api/knee_up_knees_visible',pose_dance:'/api/pose_motion',pose_locomotion:'/api/pose_motion',pelvis_side_sway:'/api/pelvis_side_sway',sitting_quarantined:'/api/sitting_quarantine'};
       const endpoint=endpoints[optionId];if(!endpoint) return;
       const enabled=optionId==='knee_up_knees_visible' ? values()[optionId]===false : !values()[optionId];
       return inlineRequest(item,image,endpoint,{images:[image],enabled,editing:!item.pending,key:optionId,node_id:item.node_id});
@@ -11976,7 +12005,7 @@ async function assignBucket(optionId, optionGroup = null, remove = false, surfac
     form.querySelector("input").focus();
     return;
   }
-  if (["pelvis_side_sway", "head_tilted", "standing_wall_braced", "sitting_crossed_under_thigh", "sitting_hip_sit_edge", "torso_bent_laterally", "knee_up_knees_visible", "pose_dance", "pose_locomotion", "sitting_quarantined"].includes(optionId)) {
+  if (["pelvis_side_sway", "head_tilted", "standing_wall_braced", "sitting_crossed_under_thigh", "sitting_hip_sit_edge", "torso_bent_laterally", "torso_support_arm_bent", "knee_up_knees_visible", "pose_dance", "pose_locomotion", "sitting_quarantined"].includes(optionId)) {
     if (modifierPending) return;
     const editing = !!editMode;
     const images = editing ? [editMode.image] : Array.from(state.selected);
@@ -11991,6 +12020,7 @@ async function assignBucket(optionId, optionGroup = null, remove = false, surfac
         optionId === "sitting_crossed_under_thigh" ? "/api/sitting_crossed_under_thigh" :
         optionId === "sitting_hip_sit_edge" ? "/api/sitting_hip_sit_edge" :
         optionId === "torso_bent_laterally" ? "/api/torso_bent_laterally" :
+        optionId === "torso_support_arm_bent" ? "/api/torso_support_arm_bent" :
         optionId === "knee_up_knees_visible" ? "/api/knee_up_knees_visible" :
         optionId === "sitting_quarantined" ? "/api/sitting_quarantine" :
         ["pose_dance", "pose_locomotion"].includes(optionId) ? "/api/pose_motion" : "/api/pelvis_side_sway";
@@ -12713,6 +12743,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(WORKSPACE.set_sitting_quarantine(body.get("images", []), body.get("enabled")))
             elif self.path == "/api/torso_bent_laterally":
                 self._send_json(WORKSPACE.set_torso_bent_laterally(body.get("images", []), body.get("enabled"), bool(body.get("editing", False))))
+            elif self.path == "/api/torso_support_arm_bent":
+                self._send_json(WORKSPACE.set_torso_support_arm_bent(body.get("images", []), body.get("enabled"), bool(body.get("editing", False))))
             elif self.path == "/api/pelvis_side_sway":
                 self._send_json(WORKSPACE.set_pelvis_side_sway(body.get("images", []), body.get("enabled"), body.get("editing", False)))
             elif self.path == "/api/replace_staged_previous":
