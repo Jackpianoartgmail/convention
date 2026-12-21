@@ -527,7 +527,7 @@ def _crossed_shin_dir(bucket) -> str:
 
 def _torso_pitch_family(bucket) -> str:
     oid = bucket.get('id', '')
-    if oid in ('side_lean_moderate', 'side_lean_sharp'):
+    if oid in ('side_lean_moderate', 'side_lean_sharp', 'upright_side_lean_with_support', 'upright_side_lean'):
         return 'Sideways'
     if oid.startswith('upright'):
         return 'Upright'

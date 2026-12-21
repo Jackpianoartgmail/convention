@@ -1511,7 +1511,7 @@ def resolve_next_node_id_extended(current_node_id: Optional[str], state: dict) -
             return "torso_support_type"
         return "torso_slouch_arch"
     if current_node_id == "torso_side_support":
-        return "torso_slouch_arch"
+        return "torso_lean_degree" if state.get("torso_lean_pending") else "torso_slouch_arch"
     if current_node_id == "torso_recline_side_lean":
         return "torso_support_type" if trees._needs_torso_support_flow(state) else "torso_slouch_arch"
     if current_node_id == "torso_pitch_sideways_pair_tier":

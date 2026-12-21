@@ -3035,6 +3035,10 @@ def _build_torso_pitch_node(state: Dict[str, Any]) -> Dict[str, Any]:
                 "updates": {"torso_base_pitch": "Pitched downward"},
             },
             # Side-lean combinations apply only to vertical/diagonal base orientations.
+            {"id": "upright_side_lean_with_support", "label": "Leaning to the side with support",
+             "updates": {"torso_base_pitch": "Upright", "torso_lean_base": "Upright with support",
+                         "torso_lean_direction": "side", "torso_lean_pending": True,
+                         "torso_side_support_flow": True, "torso_side_support_target": ""}},
             {"id": "upright_side_lean", "label": "Upright and leaning to the side", "updates": {"torso_base_pitch": "Upright", "torso_lean_base": "Upright", "torso_lean_direction": "side", "torso_lean_pending": True}},
             {"id": "forward_side_lean", "label": "Forward and leaning to the side", "updates": {"torso_base_pitch": "Pitched forward", "torso_lean_base": "Pitched forward", "torso_lean_direction": "side", "torso_lean_pending": True}},
             {"id": "backward_side_lean", "label": "Backward and leaning to the side", "updates": {"torso_base_pitch": "Pitched backward", "torso_lean_base": "Pitched backward", "torso_lean_direction": "side", "torso_lean_pending": True}},
@@ -3088,7 +3092,7 @@ def _build_torso_pitch_node(state: Dict[str, Any]) -> Dict[str, Any]:
         option["updates"]["torso_lean_degree"] = ""
         option["updates"].setdefault("torso_lean_pending", False)
         option["updates"]["torso_pitch_support_flow"] = option["id"] in support_ids
-        option["updates"]["torso_side_support_flow"] = option["id"] in ("upright_leaning_side_support", "pitched_side_support")
+        option["updates"]["torso_side_support_flow"] = option["id"] in ("upright_leaning_side_support", "pitched_side_support", "upright_side_lean_with_support")
         option["updates"]["torso_side_support_target"] = ""
         option["updates"]["torso_sideways_pair_flow"] = False
         option["updates"]["torso_sideways_pair_base"] = ""
@@ -3308,8 +3312,14 @@ def _side_support_target_visible(state: Dict[str, Any], target: str) -> bool:
 
 
 def _needs_side_support_choice(state: Dict[str, Any]) -> bool:
+    pitch = state.get("torso_base_pitch", "")
+    legacy_side_support = pitch in ("Upright, leaning to the side with support", "Pitched to the side with support")
+    modern_side_support = (state.get("torso_lean_direction") == "side"
+                           and (state.get("torso_lean_pending")
+                                or (state.get("torso_lean_base", "").endswith(" with support")
+                                    and pitch.endswith(" with support"))))
     return (state.get("torso_side_support_flow") is True
-            and state.get("torso_base_pitch") in ("Upright, leaning to the side with support", "Pitched to the side with support")
+            and (legacy_side_support or modern_side_support)
             and _side_support_target_visible(state, "thigh"))
 
 
@@ -17809,7 +17819,7 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
             return "torso_support_type"
         return "torso_slouch_arch"
     if current_node_id == "torso_side_support":
-        return "torso_slouch_arch"
+        return "torso_lean_degree" if state.get("torso_lean_pending") else "torso_slouch_arch"
     if current_node_id == "torso_recline_side_lean":
         return "torso_support_type" if _needs_torso_support_flow(state) else "torso_slouch_arch"
 
