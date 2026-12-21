@@ -36,8 +36,10 @@ class TiltedVWorkflowTests(unittest.TestCase):
             with self.subTest(node=node_id):
                 node = trees.get_node(node_id, self.state())
                 self.assertTrue(node.get("prompt"))
-                for option in node["options"]:
-                    self.assertEqual(set(option.get("updates", {})), {key})
+                options = [o for o in node["options"] if not o.get("updates", {}).get(f"_silenced_{node_id}", False)]
+                for option in options:
+                    owned_updates = set(option.get("updates", {})) - {f"_silenced_{node_id}"}
+                    self.assertEqual(owned_updates, {key})
                     self.assertLessEqual(len(option["label"].split()), 4)
 
     def test_flow_separates_width_thigh_direction_shin_and_fold(self):
@@ -110,8 +112,9 @@ class TiltedVWorkflowTests(unittest.TestCase):
     def test_cropped_shins_have_no_shin_choice_and_still_allow_visible_fold(self):
         s = self.state(primary_framing="Knee-up framing")
         node = trees.get_node("sitting_tilted_v_detail", s)
-        self.assertEqual(len(node["options"]), 1)
-        self.assertEqual(node["options"][0]["updates"], {"sitting_tilted_v_shin_angle": "not_visible"})
+        options = [o for o in node["options"] if not o.get("updates", {}).get("_silenced_sitting_tilted_v_detail", False)]
+        self.assertEqual(len(options), 1)
+        self.assertEqual(options[0]["updates"]["sitting_tilted_v_shin_angle"], "not_visible")
         self.assertEqual(trees.resolve_next_node_id("sitting_tilted_v_detail", s), "sitting_tilted_v_lower_direction")
         self.assertEqual(trees.resolve_next_node_id("sitting_tilted_v_lower_direction", s), "sitting_tilted_v_lower")
         caption = trees._compile_sitting_structured_legs({**s, "sitting_tilted_v_lower_fold": "folded"})

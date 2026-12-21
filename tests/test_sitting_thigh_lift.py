@@ -77,6 +77,26 @@ class SittingThighLiftWorkflowTests(unittest.TestCase):
         self.assertEqual([o["label"] for o in forward["options"] if o["id"] != "__silent_default__"],
                          ["Slightly forward", "Moderately forward", "Sharply forward"])
 
+    def test_cross_choice_uses_anatomical_anchor_and_then_crossing_depth(self):
+        left_right = trees._build_sitting_thigh_lift_cross_over_node(self.state())
+        self.assertEqual([o["updates"]["sitting_thigh_lift_cross_over"] for o in left_right["options"]],
+                         ["none", "left", "right"])
+        stacked = trees._build_sitting_thigh_lift_cross_over_node(
+            self.state(sitting_side_hip_stack=True))
+        self.assertEqual([o["updates"]["sitting_thigh_lift_cross_over"] for o in stacked["options"]],
+                         ["none", "upper"])
+        depth = trees._build_sitting_thigh_lift_cross_depth_node({})
+        self.assertEqual([o["updates"]["sitting_thigh_lift_cross_depth"] for o in depth["options"]],
+                         ["partial", "moderate", "deep", "unspecified"])
+        caption = trees._compile_sitting_structured_legs(self.state(
+            sitting_thigh_lift_cross_over="left", sitting_thigh_lift_cross_depth="moderate"))
+        self.assertIn("thighs moderately crossed", caption)
+        self.assertIn("the left thigh crossed over the right thigh", caption)
+        stacked_caption = trees._compile_sitting_structured_legs(self.state(
+            sitting_side_hip_stack=True, sitting_thigh_lift_cross_over="upper",
+            sitting_thigh_lift_cross_depth="partial"))
+        self.assertIn("the upper thigh crossed over the lower thigh", stacked_caption)
+
     def test_bilateral_sequence_keeps_spacing_angle_bend_and_shin_distinct(self):
         s = self.state()
         flow = {
@@ -89,7 +109,7 @@ class SittingThighLiftWorkflowTests(unittest.TestCase):
         for node, expected in flow.items():
             self.assertEqual(trees.resolve_next_node_id(node, s), expected)
         self.assertEqual(trees.resolve_next_node_id("sitting_thigh_lift_shin", s),
-                         trees._resolve_sitting_post_leg_entry(s))
+                         "sitting_thigh_lift_cross_over")
 
     def test_single_branch_selects_side_then_independent_lift_and_support_geometry(self):
         s = self.state(sitting_lift_count="single", sitting_lift_side="left")
@@ -105,15 +125,15 @@ class SittingThighLiftWorkflowTests(unittest.TestCase):
         self.assertEqual(trees.resolve_next_node_id("sitting_thigh_lift_other_thigh", s),
                          "sitting_thigh_lift_other_thigh_direction")
         self.assertEqual(trees.resolve_next_node_id("sitting_thigh_lift_other_thigh_direction", s),
-                         trees._resolve_sitting_post_leg_entry(s))
+                         "sitting_thigh_lift_cross_over")
         outward = {**s, "sitting_thigh_lift_other_thigh_direction": "outward"}
         self.assertEqual(trees.resolve_next_node_id("sitting_thigh_lift_other_thigh_direction", outward),
                          "sitting_thigh_lift_other_thigh_degree")
         self.assertEqual(trees.resolve_next_node_id("sitting_thigh_lift_other_thigh_degree", outward),
-                         trees._resolve_sitting_post_leg_entry(outward))
+                         "sitting_thigh_lift_cross_over")
         extended = self.state(sitting_lift_count="single", sitting_thigh_lift_other_leg="extended")
         self.assertEqual(trees.resolve_next_node_id("sitting_thigh_lift_other_leg", extended),
-                         trees._resolve_sitting_post_leg_entry(extended))
+                         "sitting_thigh_lift_cross_over")
 
     def test_actual_pose_ui_routes_bilateral_and_single_branches(self):
         state = self.state(sitting_recline_flow=True)
@@ -123,7 +143,7 @@ class SittingThighLiftWorkflowTests(unittest.TestCase):
             ("sitting_thigh_lift_angle", "sitting_thigh_lift_direction"),
             ("sitting_thigh_lift_direction", "sitting_thigh_lift_bend"),
             ("sitting_thigh_lift_bend", "sitting_thigh_lift_shin"),
-            ("sitting_thigh_lift_shin", "sitting_knee_rotation"),
+            ("sitting_thigh_lift_shin", "sitting_thigh_lift_cross_over"),
         )
         for node_id, next_id in expected:
             node = app.get_tab_node("pose", node_id, state)
@@ -154,7 +174,7 @@ class SittingThighLiftWorkflowTests(unittest.TestCase):
         self.assertEqual(direction["options"][0]["updates"]["sitting_thigh_lift_other_thigh_direction"], "neutral")
         self.assertIn("Angled outward", [o["label"] for o in direction["options"]])
         self.assertEqual(app.advance_tab_node("pose", "sitting_thigh_lift_other_thigh_direction", single),
-                         trees._resolve_sitting_post_leg_entry(single))
+                         "sitting_thigh_lift_cross_over")
         single["sitting_thigh_lift_other_thigh_direction"] = "outward"
         self.assertEqual(app.advance_tab_node("pose", "sitting_thigh_lift_other_thigh_direction", single),
                          "sitting_thigh_lift_other_thigh_degree")
@@ -164,6 +184,16 @@ class SittingThighLiftWorkflowTests(unittest.TestCase):
                          ["Slightly outward", "Moderately outward", "Sharply outward"])
         self.assertEqual([{k for k in o["updates"] if not k.startswith("_")} for o in degree_options],
                          [{"sitting_thigh_lift_other_thigh_degree"}] * 3)
+        self.assertEqual(app.advance_tab_node("pose", "sitting_thigh_lift_other_thigh_degree", single),
+                         "sitting_thigh_lift_cross_over")
+        single["sitting_thigh_lift_cross_over"] = "none"
+        self.assertEqual(app.advance_tab_node("pose", "sitting_thigh_lift_cross_over", single),
+                         "sitting_knee_rotation")
+        single["sitting_thigh_lift_cross_over"] = "left"
+        self.assertEqual(app.advance_tab_node("pose", "sitting_thigh_lift_cross_over", single),
+                         "sitting_thigh_lift_cross_depth")
+        self.assertEqual(app.advance_tab_node("pose", "sitting_thigh_lift_cross_depth", single),
+                         "sitting_knee_rotation")
 
     def test_caption_composes_independent_state_and_preserves_asymmetry(self):
         bilateral = trees._compile_sitting_structured_legs(self.state(
@@ -219,11 +249,11 @@ class SittingThighLiftWorkflowTests(unittest.TestCase):
         node = trees.get_node("sitting_thigh_lift_bend", s)
         self.assertEqual([option["id"] for option in node["options"]], ["__silent_default__"])
         self.assertEqual(trees.resolve_next_node_id("sitting_thigh_lift_direction", s),
-                         trees._resolve_sitting_post_leg_entry(s))
+                         "sitting_thigh_lift_cross_over")
         self.assertEqual(trees.resolve_next_node_id("sitting_thigh_lift_angle", s),
                          "sitting_thigh_lift_direction")
         self.assertEqual(trees.resolve_next_node_id("sitting_thigh_lift_direction", s),
-                         trees._resolve_sitting_post_leg_entry(s))
+                         "sitting_thigh_lift_cross_over")
         cropped_caption = trees._compile_sitting_structured_legs(s)
         self.assertNotIn("shin", cropped_caption)
         self.assertNotIn("bent", cropped_caption)

@@ -18,23 +18,27 @@ class ShoulderRotationTests(unittest.TestCase):
 
     def test_rotation_node_has_exactly_seven_short_choices(self):
         node = trees.get_node("shoulder_rotation", self.state())
-        self.assertEqual(len(node["options"]), 7)
-        self.assertEqual(node["options"][0]["label"], "No rotation")
+        options = [o for o in node["options"] if o["id"] != "__silent_default__"]
+        self.assertEqual(len(options), 7)
+        self.assertEqual(options[0]["label"], "No rotation")
         self.assertEqual(
-            [o["label"] for o in node["options"][1:4]],
+            [o["label"] for o in options[1:4]],
             ["Towards the camera — slight", "Towards the camera — moderate", "Towards the camera — strong"],
         )
         self.assertEqual(
-            [o["label"] for o in node["options"][4:]],
+            [o["label"] for o in options[4:]],
             ["Away from the camera — slight", "Away from the camera — moderate", "Away from the camera — strong"],
         )
         self.assertTrue(all("open" not in o["label"].lower() and "closed" not in o["label"].lower()
-                            for o in node["options"]))
+                            for o in options))
 
     def test_rotation_choice_owns_only_rotation_direction_and_degree(self):
         node = trees.get_node("shoulder_rotation", self.state())
         for option in node["options"]:
-            self.assertEqual(set(option["updates"]), {
+            owned_updates = set(option["updates"]) - {"_silenced_shoulder_rotation"}
+            if option["id"] == "__silent_default__":
+                continue
+            self.assertEqual(owned_updates, {
                 "shoulder_rotation_direction", "shoulder_rotation_degree"
             })
 

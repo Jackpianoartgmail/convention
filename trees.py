@@ -4185,12 +4185,65 @@ def _build_torso_chest_and_twist_node(state: Dict[str, Any]) -> Dict[str, Any]:
         ],
     }
 
-    # Older completed records do not have this marker and keep their route.
-    # Newly selected chest answers enable the independent shoulder question.
+    # Keep child dimensions separate; switching a parent mode off clears only its
+    # inactive detail, while existing active selections survive edits.
     for option in node["options"]:
-        option["updates"]["shoulder_tilt_active"] = True
+        updates = option["updates"]
+        updates["shoulder_tilt_active"] = True
+        if updates.get("torso_decoupled_chest") == "pitched upward":
+            updates.setdefault("torso_decoupled_chest_degree", "")
+        if updates.get("torso_axial_twist"):
+            updates.setdefault("torso_axial_twist_direction", "")
+            updates.setdefault("torso_axial_twist_degree", "")
     return node
 
+def _build_torso_chest_pitch_degree_node(state: Dict[str, Any]) -> Dict[str, Any]:
+    tiers = [("slightly_upward", "Slightly pitched upward"),
+             ("moderately_upward", "Moderately pitched upward"),
+             ("sharply_upward", "Sharply pitched upward"),
+             ("unspecified", "Upward pitch present; degree unclear")]
+    return {"id": "torso_chest_pitch_degree", "title": "Torso — Upward Chest Pitch Degree",
+            "prompt": "How far upward is the chest pitched?",
+            "options": [{"id": value, "label": label,
+                         "updates": {"torso_decoupled_chest_degree": value}}
+                        for value, label in tiers]}
+
+def _torso_twist_uses_vertical_direction(state: Dict[str, Any]) -> bool:
+    return (state.get("root_posture") == "lying_on_side"
+            and state.get("azimuth_bracket") == "side_lying_azimuth"
+            and state.get("side_lying_facing") in ("on the anterior side", "on the posterior side"))
+
+def _build_torso_twist_direction_node(state: Dict[str, Any]) -> Dict[str, Any]:
+    vertical = _torso_twist_uses_vertical_direction(state)
+    directions = (("upward", "Twisted upward"), ("downward", "Twisted downward")) if vertical else (
+        ("towards_camera", "Twisted towards the camera"),
+        ("away_from_camera", "Twisted away from the camera"),
+    )
+    return {"id": "torso_twist_direction", "title": "Torso — Twist Direction",
+            "prompt": "Which way is the upper torso twisted?" if vertical else
+                      "Is the upper torso twisted towards or away from the camera?",
+            "options": [{"id": value, "label": label,
+                         "updates": {"torso_axial_twist_direction": value}}
+                        for value, label in directions]}
+
+def _build_torso_twist_degree_node(state: Dict[str, Any]) -> Dict[str, Any]:
+    tiers = [("slight", "Slightly twisted"),
+             ("moderate", "Moderately twisted"),
+             ("strong", "Strongly twisted"),
+             ("unspecified", "Twist present; degree unclear")]
+    return {"id": "torso_twist_degree", "title": "Torso — Twist Degree",
+            "prompt": "How strongly is the upper torso twisted?",
+            "options": [{"id": value, "label": label,
+                         "updates": {"torso_axial_twist_degree": value}}
+                        for value, label in tiers]}
+
+def _torso_chest_twist_detail_entry(state: Dict[str, Any]) -> Optional[str]:
+    if not state.get("_silenced_torso_twist", False):
+        if state.get("torso_decoupled_chest") == "pitched upward":
+            return "torso_chest_pitch_degree"
+        if state.get("torso_axial_twist"):
+            return "torso_twist_direction"
+    return None
 
 def _shoulder_tilt_available(state: Dict[str, Any]) -> bool:
     """Ask only when shoulder geometry and a supported side pair are visible."""
@@ -4206,6 +4259,13 @@ def _shoulder_tilt_available(state: Dict[str, Any]) -> bool:
 
 def _needs_shoulder_tilt(state: Dict[str, Any]) -> bool:
     return bool(state.get("shoulder_tilt_active")) and _shoulder_tilt_available(state)
+
+
+def _shoulder_rotation_available(state: Dict[str, Any]) -> bool:
+    """Subtle shoulder rotation only applies when no explicit torso twist is selected."""
+    return _needs_shoulder_tilt(state) and not (
+        state.get("torso_axial_twist") and not state.get("_silenced_torso_twist", False)
+    )
 
 
 def _build_shoulder_tilt_node(state: Dict[str, Any]) -> Dict[str, Any]:
@@ -4252,7 +4312,7 @@ def _append_shoulder_tilt(state: Dict[str, Any], text: str) -> str:
 
 
 def _append_shoulder_rotation(state: Dict[str, Any], text: str) -> str:
-    if not _needs_shoulder_tilt(state):
+    if not _shoulder_rotation_available(state):
         return text
     direction = state.get("shoulder_rotation_direction", "")
     degree = state.get("shoulder_rotation_degree", "")
@@ -9340,10 +9400,10 @@ def _build_sitting_archetype_node(state: dict) -> dict:
         },
         {
             "id": "sit_leg_lift",
-            "label": "Sitting in a leg-lift pose (one or both legs raised into the air; choose recline next)",
+            "label": "Sitting in a shin-lift pose (one or both shins raised from level thighs; choose recline next)",
             "updates": {
                 "pose_archetype": "sitting_leg_lift",
-                "sitting_base_text": "Sitting in a leg-lift pose",
+                "sitting_base_text": "Sitting in a shin-lift pose",
                 "sitting_recline_flow": True,
                 "sitting_rear_braced_flow": False,
                 "sitting_recline_level": "",
@@ -10553,7 +10613,7 @@ def _compile_sitting_crossed_legs(state: dict) -> str:
 
 _SITTING_NAMED_RECLINE_MODULES = {
     "sitting_thigh_lift": ("a", "thigh-lift"),
-    "sitting_leg_lift": ("a", "leg-lift"),
+    "sitting_leg_lift": ("a", "shin-lift"),
     "sitting_spread": ("a", "spread"),
     "sitting_splay_sit": ("a", "splay-sit"),
     "sitting_m_spread": ("an", "M-spread"),
@@ -10572,6 +10632,8 @@ _SITTING_STRUCTURED_LEG_RESET = {
     "sitting_lift_side": "",
     "sitting_thigh_lift_choice": "",
     "sitting_thigh_lift_spacing": "together",
+    "sitting_thigh_lift_cross_over": "none",
+    "sitting_thigh_lift_cross_depth": "",
     "sitting_thigh_lift_angle": "moderate_up",
     "sitting_thigh_lift_direction": "neutral",
     "sitting_thigh_lift_bend": "sharply_bent",
@@ -10583,6 +10645,7 @@ _SITTING_STRUCTURED_LEG_RESET = {
     "sitting_thigh_lift_other_thigh_direction": "neutral",
     "sitting_thigh_lift_other_thigh_degree": "",
     "sitting_leg_lift_choice": "",
+    "sitting_leg_lift_shin_height": "",
     "sitting_half_tuck_thigh_angle": "moderately_folded",
     "sitting_half_tuck_thigh_relation": "uncrossed",
     "sitting_half_tuck_cross_depth": "moderately_crossed",
@@ -10875,36 +10938,26 @@ def _build_sitting_rear_braced_module_node(state: dict) -> dict:
 def _build_sitting_lift_count_node(state: dict) -> dict:
     arch = state.get("pose_archetype", "sitting_thigh_lift")
     is_thigh = arch == "sitting_thigh_lift"
-    noun_pl = "thighs" if is_thigh else "legs"
-    noun_sg = "thigh" if is_thigh else "leg"
+    noun_pl = "thighs" if is_thigh else "shins"
+    noun_sg = "thigh" if is_thigh else "shin"
     options = [
         {
             "id": "__silent_default__",
-            "label": f"Both {noun_pl} lifted (double — bilateral {noun_sg}-lift)",
-            "updates": {"sitting_lift_count": "both", "sitting_lift_side": "", "sitting_side_hip_stack": False},
+            "label": f"Both {noun_pl} raised (bilateral {noun_sg}-lift)",
+            "updates": {"sitting_lift_count": "both", "sitting_lift_side": "", "sitting_side_hip_stack": False,
+                        "sitting_stagger_tier": "", "sitting_stagger_side": ""},
         },
         {
             "id": "lift_single",
-            "label": f"Single {noun_sg} lifted (one {noun_sg} raised — choose side next)",
-            "updates": {"sitting_lift_count": "single", "sitting_side_hip_stack": False},
+            "label": f"One {noun_sg} raised — choose side next",
+            "updates": {"sitting_lift_count": "single", "sitting_side_hip_stack": False,
+                        "sitting_stagger_tier": "", "sitting_stagger_side": ""},
         },
     ]
-    if not is_thigh:
-        options.append({
-            "id": "lift_single_side_hip",
-            "label": "Single leg lifted on side hip (upper leg raised in the air, lower leg resting on surface)",
-            "updates": {
-                "sitting_lift_count": "single_side_hip",
-                "sitting_lift_side": "upper",
-                "sitting_side_hip_stack": True,
-                "in_high_heels": False,
-                "propped_on_toes": False,
-            },
-        })
     return {
         "id": "sitting_lift_count",
-        "title": f"Seated {'Thigh-Lift' if is_thigh else 'Leg-Lift'} — Single or Double",
-        "prompt": f"Are both {noun_pl} lifted, or a single {noun_sg}?",
+        "title": f"Seated {'Thigh-Lift' if is_thigh else 'Shin-Lift'} — Single or Double",
+        "prompt": f"Are both {noun_pl} raised, or only one {noun_sg}?",
         "options": options,
     }
 
@@ -10939,27 +10992,29 @@ def _sitting_single_side_phrases(state: dict, key: str) -> tuple[str, str, str, 
 def _build_sitting_lift_side_node(state: dict) -> dict:
     arch = state.get("pose_archetype", "sitting_thigh_lift")
     vis = compute_visibility_flags(state)
-    unit = "thigh" if (arch == "sitting_thigh_lift" or not vis["knees_visible"]) else "leg"
+    unit = "thigh" if arch == "sitting_thigh_lift" else ("shin" if vis["knees_visible"] else "lower leg")
+    action = "lifted" if arch == "sitting_thigh_lift" else "raised"
     leg1, leg2 = get_leg_pair_labels(state)
     return {
         "id": "sitting_lift_side",
-        "title": f"Seated {'Thigh-Lift' if arch == 'sitting_thigh_lift' else 'Leg-Lift'} — Lifted Side",
-        "prompt": f"Which {unit} is lifted?",
+        "title": ("Seated Thigh-Lift — Lifted Side" if arch == "sitting_thigh_lift"
+                  else "Seated Shin-Lift — Raised Shin"),
+        "prompt": f"Which {unit} is {action}?",
         "options": [
             {
                 "id": "__silent_default__",
-                "label": f"Unspecified — one {unit} lifted",
+                "label": f"Unspecified — one {unit} {action}",
                 "updates": {"sitting_lift_side": "unspecified"},
             },
             {
                 "id": f"lift_side_{leg1}",
-                "label": f"{leg1.capitalize()} {unit} lifted",
+                "label": f"{leg1.capitalize()} {unit} {action}",
                 "leg_side": LEG_SIDE_CLASSES[leg1],
                 "updates": {"sitting_lift_side": leg1},
             },
             {
                 "id": f"lift_side_{leg2}",
-                "label": f"{leg2.capitalize()} {unit} lifted",
+                "label": f"{leg2.capitalize()} {unit} {action}",
                 "leg_side": LEG_SIDE_CLASSES[leg2],
                 "updates": {"sitting_lift_side": leg2},
             },
@@ -11103,6 +11158,44 @@ _THIGH_LIFT_DIMENSIONS = {
     "sitting_thigh_lift_other_thigh": ("sitting_thigh_lift_other_thigh", "What is the other thigh's pitch?", [
         ("level", "Level"), ("downward", "Angled downward")]),
 }
+
+def _build_sitting_thigh_lift_cross_over_node(state: dict) -> dict:
+    """Select which thigh crosses over which, independently of the lifted-thigh side."""
+    options = [{"id": "no_cross", "label": "Thighs not crossed",
+                "updates": {"sitting_thigh_lift_cross_over": "none"}}]
+    for over_thigh, under_thigh in _crossed_leg_pairs(get_leg_pair_labels(state)):
+        options.append({
+            "id": f"cross_{over_thigh}_over_{under_thigh}",
+            "label": f"{over_thigh.capitalize()} thigh crossed over {under_thigh} thigh",
+            "updates": {"sitting_thigh_lift_cross_over": over_thigh},
+        })
+    return {"id": "sitting_thigh_lift_cross_over", "title": "Seated Thigh-Lift — Thigh Crossing",
+            "prompt": "Are the thighs crossed? If so, which thigh crosses over which?", "options": options}
+
+
+def _build_sitting_thigh_lift_cross_depth_node(state: dict) -> dict:
+    tiers = [("partial", "Partially crossed"), ("moderate", "Moderately crossed"),
+             ("deep", "Deeply crossed"), ("unspecified", "Crossed; depth unclear")]
+    return {"id": "sitting_thigh_lift_cross_depth", "title": "Seated Thigh-Lift — Crossing Depth",
+            "prompt": "How deeply do the thighs cross?", "options": [
+                {"id": f"cross_depth_{value}", "label": label,
+                 "updates": {"sitting_thigh_lift_cross_depth": value}}
+                for value, label in tiers]}
+
+
+def _compile_sitting_thigh_lift_cross(state: dict) -> str:
+    over = state.get("sitting_thigh_lift_cross_over", "none")
+    if over in ("", "none"):
+        return ""
+    pair = get_leg_pair_labels(state)
+    under = pair[1] if over == pair[0] else pair[0] if over == pair[1] else "other"
+    depth = {"partial": "partially", "moderate": "moderately", "deep": "deeply"}.get(
+        state.get("sitting_thigh_lift_cross_depth", ""))
+    crossing = f"the {over} thigh crossed over the {under} thigh"
+    if depth:
+        return f", with the thighs {depth} crossed and {crossing}"
+    return f", with {crossing}"
+
 
 def _build_sitting_thigh_lift_other_thigh_direction_node(state: dict) -> dict:
     return {"id": "sitting_thigh_lift_other_thigh_direction",
@@ -11262,133 +11355,64 @@ def _build_sitting_thigh_lift_detail_node(state: dict) -> dict:
     }
 
 
-def _sitting_leg_lift_templates(state: dict) -> list[tuple[str, str, str]]:
-    vis = compute_visibility_flags(state)
-    cnt = state.get("sitting_lift_count", "both")
-    surf_noun = "ground" if state.get("sitting_surface_type", "floor") == "floor" else "raised surface"
-    (
-        lifted_leg,
-        lifted_thigh,
-        lifted_shin,
-        other_leg,
-        other_thigh,
-        other_shin,
-        crop_lifted_thigh,
-        crop_other_thigh,
-    ) = _sitting_single_side_phrases(state, "sitting_lift_side")
-    if not vis["knees_visible"]:
-        if cnt == "single":
-            return [
-                (
-                    "leglift_crop_single_level",
-                    f"{crop_lifted_thigh.capitalize()} angled upward, {crop_other_thigh} level (default)",
-                    f"Asymmetrical; {crop_lifted_thigh} is angled upward, while {crop_other_thigh} is level.",
-                ),
-                (
-                    "leglift_crop_single_outward",
-                    f"{crop_lifted_thigh.capitalize()} angled upward, {crop_other_thigh} level and angled outward",
-                    f"Asymmetrical; {crop_lifted_thigh} is angled upward, while {crop_other_thigh} is level and angled outward.",
-                ),
-            ]
-        return [
-            (
-                "leglift_crop_both_together",
-                "Thighs held together and angled upward (default)",
-                "The thighs are held together and angled upward.",
-            ),
-            (
-                "leglift_crop_both_hip",
-                "Thighs at hip width and angled upward",
-                "The thighs are at hip width and angled upward.",
-            ),
-            (
-                "leglift_crop_both_spread",
-                "Thighs spread apart and angled upward",
-                "The thighs are spread apart and angled upward.",
-            ),
-        ]
-    if cnt == "single":
-        return [
-            (
-                "leglift_single_ext_other_bent",
-                f"{lifted_leg.capitalize()} raised and extended upward at an angle; {other_leg} seated standard (default)",
-                f"Asymmetrical; {lifted_leg} is raised and extended upward at an angle, while {other_leg} is bent with {other_thigh} level and {other_shin} vertical__TOE_PROP__.",
-            ),
-            (
-                "leglift_single_high_other_bent",
-                f"{lifted_leg.capitalize()} raised high and extended steeply upward; {other_leg} seated standard",
-                f"Asymmetrical; {lifted_leg} is raised high and extended steeply upward, while {other_leg} is bent with {other_thigh} level and {other_shin} vertical__TOE_PROP__.",
-            ),
-            (
-                "leglift_single_bent_up_other_bent",
-                f"{lifted_leg.capitalize()} raised and slightly bent (thigh and shin angled upward); {other_leg} seated standard",
-                f"Asymmetrical; {lifted_leg} is raised and slightly bent with {lifted_thigh} and {lifted_shin} angled upward, while {other_leg} is bent with {other_thigh} level and {other_shin} vertical__TOE_PROP__.",
-            ),
-            (
-                "leglift_single_level_other_bent",
-                f"{lifted_leg.capitalize()} raised and extended forward horizontally in the air; {other_leg} seated standard",
-                f"Asymmetrical; {lifted_leg} is raised and extended forward horizontally in the air, while {other_leg} is bent with {other_thigh} level and {other_shin} vertical__TOE_PROP__.",
-            ),
-            (
-                "leglift_single_ext_other_ext",
-                f"{lifted_leg.capitalize()} raised and extended upward at an angle; {other_leg} extended forward along the {surf_noun}",
-                f"Asymmetrical; {lifted_leg} is raised and extended upward at an angle, while {other_leg} is extended forward along the {surf_noun}.",
-            ),
-            (
-                "leglift_single_bent_level_other_ext",
-                f"{lifted_leg.capitalize()} raised and bent (shin held level); {other_leg} extended forward along the {surf_noun}",
-                f"Asymmetrical; {lifted_leg} is raised and bent with {lifted_thigh} angled upward and {lifted_shin} held level, while {other_leg} is extended forward along the {surf_noun}.",
-            ),
-        ]
-    return [
-        (
-            "leglift_both_together_ext_up",
-            "Held together and extended upward at an angle — thighs and shins raised into the air (default)",
-            "The legs are held together and extended upward at an angle, with both thighs and shins raised into the air.",
-        ),
-        (
-            "leglift_both_together_bent_level",
-            "Held together and bent in the air — thighs angled upward, shins held level",
-            "The legs are held together and bent in the air, with the thighs angled upward and the shins held level.",
-        ),
-        (
-            "leglift_both_together_bent_up",
-            "Held together and slightly bent — thighs and shins angled upward",
-            "The legs are held together and slightly bent, with the thighs angled upward and the shins angled upward.",
-        ),
-        (
-            "leglift_both_hip_ext_up",
-            "At hip width and extended upward at an angle — thighs and shins raised into the air",
-            "The legs are at hip width and extended upward at an angle, with the thighs and shins raised into the air.",
-        ),
-        (
-            "leglift_both_spread_ext_up",
-            "Spread apart and extended upward (V-lift) — thighs and shins angled upward and outward",
-            "The legs are spread apart and extended upward, with the thighs and shins angled upward and outward.",
-        ),
-        (
-            "leglift_both_spread_bent_up",
-            "Spread apart and bent in the air — thighs angled upward and outward, shins angled upward",
-            "The legs are spread apart and bent in the air, with the thighs angled upward and outward and the shins angled upward.",
-        ),
-    ]
-
-
 def _build_sitting_leg_lift_detail_node(state: dict) -> dict:
-    templates = _sitting_leg_lift_templates(state)
-    options = []
-    for idx, (cid, label, _) in enumerate(templates):
-        options.append({
-            "id": "__silent_default__" if idx == 0 else cid,
-            "label": label,
-            "updates": {"sitting_leg_lift_choice": cid},
-        })
-    return {
-        "id": "sitting_leg_lift_detail",
-        "title": "Seated Leg-Lift — Leg Configuration",
-        "prompt": "Select the leg-lift geometry:",
-        "options": options,
-    }
+    """Choose only the magnitude of lower-leg (shin) elevation from a seated thigh."""
+    tiers = [("slightly_raised", "Slightly raised"),
+             ("moderately_raised", "Moderately raised"),
+             ("near_horizontal", "Raised to approximately horizontal (parallel to the ground; maximum)"),
+             ("unspecified", "Shin raised — no height tier")]
+    return {"id": "sitting_leg_lift_detail", "title": "Seated Shin-Lift — Shin Height",
+            "prompt": "How high is the shin raised from its lowered position?",
+            "options": [{"id": "__silent_default__" if value == "unspecified" else f"shin_height_{value}", "label": label,
+                         "updates": {"sitting_leg_lift_shin_height": value}}
+                        for value, label in tiers]}
+
+
+def _legacy_sitting_leg_lift_shin_height(state: dict) -> str:
+    """Approximate old bundled choices without retaining their whole-leg caption generator."""
+    choice = state.get("sitting_leg_lift_choice", "")
+    if not choice:
+        return ""
+    if "level" in choice or "horizontal" in choice or "high" in choice or "ext_up" in choice:
+        return "near_horizontal"
+    return "moderately_raised"
+
+
+def _compile_sitting_leg_lift_dimensions(state: dict) -> str:
+    height = state.get("sitting_leg_lift_shin_height", "")
+    if height in (None, ""):
+        height = _legacy_sitting_leg_lift_shin_height(state)
+    phrase = {"slightly_raised": "slightly raised from vertical", "moderately_raised": "moderately raised from vertical",
+              "near_horizontal": "raised to approximately horizontal (parallel to the ground)"}.get(height, "")
+    count = state.get("sitting_lift_count", "both")
+    pair = get_leg_pair_labels(state)
+    side = state.get("sitting_lift_side", "")
+    if count == "single":
+        lifted = f"the {side} shin" if side in pair else "one shin"
+        other = pair[1] if side == pair[0] else pair[0] if side == pair[1] else "other"
+        if height == "unspecified":
+            elevation = f"{lifted} raised"
+        elif phrase:
+            elevation = f"{lifted} {phrase}"
+        else:
+            return "The thighs are level."
+        return f"A single-leg shin lift; the thighs are level, with {elevation}, while the {other} shin remains vertical."
+
+    tier = state.get("sitting_stagger_tier", "")
+    stagger_words = {"slight": "slight", "moderate": "moderate", "long": "long", "very_long": "very long"}
+    if tier in stagger_words:
+        forward_side = state.get("sitting_stagger_side", "")
+        forward = f"the {forward_side} shin" if forward_side in pair else "one shin"
+        pose = f"A staggered shin lift, with a {stagger_words[tier]} front-to-back stagger and {forward} forward"
+    else:
+        pose = "A double shin lift"
+    if height == "unspecified":
+        elevation = "both shins raised"
+    elif phrase:
+        elevation = f"both shins {phrase}"
+    else:
+        return "The thighs are level."
+    return f"{pose}; the thighs are level, with {elevation}."
 
 
 def _build_sitting_knee_pop_side_node(state: dict) -> dict:
@@ -12775,12 +12799,11 @@ def _compile_sitting_structured_legs(state: dict, toe_str: str = "") -> str:
         return _compile_tilted_v_from_dimensions(state, toe_str)
     if arch == "sitting_thigh_lift":
         if any(key in state for key in ("sitting_thigh_lift_spacing", "sitting_thigh_lift_angle", "sitting_thigh_lift_direction", "sitting_thigh_lift_bend", "sitting_thigh_lift_shin", "sitting_thigh_lift_other_leg", "sitting_thigh_lift_other_thigh")):
-            return _compile_sitting_thigh_lift_dimensions(state, toe_str)
+            return _compile_sitting_thigh_lift_dimensions(state, toe_str).rstrip(".") + _compile_sitting_thigh_lift_cross(state) + "."
         templates = _sitting_thigh_lift_templates(state)
         chosen = state.get("sitting_thigh_lift_choice", "")
     elif arch == "sitting_leg_lift":
-        templates = _sitting_leg_lift_templates(state)
-        chosen = state.get("sitting_leg_lift_choice", "")
+        return _compile_sitting_leg_lift_dimensions(state)
     elif arch == "sitting_spread":
         if any(key in state for key in ("sitting_spread_width", "sitting_spread_thigh_pitch", "sitting_spread_thigh_abduction", "sitting_spread_bend", "sitting_spread_shin")):
             return _compile_sitting_spread_dimensions(state, toe_str)
@@ -12809,7 +12832,10 @@ def _compile_sitting_structured_legs(state: dict, toe_str: str = "") -> str:
     if arch == "sitting_half_tuck":
         return _compile_sitting_half_tuck_legs(state)
     clause = next((c for cid, _, c in templates if cid == chosen), templates[0][2])
-    return clause.replace("__TOE_PROP__", toe_str)
+    clause = clause.replace("__TOE_PROP__", toe_str)
+    if arch == "sitting_thigh_lift":
+        clause = clause.rstrip(".") + _compile_sitting_thigh_lift_cross(state) + "."
+    return clause
 
 
 def _raw_sitting_leg_entry(state: dict, phase3_fn=None) -> str:
@@ -13248,9 +13274,11 @@ def _sitting_stagger_eligible(state: dict) -> bool:
         return False
     if _is_leg_config_omitted(state) or state.get("_silenced_leg_config", False):
         return False
+    arch = state.get("pose_archetype", "sitting_standard")
+    if arch == "sitting_leg_lift":
+        return bool(state.get("sitting_leg_lift_v2")) and state.get("sitting_lift_count", "both") == "both"
     if not _sitting_feet_or_ankle_up_visible(state):
         return False
-    arch = state.get("pose_archetype", "sitting_standard")
     if arch in (
         "sitting_crossed",
         "sitting_high_cross",
@@ -13262,7 +13290,6 @@ def _sitting_stagger_eligible(state: dict) -> bool:
         "sitting_straddling",
         "straddling",
         "sitting_thigh_lift",
-        "sitting_leg_lift",
     ):
         return False
     if arch == "sitting_rear_braced" and state.get("sitting_rear_braced_flow") and state.get("sitting_rear_braced_module") == "knee-pop":
@@ -13284,33 +13311,36 @@ def _sitting_stagger_eligible(state: dict) -> bool:
 
 
 def _build_sitting_stagger_node(state: dict) -> dict:
+    shin_lift = state.get("pose_archetype") == "sitting_leg_lift" and state.get("sitting_lift_count", "both") == "both"
     choices = [
         {
             "id": "__silent_default__",
-            "label": "Aligned — silent default (no stagger described)",
+            "label": "Level — double shin lift (no stagger)" if shin_lift else "Aligned — silent default (no stagger described)",
             "updates": {"sitting_stagger_tier": "", "sitting_stagger_side": ""},
         }
     ]
     for tier, label in _STANDING_STAGGER_LABELS.items():
         choices.append({
             "id": "stagger_" + tier,
-            "label": label.capitalize(),
+            "label": (label.capitalize() + " — staggered shin lift") if shin_lift else label.capitalize(),
             "updates": {"sitting_stagger_tier": tier, "sitting_stagger_side": ""},
         })
     return {
         "id": "sitting_stagger",
-        "title": "Sitting — Front-to-Back Stagger",
-        "prompt": "Choose the front-to-back separation independently of lateral foot placement; select the forward leg next.",
+        "title": "Shin-Lift — Double or Staggered" if shin_lift else "Sitting — Front-to-Back Stagger",
+        "prompt": "Are the two raised shins level with each other or staggered front-to-back?" if shin_lift else "Choose the front-to-back separation independently of lateral foot placement; select the forward leg next.",
         "options": choices,
     }
 
 
 def _build_sitting_stagger_side_node(state: dict) -> dict:
+    shin_lift = state.get("pose_archetype") == "sitting_leg_lift" and state.get("sitting_lift_count", "both") == "both"
+    unit = "shin" if shin_lift else "leg"
     anchors = get_leg_pair_labels(state)
     options = [
         {
             "id": "__silent_default__",
-            "label": "Unspecified — leave the forward leg unnamed",
+            "label": f"Unspecified — leave the forward {unit} unnamed",
             "stagger_side_context": [state.get("sitting_stagger_tier")],
             "updates": {"sitting_stagger_side": "unspecified"},
         }
@@ -13318,15 +13348,15 @@ def _build_sitting_stagger_side_node(state: dict) -> dict:
     for side in anchors:
         options.append({
             "id": "stagger_side_" + side,
-            "label": side.capitalize() + " leg forward",
+            "label": side.capitalize() + f" {unit} forward",
             "leg_side": LEG_SIDE_CLASSES[side],
             "stagger_side_context": [state.get("sitting_stagger_tier")],
             "updates": {"sitting_stagger_side": side},
         })
     return {
         "id": "sitting_stagger_side",
-        "title": "Sitting — Forward Leg",
-        "prompt": "Choose which leg is forward, or leave its side unspecified.",
+        "title": "Shin-Lift — Forward Shin" if shin_lift else "Sitting — Forward Leg",
+        "prompt": "Which shin is positioned forward?" if shin_lift else "Choose which leg is forward, or leave its side unspecified.",
         "options": options,
     }
 
@@ -13334,6 +13364,8 @@ def _build_sitting_stagger_side_node(state: dict) -> dict:
 def _add_sitting_stagger(state: dict, clause: str) -> str:
     tier = state.get("sitting_stagger_tier", "")
     side = state.get("sitting_stagger_side", "")
+    if state.get("pose_archetype") == "sitting_leg_lift":
+        return clause
     if not _sitting_stagger_eligible(state) or tier not in _STANDING_STAGGER_LABELS:
         return clause
     if side not in (*get_leg_pair_labels(state), "unspecified"):
@@ -16371,6 +16403,8 @@ NODE_BUILDERS = {
     "sitting_lift_count": _build_sitting_lift_count_node,
     "sitting_lift_side": _build_sitting_lift_side_node,
     "sitting_thigh_lift_spacing": (lambda state, node_id="sitting_thigh_lift_spacing": _build_sitting_thigh_lift_dimension_node(node_id, state)),
+    "sitting_thigh_lift_cross_over": _build_sitting_thigh_lift_cross_over_node,
+    "sitting_thigh_lift_cross_depth": _build_sitting_thigh_lift_cross_depth_node,
     "sitting_thigh_lift_angle": (lambda state, node_id="sitting_thigh_lift_angle": _build_sitting_thigh_lift_dimension_node(node_id, state)),
     "sitting_thigh_lift_direction": (lambda state, node_id="sitting_thigh_lift_direction": _build_sitting_thigh_lift_dimension_node(node_id, state)),
     "sitting_thigh_lift_bend": (lambda state, node_id="sitting_thigh_lift_bend": _build_sitting_thigh_lift_dimension_node(node_id, state)),
@@ -16479,6 +16513,9 @@ NODE_BUILDERS = {
     "torso_support_arm_target": _build_torso_support_arm_target_node,
     "torso_slouch_arch": _build_torso_slouch_arch_node,
     "torso_chest_and_twist": _build_torso_chest_and_twist_node,
+    "torso_chest_pitch_degree": _build_torso_chest_pitch_degree_node,
+    "torso_twist_direction": _build_torso_twist_direction_node,
+    "torso_twist_degree": _build_torso_twist_degree_node,
     "shoulder_tilt": _build_shoulder_tilt_node,
     "shoulder_rotation": _build_shoulder_rotation_node,
     "pelvis_orientation": _build_pelvis_orientation_node,
@@ -17277,6 +17314,8 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
     if current_node_id == "sitting_thigh_lift_detail":
         return _resolve_sitting_post_leg_entry(state)
     if current_node_id == "sitting_leg_lift_detail":
+        if arch == "sitting_leg_lift" and state.get("sitting_lift_count", "both") == "both":
+            return "sitting_stagger"
         return _resolve_sitting_post_leg_entry(state)
 
     if current_node_id == "sitting_knee_pop_side":
@@ -17605,10 +17644,16 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
         return "torso_chest_and_twist"
 
     if current_node_id == "torso_chest_and_twist":
+        return _torso_chest_twist_detail_entry(state) or ("shoulder_tilt" if _needs_shoulder_tilt(state) else _resolve_pelvis_or_next(state))
+    if current_node_id == "torso_chest_pitch_degree":
+        return "torso_twist_direction" if state.get("torso_axial_twist") and not state.get("_silenced_torso_twist") else ("shoulder_tilt" if _needs_shoulder_tilt(state) else _resolve_pelvis_or_next(state))
+    if current_node_id == "torso_twist_direction":
+        return "torso_twist_degree"
+    if current_node_id == "torso_twist_degree":
         return "shoulder_tilt" if _needs_shoulder_tilt(state) else _resolve_pelvis_or_next(state)
 
     if current_node_id == "shoulder_tilt":
-        return "shoulder_rotation" if _needs_shoulder_tilt(state) else _resolve_pelvis_or_next(state)
+        return "shoulder_rotation" if _shoulder_rotation_available(state) else _resolve_pelvis_or_next(state)
 
     if current_node_id == "shoulder_rotation":
         return _resolve_pelvis_or_next(state)
@@ -18380,10 +18425,24 @@ def _compose_torso_orientation(state: dict, base: str, lat_mode: str, arched: bo
         torso = split
     if arched:
         details.append("the back arched")
-    if decoupled in ("upright", "pitched upward"):
-        details.append("the chest " + decoupled)
+    if decoupled == "upright":
+        details.append("the chest upright")
+    elif decoupled == "pitched upward":
+        chest_degree = {"slightly_upward": "slightly", "moderately_upward": "moderately",
+                        "sharply_upward": "sharply"}.get(state.get("torso_decoupled_chest_degree", ""), "")
+        details.append(f"the chest pitched {chest_degree} upward" if chest_degree else "the chest pitched upward")
     if twist:
-        details.append("the upper torso twisted")
+        twist_degree = {"slight": "slightly", "moderate": "moderately", "strong": "strongly"}.get(
+            state.get("torso_axial_twist_degree", ""), "")
+        twist_direction = state.get("torso_axial_twist_direction", "")
+        direction_phrase = {
+            "towards_camera": "towards the camera", "away_from_camera": "away from the camera",
+            "upward": "upward", "downward": "downward",
+        }.get(twist_direction, "")
+        if twist_degree and direction_phrase:
+            details.append(f"the upper torso twisted {twist_degree} {direction_phrase}")
+        else:
+            details.append("the upper torso twisted")
     shoulder = _append_shoulder_rotation(state, _append_shoulder_tilt(state, ""))
     if shoulder.startswith("With "):
         details.append(shoulder[5:])

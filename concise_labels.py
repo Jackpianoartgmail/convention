@@ -98,8 +98,8 @@ _NODE_HEADERS: dict[str, tuple[str, str | None]] = {
     "sitting_rear_braced_module": ("Rear-Braced Sit — Pose Module", "Standard rear-braced sit or knee-pop:"),
     "sitting_surface": ("Sitting — Support Surface", "What is the figure sitting on?"),
     "sitting_seat_height": ("Sitting — Seat Height", "Support height (for floor-directed legs):"),
-    "sitting_lift_count": ("Seated Lift — One or Both Legs", "How many legs/thighs are lifted?"),
-    "sitting_lift_side": ("Seated Lift — Lifted Leg", "Which leg is lifted?"),
+    "sitting_lift_count": ("Seated Lift — Single or Both", "How many thighs or shins are raised?"),
+    "sitting_lift_side": ("Seated Lift — Raised Side", "Which thigh or shin is raised?"),
     "sitting_l_tuck_thigh_fold": ("L-Tuck — Shared Thigh Fold", "Shared thigh-fold tier:"),
     "sitting_l_tuck_thigh_relation": ("L-Tuck — Thigh Crossing", "How far do the thighs cross?"),
     "sitting_l_tuck_cross_depth": ("L-Tuck — Thigh Cross Depth", "How deeply do the thighs cross?"),
@@ -113,7 +113,9 @@ _NODE_HEADERS: dict[str, tuple[str, str | None]] = {
     "sitting_half_tuck_knee_bend": ("Half-Tuck — Lower Leg Fold", "Lower-leg fold-back tier:"),
     "sitting_half_tuck_shin_visibility": ("Half-Tuck — Lower Leg Visibility", "Is the lower leg visible?"),
     "sitting_thigh_lift_detail": ("Seated Thigh-Lift — Legs", "Leg spacing, thigh pitch, and shin angle:"),
-    "sitting_leg_lift_detail": ("Seated Leg-Lift — Legs", "Leg spacing, knee bend, and lift angle:"),
+    "sitting_thigh_lift_cross_over": ("Thigh-Lift — Thigh Crossing", "Are the thighs crossed? If so, which thigh crosses over which?"),
+    "sitting_thigh_lift_cross_depth": ("Thigh-Lift — Crossing Depth", "How deeply do the thighs cross?"),
+    "sitting_leg_lift_detail": ("Seated Shin-Lift — Shin Height", "How high is the shin raised from its lowered position?"),
     "sitting_knee_pop_side": ("Seated Knee-Pop — Bent-Upward Leg", "Which leg is bent upward?"),
     "sitting_knee_pop_detail": ("Seated Knee-Pop — Legs", "Bent-leg and extended-leg geometry:"),
     "sitting_spread_detail": ("Seated Spread — Legs", "Spread width, knee bend, and shin angle:"),
@@ -183,6 +185,9 @@ _NODE_HEADERS: dict[str, tuple[str, str | None]] = {
     "torso_support_arm_target": ("Arm Support — Placement / Target", "Where the braced limb(s) make contact:"),
     "torso_slouch_arch": ("Torso — Slouch & Lumbar Arch", "Spine slouch or lower-back arch:"),
     "torso_chest_and_twist": ("Torso — Upper Chest & Twist", "Decoupled chest pitch and axial twist:"),
+    "torso_chest_pitch_degree": ("Torso — Chest Pitch Degree", "How far upward is the chest pitched?"),
+    "torso_twist_direction": ("Torso — Twist Direction", "Which way is the upper torso twisted?"),
+    "torso_twist_degree": ("Torso — Twist Degree", "How strongly is the upper torso twisted?"),
     "shoulder_tilt": ("Shoulder Tilt", "Lower-shoulder side:"),
     "shoulder_rotation": ("Upper Torso — Camera-Relative Rotation", "Rotation relative to the model’s underlying body orientation:"),
     "pelvis_orientation": ("Pelvis — Orientation", "Select base pelvic family:"),
@@ -545,7 +550,7 @@ def _concise_silent(node_id: str, label: str, state: dict) -> str:
     if node_id == "sitting_rear_braced_module":
         return "Standard rear-braced"
     if node_id == "sitting_lift_count":
-        return "Both legs"
+        return "Both shins" if state.get("pose_archetype") == "sitting_leg_lift" else "Both thighs"
     if node_id == "sitting_splay_mode":
         return "Symmetrical"
     if node_id == "sitting_crossed_module":
@@ -1029,7 +1034,7 @@ def _dynamic_header(tab: str, node_id: str, node: dict, state: dict) -> tuple[st
             "sitting_hip_sit_detail": "Hip-Sit — Legs",
             "sitting_tilted_v_detail": "Tilted V — Legs",
             "sitting_thigh_lift_detail": "Thigh-Lift — Legs",
-            "sitting_leg_lift_detail": "Leg-Lift — Legs",
+            "sitting_leg_lift_detail": "Shin-Lift — Height",
             "lying_on_back_leg_details": "Supine — Legs",
             "lying_on_stomach_leg_details": "Prone — Legs",
             "lying_on_side_leg_details": "Side-Lying — Legs",
