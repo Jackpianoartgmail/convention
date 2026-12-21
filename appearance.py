@@ -194,6 +194,7 @@ def custom_wording():
 
 _CUSTOM_Y_PATH = Path(__file__).resolve().parent / ".convention_beauty_y_choices.json"
 _CUSTOM_DISPLAY_PATH = Path(__file__).resolve().parent / ".convention_beauty_display_labels.json"
+_CUSTOM_Z_PATH = Path(__file__).resolve().parent / ".convention_beauty_z_choices.json"
 
 def custom_display_labels():
     try:
@@ -221,9 +222,21 @@ def custom_y_choices():
     except (OSError, ValueError):
         return {}
 
-def set_custom_beauty_option(group_id, label, wording, y_choices, display_label=None):
+def custom_z_choices():
+    try:
+        data = json.loads(_CUSTOM_Z_PATH.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+def set_custom_beauty_option(group_id, label, wording, y_choices, display_label=None, z_choices=None):
     if not isinstance(y_choices, list) or len(y_choices) > 100 or any(not isinstance(x, str) or not x.strip() or len(x.strip()) > 80 for x in y_choices):
         raise ValueError("Enter up to 100 body-part choices, each 1-80 characters")
+    if z_choices is None: z_choices = []
+    if not isinstance(z_choices, list) or len(z_choices) > 100 or any(not isinstance(x, str) or not x.strip() or len(x.strip()) > 80 for x in z_choices):
+        raise ValueError("Enter up to 100 magnitude choices, each 1-80 characters")
+    if len({x.strip().casefold() for x in z_choices}) != len(z_choices):
+        raise ValueError("Magnitude choices must be unique")
     display_label = label if display_label is None else display_label
     if not isinstance(display_label, str) or not display_label.strip() or len(display_label.strip()) > 80:
         raise ValueError("Enter an option name between 1 and 80 characters")
@@ -233,8 +246,15 @@ def set_custom_beauty_option(group_id, label, wording, y_choices, display_label=
     has_y = bool(re.search(r"(?<![A-Za-z0-9])Y(?![A-Za-z0-9])", wording))
     if not has_y and y_choices:
         raise ValueError("Add body-part choices only when the wording contains standalone Y")
+    has_z = bool(re.search(r"(?<![A-Za-z0-9])Z(?![A-Za-z0-9])", wording))
     if has_y and not y_choices:
         raise ValueError("Add at least one body-part choice for Y")
+    if not has_y and y_choices:
+        raise ValueError("Add body-part choices only when wording contains standalone Y")
+    if has_z and not z_choices:
+        raise ValueError("Add at least one magnitude choice for Z")
+    if not has_z and z_choices:
+        raise ValueError("Add magnitude choices only when wording contains standalone Z")
     wording_data = set_custom_wording(group_id, label, wording)
     display_data = _set_custom_display_label(group_id, label, display_label if display_label is not None else label)
     choices = custom_y_choices()
@@ -244,7 +264,14 @@ def set_custom_beauty_option(group_id, label, wording, y_choices, display_label=
         choices.get(group_id, {}).pop(label, None)
         if not choices.get(group_id): choices.pop(group_id, None)
     _CUSTOM_Y_PATH.write_text(json.dumps(choices, ensure_ascii=False, indent=2), encoding="utf-8")
-    return wording_data, choices, display_data
+    z_data = custom_z_choices()
+    clean_z = [x.strip() for x in z_choices]
+    if clean_z: z_data.setdefault(group_id, {})[label] = clean_z
+    else:
+        z_data.get(group_id, {}).pop(label, None)
+        if not z_data.get(group_id): z_data.pop(group_id, None)
+    _CUSTOM_Z_PATH.write_text(json.dumps(z_data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return wording_data, choices, display_data, z_data
 
 def set_custom_wording(group_id, label, wording):
     if group_id not in BY_ID or label not in BY_ID[group_id]["options"]:
@@ -253,7 +280,7 @@ def set_custom_wording(group_id, label, wording):
         raise ValueError("Enter wording between 1 and 120 characters")
     wording = wording.strip()
     if re.search(r"(?<![A-Za-z0-9])X(?![A-Za-z0-9])", wording):
-        raise ValueError("Beauty wording supports Y only; X is not available")
+        raise ValueError("Beauty wording supports Y and Z only; X is not available")
     with _custom_wording_lock:
         data = custom_wording()
         if wording == label: data.get(group_id, {}).pop(label, None)
@@ -730,7 +757,10 @@ def caption_fields(state):
         if not canonical or original not in details or not skin_text or canonical not in skin_text: continue
         group_y = y_values.get("skin_details", {})
         y = group_y.get(original, "") if isinstance(group_y, dict) else ""
-        rendered = re.sub(r"(?<![A-Za-z0-9])Y(?![A-Za-z0-9])", y.strip(), replacement)
+        z_values = state.get("beauty_z", {}) if isinstance(state.get("beauty_z"), dict) else {}
+        group_z = z_values.get("skin_details", {})
+        z = group_z.get(original, "") if isinstance(group_z, dict) else ""
+        rendered = re.sub(r"(?<![A-Za-z0-9])[YZ](?![A-Za-z0-9])", lambda m: y.strip() if m.group(0) == "Y" else z.strip(), replacement)
         skin_text = skin_text.replace(canonical, rendered.lower())
     if race and skin_text:
         image_race = race + ' with ' + skin_text
@@ -792,7 +822,10 @@ def caption_fields(state):
             if original not in selected: continue
             group_y = y_values.get(group_id, {})
             y = group_y.get(original, "") if isinstance(group_y, dict) else ""
-            rendered = re.sub(r"(?<![A-Za-z0-9])Y(?![A-Za-z0-9])", y.strip(), replacement)
+            z_values = state.get("beauty_z", {}) if isinstance(state.get("beauty_z"), dict) else {}
+            group_z = z_values.get(group_id, {})
+            z = group_z.get(original, "") if isinstance(group_z, dict) else ""
+            rendered = re.sub(r"(?<![A-Za-z0-9])[YZ](?![A-Za-z0-9])", lambda m: y.strip() if m.group(0) == "Y" else z.strip(), replacement)
             selected[selected.index(original)] = rendered
     group_race, group_skin = group_race_caption(state)
     group_appearance, group_skin_details = group_appearance_caption(state)

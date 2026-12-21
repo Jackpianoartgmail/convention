@@ -18,6 +18,38 @@ class BeautyWordingTests(unittest.TestCase):
         self.assertIn("Lightly oiled shoulders", fields["RACE / PHENOTYPE"])
         self.assertNotIn("Lightly oiled skin", fields["RACE / PHENOTYPE"])
 
+    def test_caption_uses_z_magnitude_for_beauty(self):
+        wording = {"skin_details": {"Lightly oiled skin": "Z oiled Y"}}
+        state = {
+            "beauty_tags": {"skin_details": ["Lightly oiled skin"]},
+            "beauty_y": {"skin_details": {"Lightly oiled skin": "shoulders"}},
+            "beauty_z": {"skin_details": {"Lightly oiled skin": "heavily"}},
+        }
+        with patch.object(appearance, "custom_wording", return_value=wording):
+            fields = dict(appearance.caption_fields(state))
+        self.assertIn("Heavily oiled shoulders", fields["RACE / PHENOTYPE"])
+
+    def test_caption_substitutes_beauty_magnitude_z(self):
+        wording = {"frame": {"Lanky": "Z Lanky"}}
+        state = {
+            "beauty_tags": {"frame": ["Lanky"]},
+            "beauty_z": {"frame": {"Lanky": "heavily"}},
+        }
+        with patch.object(appearance, "custom_wording", return_value=wording):
+            fields = dict(appearance.caption_fields(state))
+        self.assertIn("heavily Lanky", fields["BEAUTY / APPEARANCE"])
+
+    def test_skin_detail_caption_substitutes_magnitude_and_body_part(self):
+        wording = {"skin_details": {"Lightly oiled skin": "Z oiled Y"}}
+        state = {
+            "beauty_tags": {"skin_details": ["Lightly oiled skin"]},
+            "beauty_y": {"skin_details": {"Lightly oiled skin": "shoulders"}},
+            "beauty_z": {"skin_details": {"Lightly oiled skin": "heavily"}},
+        }
+        with patch.object(appearance, "custom_wording", return_value=wording):
+            fields = dict(appearance.caption_fields(state))
+        self.assertIn("Heavily oiled shoulders", fields["RACE / PHENOTYPE"])
+
     def test_caption_keeps_original_when_no_custom_wording_exists(self):
         state = {"beauty_tags": {"skin_details": ["Lightly oiled skin"]}}
         with patch.object(appearance, "custom_wording", return_value={}):
@@ -26,11 +58,14 @@ class BeautyWordingTests(unittest.TestCase):
 
     def test_full_option_editor_persists_y_choices(self):
         with tempfile.TemporaryDirectory() as directory:
-            with patch.object(appearance, "_CUSTOM_WORDING_PATH", Path(directory) / "wording.json"), patch.object(appearance, "_CUSTOM_Y_PATH", Path(directory) / "choices.json"), patch.object(appearance, "_CUSTOM_DISPLAY_PATH", Path(directory) / "display.json"):
-                wording, choices, display = appearance.set_custom_beauty_option("skin_details", "Lightly oiled skin", "Lightly oiled Y", ["shoulders", "legs"], "Lightly oiled Y")
+            with patch.object(appearance, "_CUSTOM_WORDING_PATH", Path(directory) / "wording.json"), patch.object(appearance, "_CUSTOM_Y_PATH", Path(directory) / "choices.json"), patch.object(appearance, "_CUSTOM_Z_PATH", Path(directory) / "z_choices.json"), patch.object(appearance, "_CUSTOM_DISPLAY_PATH", Path(directory) / "display.json"):
+                wording, choices, display, z_choices = appearance.set_custom_beauty_option("skin_details", "Lightly oiled skin", "Lightly oiled Y", ["shoulders", "legs"], "Lightly oiled Y")
                 self.assertEqual(wording["skin_details"]["Lightly oiled skin"], "Lightly oiled Y")
                 self.assertEqual(choices["skin_details"]["Lightly oiled skin"], ["shoulders", "legs"])
                 self.assertEqual(display["skin_details"]["Lightly oiled skin"], "Lightly oiled Y")
+                self.assertEqual(z_choices, {})
+                _, _, _, saved_z = appearance.set_custom_beauty_option("frame", "Lanky", "Z Lanky", [], "Lanky", ["lightly", "heavily"])
+                self.assertEqual(saved_z["frame"]["Lanky"], ["lightly", "heavily"])
                 with self.assertRaises(ValueError):
                     appearance.set_custom_beauty_option("skin_details", "Lightly oiled skin", "Lightly oiled Y", [])
 

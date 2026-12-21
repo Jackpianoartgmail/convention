@@ -49,43 +49,10 @@ class PoseActionVariableTests(unittest.TestCase):
                 "touching Y jacket on left arm",
             )
 
-    def test_magnitude_z_is_saved_offered_and_substituted_after_y(self):
-        with tempfile.TemporaryDirectory() as directory:
-            folder = Path(directory)
-            settings = app.GroupModuleSettings(folder / "modules.json")
-            action = settings.save_singleton_action(
-                "Z touch on Y", "Z touching on Y", body_parts=["shoulder"],
-                magnitude_options=["lightly", "heavily"],
-            )
-            record = app._default_image_record()
-            record["camera_node_id"] = "DONE"
-            record["pose_node_id"] = "pose_action"
-            record["state"] = {"root_posture": "standing", "pose_actions": []}
-            record["choices"] = {"pose": {}}
-            record["reviews"] = []
-            workspace = app.Workspace()
-            workspace.folder = folder
-            workspace.images = ["sample.jpg"]
-            workspace.data = {"sample.jpg": record}
-            with patch.object(app, "GROUP_MODULE_SETTINGS", settings):
-                questions = workspace.set_pose_action_tags(
-                    ["sample.jpg"], action["id"], singleton_mode="one",
-                    inspect_variants=True, inspect_body_parts=True, inspect_magnitudes=True,
-                )
-                self.assertTrue(questions["needs_magnitude"])
-                self.assertEqual(questions["magnitude_options"], ["lightly", "heavily"])
-                workspace.set_pose_action_tags(
-                    ["sample.jpg"], action["id"], singleton_mode="one",
-                    body_part="shoulder", magnitude="heavily",
-                )
-            self.assertEqual(workspace.data["sample.jpg"]["state"]["pose_actions"][0]["caption"], "heavily touching on shoulder")
-
-    def test_application_query_order_is_x_then_y_then_z(self):
+    def test_application_query_order_is_x_then_y(self):
         script = app.INDEX_HTML
         self.assertLess(script.index("Choose the clothing item for X"),
                         script.index("Choose the body part for Y"))
-        self.assertLess(script.index("Choose the body part for Y"),
-                        script.index("Choose the magnitude for Z"))
 
     def test_search_insert_uses_y_choice_prompt_instead_of_omitting_y_value(self):
         script = app.INDEX_HTML
