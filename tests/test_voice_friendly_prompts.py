@@ -27,13 +27,36 @@ class VoiceFriendlyPromptTests(unittest.TestCase):
         self.assertEqual(extensions.resolve_next_node_id_extended("sitting_splay_vertical_side", state),
                          "sitting_splay_knee_rotation")
 
+    def test_splay_full_body_uses_specific_foot_width_choices(self):
+        node = trees._build_sitting_splay_foot_width_node({})
+        self.assertEqual([option["label"] for option in node["options"]],
+                         ["Foot width unspecified", "Feet at hip width", "Feet wide apart",
+                          "Feet very wide apart"])
+        caption = trees._compile_sitting_splay_legs({
+            "root_posture": "sitting", "pose_archetype": "sitting_splay_sit",
+            "primary_framing": "Full-body framing", "sitting_splay_mode": "symmetrical",
+            "sitting_splay_foot_width": "very_wide"})
+        self.assertIn("feet very wide apart", caption)
+        self.assertNotIn("feet together", caption)
+
+    def test_full_body_pending_splay_amount_migrates_to_foot_width(self):
+        record = {"pose_node_id": "sitting_splay_degree",
+                  "state": {"root_posture": "sitting", "pose_archetype": "sitting_splay_sit",
+                            "primary_framing": "Full-body framing", "sitting_splay_degree": "sharp"},
+                  "choices": {"pose": {"sitting_splay_degree": {"option_id": "splay_degree_sharp"}}}}
+        app._migrate_splay_amount_pending_to_foot_width(record)
+        self.assertEqual(record["pose_node_id"], "sitting_splay_foot_width")
+        self.assertEqual(record["state"]["sitting_splay_degree"], "")
+        self.assertNotIn("sitting_splay_degree", record["choices"]["pose"])
+
     def test_splay_amount_tiers_only_run_when_feet_are_cropped(self):
         full_body = {"root_posture": "sitting", "pose_archetype": "sitting_splay_sit",
                      "primary_framing": "Full-body framing", "sitting_splay_mode": "symmetrical"}
         cropped = {**full_body, "primary_framing": "Knee-up framing"}
         next_step = extensions.resolve_next_node_id_extended("sitting_splay_thigh_angle", full_body)
-        self.assertNotEqual(next_step, "sitting_splay_degree")
-        self.assertEqual(next_step, "sitting_stagger")
+        self.assertEqual(next_step, "sitting_splay_foot_width")
+        self.assertEqual(extensions.resolve_next_node_id_extended("sitting_splay_foot_width", full_body),
+                         "sitting_stagger")
         self.assertEqual(extensions.resolve_next_node_id_extended("sitting_stagger", full_body),
                          "sitting_foot_stance")
         self.assertEqual(extensions.resolve_next_node_id_extended("sitting_splay_thigh_angle", cropped),

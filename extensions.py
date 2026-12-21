@@ -273,7 +273,7 @@ def _build_silent_updates(node_id: str, state: Dict[str, Any]) -> Dict[str, Any]
     elif node_id == "sitting_l_tuck_shin_relation":
         u["sitting_l_tuck_shin_relation"] = "perfectly_together"
     elif node_id == "sitting_splay_mode":
-        u.update({"sitting_splay_mode": "symmetrical", "sitting_splay_side": "", "sitting_splay_choice": "", "sitting_splay_thigh_spacing": "", "sitting_splay_thigh_angle": "", "sitting_splay_pattern": "", "sitting_splay_degree": "", "sitting_splay_knee_rotation": "neutral"})
+        u.update({"sitting_splay_mode": "symmetrical", "sitting_splay_side": "", "sitting_splay_choice": "", "sitting_splay_thigh_spacing": "", "sitting_splay_thigh_angle": "", "sitting_splay_pattern": "", "sitting_splay_degree": "", "sitting_splay_foot_width": "", "sitting_splay_knee_rotation": "neutral"})
     elif node_id == "sitting_splay_side":
         u["sitting_splay_side"] = "unspecified"
     elif node_id == "sitting_splay_thigh_spacing":
@@ -1238,7 +1238,7 @@ def resolve_next_node_id_extended(current_node_id: Optional[str], state: dict) -
         if state.get("sitting_splay_mode") == "asymmetrical":
             return "sitting_splay_pattern"
         if trees.compute_visibility_flags(state)["feet_visible"]:
-            return trees._resolve_sitting_post_leg_entry(state, _resolve_post_leg_phase3_entry_ext)
+            return "sitting_splay_foot_width"
         return "sitting_splay_degree"
 
     if current_node_id == "sitting_splay_pattern":
@@ -1249,17 +1249,22 @@ def resolve_next_node_id_extended(current_node_id: Optional[str], state: dict) -
         if trees.compute_visibility_flags(state)["feet_visible"]:
             if state.get("sitting_splay_mode") == "asymmetrical" and trees.compute_visibility_flags(state)["knees_visible"]:
                 return "sitting_splay_knee_rotation"
-            return trees._resolve_sitting_post_leg_entry(state, _resolve_post_leg_phase3_entry_ext)
+            return "sitting_splay_foot_width"
         return "sitting_splay_degree"
 
     if current_node_id == "sitting_splay_vertical_side":
         if trees.compute_visibility_flags(state)["feet_visible"]:
-            return "sitting_splay_knee_rotation" if state.get("sitting_splay_mode") == "asymmetrical" and trees.compute_visibility_flags(state)["knees_visible"] else trees._resolve_sitting_post_leg_entry(state, _resolve_post_leg_phase3_entry_ext)
+            return "sitting_splay_knee_rotation" if state.get("sitting_splay_mode") == "asymmetrical" and trees.compute_visibility_flags(state)["knees_visible"] else "sitting_splay_foot_width"
         return "sitting_splay_degree"
+
+    if current_node_id == "sitting_splay_foot_width":
+        return trees._resolve_sitting_post_leg_entry(state, _resolve_post_leg_phase3_entry_ext)
 
     if current_node_id in ("sitting_splay_degree", "sitting_splay_knee_rotation", "sitting_splay_detail"):
         if current_node_id == "sitting_splay_degree" and state.get("sitting_splay_mode") == "asymmetrical" and trees.compute_visibility_flags(state)["knees_visible"]:
             return "sitting_splay_knee_rotation"
+        if current_node_id == "sitting_splay_knee_rotation" and trees.compute_visibility_flags(state)["feet_visible"]:
+            return "sitting_splay_foot_width"
         return trees._resolve_sitting_post_leg_entry(state, _resolve_post_leg_phase3_entry_ext)
 
     m_spread_flow = {

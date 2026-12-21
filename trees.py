@@ -10723,6 +10723,7 @@ _SITTING_STRUCTURED_LEG_RESET = {
     "sitting_splay_pattern": "",
     "sitting_splay_vertical_side": "",
     "sitting_splay_degree": "",
+    "sitting_splay_foot_width": "",
     "sitting_splay_knee_rotation": "neutral",
     "sitting_m_spread_width": "wide",
     "sitting_m_spread_thigh_pitch": "upward",
@@ -11814,6 +11815,7 @@ def _build_sitting_splay_mode_node(state: dict) -> dict:
                     "sitting_splay_direction": "",
                     "sitting_splay_pattern": "",
                     "sitting_splay_degree": "",
+                    "sitting_splay_foot_width": "",
                     "sitting_splay_knee_rotation": "neutral",
                 },
             },
@@ -11829,6 +11831,7 @@ def _build_sitting_splay_mode_node(state: dict) -> dict:
                     "sitting_splay_direction": "",
                     "sitting_splay_pattern": "",
                     "sitting_splay_degree": "",
+                    "sitting_splay_foot_width": "",
                     "sitting_splay_knee_rotation": "neutral",
                 },
             },
@@ -11924,6 +11927,24 @@ def _build_sitting_splay_detail_node(state: dict) -> dict:
     if is_asym:
         return _build_sitting_splay_pattern_node(state)
     return _build_sitting_splay_degree_node(state)
+
+
+def _build_sitting_splay_foot_width_node(state: dict) -> dict:
+    return {
+        "id": "sitting_splay_foot_width",
+        "title": "Seated Splay-Sit — Foot Width",
+        "prompt": "How wide apart are the feet?",
+        "options": [
+            {"id": "__silent_default__", "label": "Foot width unspecified",
+             "updates": {"sitting_splay_foot_width": "unspecified"}},
+            {"id": "splay_foot_width_hip", "label": "Feet at hip width",
+             "updates": {"sitting_splay_foot_width": "hip_width"}},
+            {"id": "splay_foot_width_wide", "label": "Feet wide apart",
+             "updates": {"sitting_splay_foot_width": "wide"}},
+            {"id": "splay_foot_width_very_wide", "label": "Feet very wide apart",
+             "updates": {"sitting_splay_foot_width": "very_wide"}},
+        ],
+    }
 
 
 def _build_sitting_splay_degree_node(state: dict) -> dict:
@@ -12848,6 +12869,8 @@ def _compile_sitting_splay_legs(state: dict, toe_str: str = "") -> str:
     amount = {"slight": "slightly", "moderate": "moderately", "sharp": "sharply"}.get(degree, "")
     pattern = state.get("sitting_splay_pattern", "") or ("lower_splayed" if "one_splayed_other_vert" in chosen else "both_splayed")
     splay_modifier = (amount + " ") if amount else ""
+    foot_width = {"hip_width": "feet at hip width", "wide": "feet wide apart",
+                  "very_wide": "feet very wide apart"}.get(state.get("sitting_splay_foot_width", ""), "")
 
     if pattern == "one_vertical":
         pair = get_leg_pair_labels(state)
@@ -12897,6 +12920,8 @@ def _compile_sitting_splay_legs(state: dict, toe_str: str = "") -> str:
             details.append("the thighs " + thigh_phrase)
         if shin_detail:
             details.append(shin_detail)
+        if foot_width:
+            details.append("the " + foot_width)
         rotation = state.get("sitting_splay_knee_rotation", "neutral")
         if rotation in ("inward", "outward") and shin_detail:
             target = "knees of the splayed legs" if pattern == "both_splayed" else "knee of the splayed leg"
@@ -12915,6 +12940,8 @@ def _compile_sitting_splay_legs(state: dict, toe_str: str = "") -> str:
             details.append("the thighs " + angle_phrase)
         if shin_detail:
             details.append(shin_detail)
+        if foot_width:
+            details.append("the " + foot_width)
         if details:
             base += ", with " + " and ".join(details)
     if toe_str:
@@ -13598,6 +13625,8 @@ def _sitting_both_feet_stance_eligible(state: dict) -> bool:
     if _is_leg_config_omitted(state) or state.get("_silenced_leg_config", False):
         return False
     if not _sitting_both_feet_visible(state):
+        return False
+    if state.get("pose_archetype") == "sitting_splay_sit" and state.get("sitting_splay_foot_width"):
         return False
     arch = state.get("pose_archetype", "sitting_standard")
     if arch in (
@@ -16616,6 +16645,7 @@ NODE_BUILDERS = {
     "sitting_splay_vertical_side": _build_sitting_splay_vertical_side_node,
     "sitting_splay_detail": _build_sitting_splay_detail_node,
     "sitting_splay_degree": _build_sitting_splay_degree_node,
+    "sitting_splay_foot_width": _build_sitting_splay_foot_width_node,
     "sitting_splay_knee_rotation": _build_sitting_splay_knee_rotation_node,
     "sitting_m_spread_width": _build_sitting_m_spread_width_node,
     "sitting_m_spread_thigh_pitch": (lambda state: _build_sitting_m_spread_dimension_node("sitting_m_spread_thigh_pitch", state)),
@@ -17566,7 +17596,7 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
     if current_node_id == "sitting_splay_thigh_angle":
         if state.get("sitting_splay_mode") == "asymmetrical":
             return "sitting_splay_pattern"
-        return (_resolve_sitting_post_leg_entry(state) if compute_visibility_flags(state)["feet_visible"]
+        return ("sitting_splay_foot_width" if compute_visibility_flags(state)["feet_visible"]
                 else "sitting_splay_degree")
 
     if current_node_id == "sitting_splay_pattern":
@@ -17577,15 +17607,18 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
         if compute_visibility_flags(state)["feet_visible"]:
             if state.get("sitting_splay_mode") == "asymmetrical" and compute_visibility_flags(state)["knees_visible"]:
                 return "sitting_splay_knee_rotation"
-            return _resolve_sitting_post_leg_entry(state)
+            return "sitting_splay_foot_width"
         return "sitting_splay_degree"
 
     if current_node_id == "sitting_splay_vertical_side":
         if compute_visibility_flags(state)["feet_visible"]:
             if state.get("sitting_splay_mode") == "asymmetrical" and compute_visibility_flags(state)["knees_visible"]:
                 return "sitting_splay_knee_rotation"
-            return _resolve_sitting_post_leg_entry(state)
+            return "sitting_splay_foot_width"
         return "sitting_splay_degree"
+
+    if current_node_id == "sitting_splay_foot_width":
+        return _resolve_sitting_post_leg_entry(state)
 
     if current_node_id == "sitting_splay_detail":
         return _resolve_sitting_post_leg_entry(state)
@@ -17596,7 +17629,8 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
         return _resolve_sitting_post_leg_entry(state)
 
     if current_node_id == "sitting_splay_knee_rotation":
-        return _resolve_sitting_post_leg_entry(state)
+        return ("sitting_splay_foot_width" if compute_visibility_flags(state)["feet_visible"]
+                else _resolve_sitting_post_leg_entry(state))
 
     m_spread_flow = {
         "sitting_m_spread_width": "sitting_m_spread_thigh_pitch",

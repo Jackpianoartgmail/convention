@@ -2667,6 +2667,30 @@ def _migrate_legacy_hip_cock(record: dict) -> None:
                 migrate_choice(saved.get("signature"))
 
 
+def _migrate_splay_amount_pending_to_foot_width(record: dict) -> None:
+    """Move in-progress full-body splay records from retired amount tier to foot width."""
+    state = record.get("state")
+    if not isinstance(state, dict) or record.get("reviews", {}).get("pose"):
+        return
+    if (state.get("root_posture") != "sitting"
+            or state.get("pose_archetype") != "sitting_splay_sit"
+            or not trees.compute_visibility_flags(state)["feet_visible"]):
+        return
+    pending = str(record.get("pose_node_id") or "")
+    parsed = seated_leg_tiers.parse(pending)
+    if pending != "sitting_splay_degree" and not (parsed and parsed[0] == "sitting_splay_degree"):
+        return
+    record["pose_node_id"] = "sitting_splay_foot_width"
+    state["sitting_splay_degree"] = ""
+    choices = record.get("choices", {}).get("pose", {})
+    if isinstance(choices, dict):
+        choices.pop("sitting_splay_degree", None)
+        for key in list(choices):
+            parsed_choice = seated_leg_tiers.parse(key)
+            if parsed_choice and parsed_choice[0] == "sitting_splay_degree":
+                choices.pop(key, None)
+
+
 def _migrate_legacy_sitting_high_cross(record: dict) -> None:
     """Migrate in-progress sitting_high_cross records into sit_crossed without re-asking seat or seat height."""
     state = record.get("state")
@@ -3322,6 +3346,7 @@ class Workspace:
                     }
                     _migrate_legacy_hip_cock(data[img])
                     _migrate_legacy_sitting_high_cross(data[img])
+                    _migrate_splay_amount_pending_to_foot_width(data[img])
                     _migrate_pending_seat_height(data[img])
                     _migrate_pending_crossed_module(data[img])
                     appearance.migrate_skin_undertones(data[img]['state'])
