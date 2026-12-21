@@ -1863,7 +1863,7 @@ def _build_tab_node_raw(tab: str, node_id: str, state: dict) -> dict:
     # This page already exists solely to choose one or both legs; don't
     # insert a redundant pose-selection step before its left/right answers.
     parsed_secondary = trees._secondary_node_id(node_id)
-    already_side_page = node_id in ("standing_side_sway_side", "standing_stagger_side", "sitting_stagger_side", "standing_generic_side", "shoulder_tilt", "standing_split_torso_direction", "standing_split_bend", "sitting_crossed_over_leg", "sitting_lift_side", "sitting_knee_pop_side", "sitting_splay_side", "sitting_tilted_v_side", "sitting_knee_rotation", "sitting_foot_side", "torso_support_arm_count", "sitting_splay_vertical_side") or bool(parsed_secondary and parsed_secondary[0] == "count")
+    already_side_page = node_id in ("standing_side_sway_side", "standing_stagger_side", "sitting_stagger_side", "standing_generic_side", "shoulder_tilt", "standing_split_torso_direction", "standing_split_bend", "sitting_crossed_over_leg", "sitting_lift_side", "sitting_knee_pop_side", "sitting_splay_side", "sitting_tilted_v_side", "sitting_knee_rotation", "sitting_foot_side", "torso_support_arm_count", "sitting_splay_vertical_side", "toe_support_side") or bool(parsed_secondary and parsed_secondary[0] == "count")
     buckets = (copy.deepcopy(node.get("options", [])) if already_side_page
                else trees.build_leg_pair_buckets(node.get("options", [])))
     has_pairs = any(b.get("leg_split") for b in buckets)

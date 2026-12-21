@@ -27,6 +27,22 @@ class VoiceFriendlyPromptTests(unittest.TestCase):
         self.assertEqual(extensions.resolve_next_node_id_extended("sitting_splay_vertical_side", state),
                          "sitting_splay_knee_rotation")
 
+    def test_toe_support_after_footwear_asks_count_and_side(self):
+        state = {"root_posture": "sitting", "primary_framing": "Full-body framing",
+                 "propped_on_toes": True, "standing_toes_propped": "none"}
+        self.assertEqual(extensions.resolve_next_node_id_extended("footwear", state),
+                         "toe_support_side")
+        node = app.get_tab_node("pose", "toe_support_side", state)
+        self.assertIn("one foot or both feet", node["prompt"])
+        labels = [option["label"] for option in node["options"]]
+        self.assertIn("One foot — Left foot", labels)
+        self.assertIn("One foot — Right foot", labels)
+        self.assertIn("Both feet", labels)
+        self.assertEqual(trees._toe_support_caption_suffix({**state, "toe_support_side": "left"}),
+                         ", with the left foot propped on the toes")
+        self.assertEqual(trees._toe_support_caption_suffix({**state, "toe_support_side": "both"}),
+                         ", with both feet propped on the toes")
+
     def test_splay_full_body_uses_specific_foot_width_choices(self):
         node = trees._build_sitting_splay_foot_width_node({})
         self.assertEqual([option["label"] for option in node["options"]],

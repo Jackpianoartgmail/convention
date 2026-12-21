@@ -2400,6 +2400,7 @@ def _build_footwear_node(state: Dict[str, Any]) -> Dict[str, Any]:
                 "updates": {
                     "in_high_heels": False,
                     "propped_on_toes": False,
+                    "toe_support_side": "",
                 },
             },
             {
@@ -2408,6 +2409,7 @@ def _build_footwear_node(state: Dict[str, Any]) -> Dict[str, Any]:
                 "updates": {
                     "in_high_heels": True,
                     "propped_on_toes": False,
+                    "toe_support_side": "",
                 },
             },
             {
@@ -2416,6 +2418,7 @@ def _build_footwear_node(state: Dict[str, Any]) -> Dict[str, Any]:
                 "updates": {
                     "in_high_heels": True,
                     "propped_on_toes": True,
+                    "toe_support_side": "",
                 },
             },
             {
@@ -2424,6 +2427,7 @@ def _build_footwear_node(state: Dict[str, Any]) -> Dict[str, Any]:
                 "updates": {
                     "in_high_heels": False,
                     "propped_on_toes": True,
+                    "toe_support_side": "",
                 },
             },
         ],
@@ -2458,6 +2462,32 @@ def _arm_figure_options(field: str) -> List[Dict[str, Any]]:
         {"id": oid, "label": clause, "updates": {field: clause, "unseen_support": False}}
         for oid, clause in entries
     ]
+
+
+def _build_toe_support_side_node(state: dict) -> dict:
+    left, right = get_leg_pair_labels(state)
+    return {
+        "id": "toe_support_side",
+        "title": "Toe Support — Which Foot?",
+        "prompt": "Is one foot or both feet propped on the toes? If one, which foot?",
+        "options": [
+            {"id": "__silent_default__", "label": "One or both feet, side unspecified",
+             "updates": {"toe_support_side": "unspecified"}},
+            {"id": "toe_support_left", "label": f"One foot — {left.capitalize()} foot",
+             "updates": {"toe_support_side": left}},
+            {"id": "toe_support_right", "label": f"One foot — {right.capitalize()} foot",
+             "updates": {"toe_support_side": right}},
+            {"id": "toe_support_both", "label": "Both feet",
+             "updates": {"toe_support_side": "both"}},
+        ],
+    }
+
+
+def _toe_support_side_already_known(state: dict) -> bool:
+    pair = get_leg_pair_labels(state)
+    if state.get("toe_support_side") in (*pair, "both"):
+        return True
+    return state.get("standing_toes_propped") in (*pair, "both")
 
 
 def _build_arm_configuration_node(state: Dict[str, Any]) -> Dict[str, Any]:
@@ -9313,6 +9343,7 @@ def _build_sitting_archetype_node(state: dict) -> dict:
                     "crossed_legs_modifier": "",
                     "in_high_heels": False,
                     "propped_on_toes": False,
+                    "toe_support_side": "",
                 },
             })
         return {
@@ -16709,6 +16740,7 @@ NODE_BUILDERS = {
 
     # Phase 3 & 4: Shared Orthogonal Nodes, Camera Tilt & Placement
     "footwear": _build_footwear_node,
+    "toe_support_side": _build_toe_support_side_node,
     "arm_configuration": _build_arm_configuration_node,
     "arm_limb_holding": _build_arm_limb_holding_and_reach_node,
     "pose_action": _build_pose_action_node,
@@ -17866,6 +17898,10 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
     # PHASE 3 & 4: SHARED ORTHOGONAL NODES, CAMERA TILT & PLACEMENT
     # ------------------------------------------------------------------------
     if current_node_id == "footwear":
+        if state.get("propped_on_toes") and not _toe_support_side_already_known(state):
+            return "toe_support_side"
+        return _resolve_arm_phase_entry(state)
+    if current_node_id == "toe_support_side":
         return _resolve_arm_phase_entry(state)
 
     if current_node_id == "arm_configuration":
@@ -18453,6 +18489,19 @@ def _normalize_saved_visible_thigh_clause(clause: str) -> str:
     return f"The {match[1]} thigh is {match[2]}{match[3] or ''}."
 
 
+def _toe_support_caption_suffix(state: dict) -> str:
+    if not (state.get("propped_on_toes") and is_footwear_eligible(state)):
+        return ""
+    side = state.get("toe_support_side", "")
+    if side not in ("left", "right", "near", "far", "upper", "lower", "both"):
+        side = state.get("standing_toes_propped", "")
+    if side == "both":
+        return ", with both feet propped on the toes"
+    if side in ("left", "right", "near", "far", "upper", "lower"):
+        return f", with the {side} foot propped on the toes"
+    return ", propped on the toes"
+
+
 def _compile_leg_configuration(state: dict) -> Optional[str]:
     """
     Compile Field 2: LEG CONFIGURATION.
@@ -18470,7 +18519,7 @@ def _compile_leg_configuration(state: dict) -> Optional[str]:
 
     vis = compute_visibility_flags(state)
     root = state.get("root_posture", "standing")
-    toe_str = ", propped on the toes" if (state.get("propped_on_toes") and is_footwear_eligible(state)) else ""
+    toe_str = _toe_support_caption_suffix(state)
 
     if root in ("standing", "bending_over", "pelvic_undershot"):
         clause = state.get("standing_leg_clause", "The legs are at hip width and straight.")

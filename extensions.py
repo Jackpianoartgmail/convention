@@ -1500,6 +1500,10 @@ def resolve_next_node_id_extended(current_node_id: Optional[str], state: dict) -
 
     # PHASE 3 & 4: SHARED ORTHOGONAL NODES & COMPOSITION
     if current_node_id == "footwear":
+        if state.get("propped_on_toes") and not trees._toe_support_side_already_known(state):
+            return "toe_support_side"
+        return trees._resolve_arm_phase_entry(state)
+    if current_node_id == "toe_support_side":
         return trees._resolve_arm_phase_entry(state)
     if current_node_id == "arm_configuration":
         if trees._is_leg_config_omitted(state):
@@ -1808,7 +1812,7 @@ def _compile_leg_configuration_ext(state: dict) -> Optional[str]:
 
     vis = trees.compute_visibility_flags(state)
     root = state.get("root_posture", "standing")
-    toe_str = ", propped on the toes" if (state.get("propped_on_toes") and trees.is_footwear_eligible(state)) else ""
+    toe_str = trees._toe_support_caption_suffix(state)
 
     if root in ("standing", "bending_over", "pelvic_undershot"):
         clause = state.get("standing_leg_clause", "The legs are at hip width and straight.")
