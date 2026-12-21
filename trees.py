@@ -2949,15 +2949,15 @@ def _build_arm_limb_holding_and_reach_node(state: Dict[str, Any]) -> Dict[str, A
 
 def _build_full_alignment_node(state: dict) -> dict:
     neutral_updates = {
-        "full_alignment": True, "torso_base_pitch": "Upright",
-        "_full_alignment_arched_selected": False,
+        "full_alignment": False, "torso_base_pitch": "Upright",
+        "_full_alignment_shape_selected": True,
         "torso_lateral_mode": "none", "torso_arched": False,
-        "torso_slouched": False, "torso_slouch_arch_active": False,
+        "torso_slouched": False, "torso_slouch_arch_active": True,
         "torso_decoupled_chest": "none", "torso_axial_twist": False,
         "pelvis_sagittal": "Upright", "pelvis_lateral_tilt": False,
-        "_silenced_torso_pitch": True, "_silenced_torso_lat": True,
-        "_silenced_torso_slouch_arch": True, "_silenced_torso_twist": True,
-        "_silenced_pelvis": True,
+        "_silenced_torso_pitch": False, "_silenced_torso_lat": False,
+        "_silenced_torso_slouch_arch": False, "_silenced_torso_twist": False,
+        "_silenced_pelvis": False,
     }
     slouched_updates = dict(neutral_updates)
     slouched_updates.update({
@@ -2968,10 +2968,10 @@ def _build_full_alignment_node(state: dict) -> dict:
     })
     arched_updates = {
         "full_alignment": False, "torso_base_pitch": "Upright",
+        "_full_alignment_shape_selected": True,
         "torso_lateral_mode": "none", "torso_arched": True,
         "torso_slouched": False, "torso_slouch_arch_active": True,
         "torso_decoupled_chest": "none", "torso_axial_twist": False,
-        "_full_alignment_arched_selected": True,
         "_silenced_torso_pitch": False, "_silenced_torso_lat": False,
         "_silenced_torso_slouch_arch": False, "_silenced_torso_twist": False,
         "_silenced_pelvis": False,
@@ -2987,7 +2987,7 @@ def _build_full_alignment_node(state: dict) -> dict:
                  "updates": arched_updates},
                 {"id": "full_alignment_no", "label": "No / not sure — Describe alignment separately",
                  "updates": {"full_alignment": False, "torso_arched": False,
-                             "_full_alignment_arched_selected": False,
+                             "_full_alignment_shape_selected": False,
                              "_silenced_torso_pitch": False, "_silenced_torso_lat": False,
                              "_silenced_torso_slouch_arch": False, "_silenced_torso_twist": False,
                              "_silenced_pelvis": False}},
@@ -17140,7 +17140,7 @@ def _is_pelvis_omitted(state: dict) -> bool:
 
 
 def _torso_slouch_arch_next(state: dict) -> str:
-    return "torso_chest_and_twist" if state.get("_full_alignment_arched_selected") else "torso_slouch_arch"
+    return "torso_chest_and_twist" if state.get("_full_alignment_shape_selected") else "torso_slouch_arch"
 
 
 def _resolve_torso_or_next(state: dict) -> str:
