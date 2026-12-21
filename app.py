@@ -7340,9 +7340,9 @@ INDEX_HTML = r"""<!DOCTYPE html>
     padding: 10px 14px; border-bottom: 1px solid var(--border);
     font-size: 13px; font-weight: 600; display: flex; justify-content: space-between; align-items: center;
   }
-  .secondary-panel-picker { display: block; padding: 7px 10px; border-bottom: 1px solid var(--border); font: 12px system-ui, sans-serif; }
+  .secondary-panel-picker { display: block; padding: 3px 10px; border-bottom: 1px solid var(--border); font: 12px system-ui, sans-serif; }
   .secondary-panel-picker[hidden], .secondary-panel[hidden], .inspector-body[hidden], .inline-search[hidden] { display: none; }
-  .secondary-panel-picker select { display: block; width: 100%; margin-top: 4px; padding: 5px; color: var(--text); background: #1f2937; border: 1px solid #64748b; }
+  .secondary-panel-picker select { display: block; width: 100%; margin-top: 2px; padding: 3px 5px; color: var(--text); background: #1f2937; border: 1px solid #64748b; }
   .secondary-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
   .secondary-panel h3 { margin: 0; font-size: 14px; }
   .secondary-panel p { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
@@ -7352,7 +7352,11 @@ INDEX_HTML = r"""<!DOCTYPE html>
     color: #d1d5db;
   }
 
-  .inline-search { padding: 9px 12px; border-bottom: 1px solid var(--border); font: 12px/1.4 system-ui, sans-serif; }
+  .inline-search { flex: 0 0 auto; padding: 6px 10px; border-top: 1px solid var(--border); font: 12px/1.4 system-ui, sans-serif; }
+  .inline-search summary { cursor: pointer; font-weight: 600; }
+  .inspector-collapsible { flex: 0 0 auto; margin: 0 10px 6px; border-top: 1px solid var(--border); font: 12px/1.4 system-ui, sans-serif; }
+  .inspector-collapsible > summary { padding: 5px 0; cursor: pointer; font-weight: 600; }
+  .inspector-collapsible-content { max-height: 34vh; overflow-y: auto; padding: 0 0 6px; }
   .inline-search input { width: 100%; background: #0d0f14; color: var(--text); border: 1px solid #475569; border-radius: 5px; padding: 7px; user-select: text; }
   .inline-search-hint { color: var(--muted); margin: 4px 0; }
   .inline-search-results { max-height: 46vh; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; }
@@ -7693,13 +7697,14 @@ INDEX_HTML = r"""<!DOCTYPE html>
       <div class="bucket-list" id="secondary-list"></div>
     </div>
     <div id="workflow-suggestions" class="workflow-suggestions" aria-live="polite" hidden></div>
-    <div class="inline-search" id="inline-search">
-      <label for="inline-query">Find a previous choice</label>
+    <div class="inspector-body" id="inspector-body">Select an image to preview its compiled 6-field T5 caption.</div>
+    <details class="inline-search" id="inline-search">
+      <summary>Find a previous choice</summary>
+      <label for="inline-query">Search choices</label>
       <input id="inline-query" type="search" placeholder="Search choices, or /branch" autocomplete="off" disabled>
       <div class="inline-search-hint" id="inline-search-hint">Select exactly one image.</div>
       <div class="inline-search-results" id="inline-search-results" aria-live="polite"></div>
-    </div>
-    <div class="inspector-body" id="inspector-body">Select an image to preview its compiled 6-field T5 caption.</div>
+    </details>
   </div>
 </div>
 
@@ -11732,7 +11737,8 @@ function renderSecondaryPanel() {
   panel.hidden = !show;
   document.getElementById('inline-search').hidden = show || showSuggestions;
   document.getElementById('inspector-body').hidden = show || showSuggestions;
-  document.getElementById('workflow-suggestions').hidden = show || (!showSuggestions && !poseSuggestionKey);
+  document.getElementById('workflow-suggestions').hidden = show ||
+    (state.tab === 'pose-actions' ? !showSuggestions : !poseSuggestionKey);
   if (!show) return false;
   const title = document.getElementById('secondary-title'), prompt = document.getElementById('secondary-prompt');
   const list = document.getElementById('secondary-list');
@@ -11793,6 +11799,13 @@ async function updateInspector() {
   catch (_) { if (generation === inspectorGeneration) bodyEl.textContent = "Unable to load caption and choices."; return; }
   if (generation !== inspectorGeneration || state.folder !== folder || Array.from(state.selected)[0] !== first) return;
   const fragment = document.createDocumentFragment();
+  const preview = document.createElement("div");
+  preview.className = "caption-preview";
+  preview.textContent = res.formatted_text;
+  fragment.appendChild(preview);
+  const statusDetails = document.createElement("details"); statusDetails.className = "inspector-collapsible";
+  const statusSummary = document.createElement("summary"); statusSummary.textContent = "Workflow status"; statusDetails.appendChild(statusSummary);
+  const statusContent = document.createElement("div"); statusContent.className = "inspector-collapsible-content"; statusDetails.appendChild(statusContent);
   const statuses = document.createElement("div"); statuses.className = "workflow-statuses";
   const statusHeading = document.createElement("strong");
   statusHeading.textContent = `Workflow status for ${first}` + (state.selected.size > 1 ? " (first selected; navigation opens this image only)" : "");
@@ -11819,26 +11832,25 @@ async function updateInspector() {
     };
     statuses.appendChild(status);
   }
-  fragment.appendChild(statuses);
-  const preview = document.createElement("div");
-  preview.className = "caption-preview";
-  preview.textContent = res.formatted_text;
-  fragment.appendChild(preview);
+  statusContent.appendChild(statuses);
+  fragment.appendChild(statusDetails);
   if (res.review_pending && res.review_pending.length) {
     const warning = document.createElement("p");
     warning.className = "choice-hint";
     warning.textContent = `Some ${res.review_pending.join(" and ")} choices need review; the preview may still include previous values. Open the highlighted step above. Unchanged later choices are retained when compatible; some further steps may need confirmation.`;
     fragment.appendChild(warning);
   }
-  const heading = document.createElement("h3");
-  heading.className = "choice-heading";
+  const choicesDetails = document.createElement("details"); choicesDetails.className = "inspector-collapsible";
+  const heading = document.createElement("summary");
   heading.textContent = "Selected buckets";
-  fragment.appendChild(heading);
+  choicesDetails.appendChild(heading);
+  const choicesContent = document.createElement("div"); choicesContent.className = "inspector-collapsible-content";
+  choicesDetails.appendChild(choicesContent);
   const hint = document.createElement("p");
   hint.className = "choice-hint";
   hint.textContent = state.selected.size > 1 ? `Showing ${first} only. Choose a bucket to edit this image.` :
     "Choose a bucket to edit it. Unaffected later choices are kept.";
-  fragment.appendChild(hint);
+  choicesContent.appendChild(hint);
   let count = 0;
   for (const tab of ["camera", "pose", "production"]) {
     const entries = res.choices[tab] || [];
@@ -11846,7 +11858,7 @@ async function updateInspector() {
     const section = document.createElement("div");
     section.className = "choice-section";
     section.textContent = {camera: "Camera", pose: "Pose", production: "Photo & Shoot"}[tab];
-    fragment.appendChild(section);
+    choicesContent.appendChild(section);
     for (const entry of entries) {
       count++;
       const button = document.createElement("button");
@@ -11874,15 +11886,16 @@ async function updateInspector() {
           renderBuckets();
         }
       };
-      fragment.appendChild(button);
+      choicesContent.appendChild(button);
     }
   }
   if (!count) {
     const empty = document.createElement("p");
     empty.className = "choice-hint";
     empty.textContent = "No completed choices yet.";
-    fragment.appendChild(empty);
+    choicesContent.appendChild(empty);
   }
+  fragment.appendChild(choicesDetails);
   bodyEl.replaceChildren(fragment);
 }
 
