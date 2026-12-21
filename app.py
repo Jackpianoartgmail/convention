@@ -10811,6 +10811,7 @@ async function renderBuckets() {
         let actionClickTimer = null;
         b.onclick = () => { clearTimeout(actionClickTimer); actionClickTimer = setTimeout(() => setPoseActionTags(groupImages(), action.id), 260); };
         b.ondblclick = e => { e.preventDefault(); e.stopPropagation(); clearTimeout(actionClickTimer); openSingletonActionBuilder(action); };
+        row.appendChild(b);
         const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'grab-plate-config';
         edit.textContent = 'Edit';
         edit.setAttribute('aria-label', `Edit ${action.label} plate`);

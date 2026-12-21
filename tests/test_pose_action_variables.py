@@ -54,6 +54,14 @@ class PoseActionVariableTests(unittest.TestCase):
         self.assertLess(script.index("Choose the clothing item for X"),
                         script.index("Choose the body part for Y"))
 
+    def test_pose_action_custom_plate_button_is_rendered_before_edit_controls(self):
+        script = app.INDEX_HTML
+        start = script.index("for (const action of organizedActionOptions('singleton_action'")
+        end = script.index("results.appendChild(row);", start)
+        row = script[start:end]
+        self.assertIn("row.appendChild(b);", row)
+        self.assertLess(row.index("row.appendChild(b);"), row.index("row.appendChild(edit);"))
+
     def test_search_insert_uses_y_choice_prompt_instead_of_omitting_y_value(self):
         script = app.INDEX_HTML
         start = script.index("async function setSubjectLabel(")
