@@ -192,6 +192,60 @@ def custom_wording():
     except (OSError, ValueError):
         return {}
 
+_CUSTOM_Y_PATH = Path(__file__).resolve().parent / ".convention_beauty_y_choices.json"
+_CUSTOM_DISPLAY_PATH = Path(__file__).resolve().parent / ".convention_beauty_display_labels.json"
+
+def custom_display_labels():
+    try:
+        data = json.loads(_CUSTOM_DISPLAY_PATH.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+def _set_custom_display_label(group_id, label, display_label):
+    if not isinstance(display_label, str) or not display_label.strip() or len(display_label.strip()) > 80:
+        raise ValueError("Enter an option name between 1 and 80 characters")
+    data = custom_display_labels()
+    value = display_label.strip()
+    if value == label: data.get(group_id, {}).pop(label, None)
+    else: data.setdefault(group_id, {})[label] = value
+    data = {k:v for k,v in data.items() if v}
+    _CUSTOM_DISPLAY_PATH.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return data
+
+
+def custom_y_choices():
+    try:
+        data = json.loads(_CUSTOM_Y_PATH.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+def set_custom_beauty_option(group_id, label, wording, y_choices, display_label=None):
+    if not isinstance(y_choices, list) or len(y_choices) > 100 or any(not isinstance(x, str) or not x.strip() or len(x.strip()) > 80 for x in y_choices):
+        raise ValueError("Enter up to 100 body-part choices, each 1-80 characters")
+    display_label = label if display_label is None else display_label
+    if not isinstance(display_label, str) or not display_label.strip() or len(display_label.strip()) > 80:
+        raise ValueError("Enter an option name between 1 and 80 characters")
+    if len({x.strip().casefold() for x in y_choices}) != len(y_choices):
+        raise ValueError("Body-part choices must be unique")
+    if not isinstance(wording, str): raise ValueError("Enter option wording")
+    has_y = bool(re.search(r"(?<![A-Za-z0-9])Y(?![A-Za-z0-9])", wording))
+    if not has_y and y_choices:
+        raise ValueError("Add body-part choices only when the wording contains standalone Y")
+    if has_y and not y_choices:
+        raise ValueError("Add at least one body-part choice for Y")
+    wording_data = set_custom_wording(group_id, label, wording)
+    display_data = _set_custom_display_label(group_id, label, display_label if display_label is not None else label)
+    choices = custom_y_choices()
+    clean = [x.strip() for x in y_choices]
+    if clean: choices.setdefault(group_id, {})[label] = clean
+    else:
+        choices.get(group_id, {}).pop(label, None)
+        if not choices.get(group_id): choices.pop(group_id, None)
+    _CUSTOM_Y_PATH.write_text(json.dumps(choices, ensure_ascii=False, indent=2), encoding="utf-8")
+    return wording_data, choices, display_data
+
 def set_custom_wording(group_id, label, wording):
     if group_id not in BY_ID or label not in BY_ID[group_id]["options"]:
         raise ValueError("Unknown Beauty option")

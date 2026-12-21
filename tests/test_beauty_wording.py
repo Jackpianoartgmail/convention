@@ -1,4 +1,6 @@
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import appearance
@@ -21,6 +23,16 @@ class BeautyWordingTests(unittest.TestCase):
         with patch.object(appearance, "custom_wording", return_value={}):
             fields = dict(appearance.caption_fields(state))
         self.assertIn("Lightly oiled skin", fields["RACE / PHENOTYPE"])
+
+    def test_full_option_editor_persists_y_choices(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.object(appearance, "_CUSTOM_WORDING_PATH", Path(directory) / "wording.json"), patch.object(appearance, "_CUSTOM_Y_PATH", Path(directory) / "choices.json"), patch.object(appearance, "_CUSTOM_DISPLAY_PATH", Path(directory) / "display.json"):
+                wording, choices, display = appearance.set_custom_beauty_option("skin_details", "Lightly oiled skin", "Lightly oiled Y", ["shoulders", "legs"], "Lightly oiled Y")
+                self.assertEqual(wording["skin_details"]["Lightly oiled skin"], "Lightly oiled Y")
+                self.assertEqual(choices["skin_details"]["Lightly oiled skin"], ["shoulders", "legs"])
+                self.assertEqual(display["skin_details"]["Lightly oiled skin"], "Lightly oiled Y")
+                with self.assertRaises(ValueError):
+                    appearance.set_custom_beauty_option("skin_details", "Lightly oiled skin", "Lightly oiled Y", [])
 
     def test_wording_rejects_x_and_unknown_option(self):
         with self.assertRaises(ValueError):

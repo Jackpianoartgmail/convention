@@ -6889,6 +6889,8 @@ class Workspace:
             "appearance_schema": {"races": appearance.RACES, "groups": appearance.GROUPS,
                                   "tabs": appearance.TABS, "colors": appearance.GROUP_COLORS,
                                   "custom_wording": appearance.custom_wording(),
+                                  "custom_labels": appearance.custom_display_labels(),
+                                  "custom_y_choices": appearance.custom_y_choices(),
                                   "race_skin_groups": appearance.RACE_SKIN_GROUPS,
                                   "skin_tone_restrictions": appearance.SKIN_TONE_RESTRICTIONS},
         }
@@ -10534,20 +10536,57 @@ async function hideSingletonAction(id, hidden) {
 }
 // Shared renderer for the main subject sidebar and the optional right panel.
 function renderSubjectGroups(listEl, groups, {panelTab, groupRace = false, promptEl, secondary = false}) {
-  const applySubject = (group, label, images, remove = false) => {
+  const applySubject = async (group, label, images, remove = false) => {
     const wording = state.appearanceSchema.custom_wording?.[group]?.[label] || label;
     const hasY = /(?<![A-Za-z0-9])Y(?![A-Za-z0-9])/.test(wording);
     let y = null;
-    if (!remove && hasY) { y = prompt(`What body part should Y stand for in "${wording}"?`); if (y === null) return; y = y.trim(); if (!y) { alert('Enter a body part for Y.'); return; } }
+    if (!remove && hasY) {
+      const choices = state.appearanceSchema.custom_y_choices?.[group]?.[label] || [];
+      y = choices.length ? await chooseBeautyBodyPart(wording, choices) : prompt(`What body part should Y stand for in "${wording}"?`);
+      if (y === null) return; y = y.trim(); if (!y) { alert('Choose or enter a body part for Y.'); return; }
+    }
     return setSubjectLabel(group, label, images, remove, secondary ? panelTab : null, y);
   };
-  const displayBeautyLabel = (group, label) => state.appearanceSchema.custom_wording?.[group]?.[label] || label;
-  const editBeautyLabel = async (group, label) => {
-    const current = displayBeautyLabel(group, label);
-    const wording = prompt(`Edit wording for "${label}". Use standalone Y for a body part.`, current);
-    if (wording === null) return;
-    try { const result = await api('/api/beauty_wording', {group, label, wording}); state.appearanceSchema.custom_wording = result.custom_wording; renderAll(); }
-    catch (error) { alert(error.message || 'Could not save wording.'); }
+  const chooseBeautyBodyPart = (wording, choices) => new Promise(resolve => {
+    const dialog = v2Dialog(`Choose body part for ${wording}`), form = v2Element('form'); dialog.appendChild(form);
+    const select = document.createElement('select');
+    for (const value of choices) { const option = document.createElement('option'); option.value = value; option.textContent = value; select.appendChild(option); }
+    v2Field(form, 'Body part (Y)', select);
+    const cancel = v2Element('button', 'Cancel'); cancel.type = 'button'; cancel.onclick = () => { dialog.close(); resolve(null); };
+    const use = v2Element('button', 'Apply', 'primary'); use.type = 'submit'; form.append(cancel, use);
+    form.onsubmit = e => { e.preventDefault(); const value = select.value; dialog.close(); resolve(value); };
+  });
+  const openBeautyOptionEditor = (group, label) => {
+    const dialog = v2Dialog(`Edit Beauty option: ${label}`), form = v2Element('form'); dialog.appendChild(form);
+    const displayName = v2Input(displayBeautyLabel(group, label), 80); v2Field(form, 'Option name shown in Beauty', displayName);
+    const wording = v2Input(state.appearanceSchema.custom_wording?.[group]?.[label] || label, 120); v2Field(form, 'Caption wording (standalone Y is optional)', wording);
+    const bodyParts = document.createElement('textarea'); bodyParts.rows = 5; bodyParts.maxLength = 4096;
+    bodyParts.placeholder = 'One body part per line or comma-separated';
+    bodyParts.value = (state.appearanceSchema.custom_y_choices?.[group]?.[label] || []).join('\n');
+    v2Field(form, 'Choices for Y (no X in Beauty)', bodyParts);
+    form.appendChild(v2Element('p', 'Edit the option name and caption wording independently. When caption wording contains standalone Y, users choose from the body-part list while applying the option. Beauty supports Y only; X is not used.', 'choice-hint'));
+    const buttons = v2Element('div', null, 'variant-buttons');
+    const cancel = v2Element('button', 'Cancel'); cancel.type = 'button'; cancel.onclick = () => dialog.close();
+    const save = v2Element('button', 'Save option', 'primary'); save.type = 'submit'; buttons.append(cancel, save); form.appendChild(buttons);
+    form.onsubmit = async e => {
+      e.preventDefault(); save.disabled = true;
+      try {
+        const result = await api('/api/beauty_wording', {group, label, display_label:displayName.value, wording:wording.value, y_choices:bodyParts.value.split(/[\n,]+/).map(x => x.trim()).filter(Boolean)});
+        state.appearanceSchema.custom_wording = result.custom_wording; state.appearanceSchema.custom_y_choices = result.custom_y_choices; state.appearanceSchema.custom_labels = result.custom_labels;
+        dialog.close(); renderAll();
+      } catch (error) { save.disabled = false; alert(error.message || 'Could not save Beauty option.'); }
+    };
+    wording.focus();
+  };
+  const displayBeautyLabel = (group, label) => state.appearanceSchema.custom_labels?.[group]?.[label] || label;
+  const editBeautyLabel = (group, label) => openBeautyOptionEditor(group, label);
+  const bindBeautyOption = (button, group, label, action) => {
+    if (panelTab === "beauty" && !secondary) {
+      let timer = null;
+      button.title = "Double-click to edit; single-click to apply";
+      button.onclick = () => { clearTimeout(timer); timer = setTimeout(action, 260); };
+      button.ondblclick = e => { e.preventDefault(); e.stopPropagation(); clearTimeout(timer); editBeautyLabel(group, label); };
+    } else button.onclick = action;
   };
   const fragment = document.createDocumentFragment();
   if (panelTab === "beauty" && !secondary) {
@@ -10610,13 +10649,13 @@ function renderSubjectGroups(listEl, groups, {panelTab, groupRace = false, promp
           button.className = "bucket subject-option";
           button.dataset.group = group.id; button.dataset.optId = choice.label;
           button.textContent = displayBeautyLabel(group.id, choice.label);
-          if (panelTab === "beauty" && !secondary) { button.title = "Double-click to edit wording"; button.ondblclick = e => { e.stopPropagation(); editBeautyLabel(group.id, choice.label); }; }
+
           button.setAttribute("aria-label", `${plate.title}: ${choice.title}${plate.note === "anatomical sides" ? " (anatomical)" : ""}`);
           const images = Array.from(state.selected);
           const count = images.filter(img => state.items[img]?.state?.beauty_tags?.[group.id]?.includes(choice.label)).length;
           const checked = images.length > 0 && count === images.length;
           button.setAttribute("aria-pressed", count && !checked ? "mixed" : String(checked));
-          button.onclick = () => applySubject(group.id, choice.label, Array.from(state.selected), checked);
+          bindBeautyOption(button, group.id, choice.label, () => applySubject(group.id, choice.label, Array.from(state.selected), checked));
           button.draggable = true;
           button.ondragstart = e => {
             const value = JSON.stringify({group: group.id, label: choice.label, tab: panelTab});
@@ -10646,9 +10685,10 @@ function renderSubjectGroups(listEl, groups, {panelTab, groupRace = false, promp
         const check = document.createElement("span"); check.className = "subject-checkmark";
         check.setAttribute("aria-hidden", "true"); check.textContent = checked ? "✓" : count ? "−" : "";
         title.appendChild(check);
-        button.onclick = () => applySubject(group.id, label, Array.from(state.selected), checked);
+        bindBeautyOption(button, group.id, label, () => applySubject(group.id, label, Array.from(state.selected), checked));
       } else {
-        button.onclick = groupRace ? () => {groupRacePending={group:group.id,label}; promptEl.textContent=`Selected ${label}: click a model slot.`;} : () => applySubject(group.id, label, Array.from(state.selected));
+        if (groupRace) button.onclick = () => {groupRacePending={group:group.id,label}; promptEl.textContent=`Selected ${label}: click a model slot.`;};
+        else bindBeautyOption(button, group.id, label, () => applySubject(group.id, label, Array.from(state.selected)));
       }
       if (["pubic_hair_amount", "pubic_hair_shape", "pubic_hair_distribution"].includes(group.id)) {
         const images = Array.from(state.selected);
@@ -10656,7 +10696,7 @@ function renderSubjectGroups(listEl, groups, {panelTab, groupRace = false, promp
         button.setAttribute("aria-pressed", count && count !== images.length ? "mixed" : String(images.length > 0 && count === images.length));
       }
       title.append(document.createTextNode(displayBeautyLabel(group.id, label)));
-      if (panelTab === "beauty" && !secondary) { button.title = "Double-click to edit wording"; button.ondblclick = e => { e.stopPropagation(); editBeautyLabel(group.id, label); }; }
+
       button.appendChild(title);
       if (group.descriptions?.[label]) {
         const detail = document.createElement("span"); detail.className = "subject-option-detail";
@@ -10748,10 +10788,12 @@ async function renderBuckets() {
         const row = document.createElement('div'); row.className = 'group-custom-controls';
         const b = document.createElement('button'); b.type = 'button'; b.className = 'bucket bucket-target custom-module-plate';
         b.dataset.optId = 'singleton-action-' + action.id; b.textContent = action.label;
-        b.title = action.modes.map(m => m.text || 'Plate name only').join(' / '); b.draggable = true;
+        b.title = action.modes.map(m => m.text || 'Plate name only').join(' / ') + ' - Double-click to edit'; b.draggable = true;
         paintActionGroup(b, actionGroupFor('singleton_action', action.id));
         b.ondragstart = e => actionPlateDrag(e, 'singleton_action', action.id);
-        b.onclick = () => setPoseActionTags(groupImages(), action.id); row.appendChild(b);
+        let actionClickTimer = null;
+        b.onclick = () => { clearTimeout(actionClickTimer); actionClickTimer = setTimeout(() => setPoseActionTags(groupImages(), action.id), 260); };
+        b.ondblclick = e => { e.preventDefault(); e.stopPropagation(); clearTimeout(actionClickTimer); openSingletonActionBuilder(action); };
         const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'grab-plate-config';
         edit.textContent = 'Edit';
         edit.setAttribute('aria-label', `Edit ${action.label} plate`);
@@ -12804,8 +12846,8 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/api/group_reset":
                 self._send_json(WORKSPACE.reset_group(body.get("images", [])))
             elif self.path == "/api/beauty_wording":
-                wording = appearance.set_custom_wording(body.get("group", ""), body.get("label", ""), body.get("wording", ""))
-                self._send_json({"custom_wording": wording})
+                wording, y_choices, custom_labels = appearance.set_custom_beauty_option(body.get("group", ""), body.get("label", ""), body.get("wording", ""), body.get("y_choices", []), body.get("display_label", ""))
+                self._send_json({"custom_wording": wording, "custom_y_choices": y_choices, "custom_labels": custom_labels})
             elif self.path == "/api/subject_label":
                 self._send_json(WORKSPACE.set_subject_label(body.get("tab", ""), body.get("group", ""),
                     body.get("label", ""), body.get("images", []), bool(body.get("remove", False)),
