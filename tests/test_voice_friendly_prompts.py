@@ -27,6 +27,17 @@ class VoiceFriendlyPromptTests(unittest.TestCase):
         self.assertEqual(extensions.resolve_next_node_id_extended("sitting_splay_vertical_side", state),
                          "sitting_splay_knee_rotation")
 
+    def test_pelvis_can_be_aligned_with_a_pitched_or_leaning_torso(self):
+        pitched = trees._build_pelvis_orientation_node({
+            "root_posture": "standing", "torso_base_pitch": "Pitched backward"})
+        aligned = next(option for option in pitched["options"] if option["id"] == "aligned_with_torso")
+        self.assertEqual(aligned["label"], "Aligned with the torso")
+        self.assertEqual(trees.format_pelvis_orientation(aligned["updates"]),
+                         "Aligned with the torso")
+        neutral = trees._build_pelvis_orientation_node({
+            "root_posture": "standing", "torso_base_pitch": "Upright"})
+        self.assertNotIn("aligned_with_torso", [option["id"] for option in neutral["options"]])
+
     def test_toe_support_after_footwear_asks_count_and_side(self):
         state = {"root_posture": "sitting", "primary_framing": "Full-body framing",
                  "propped_on_toes": True, "standing_toes_propped": "none"}

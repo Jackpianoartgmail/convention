@@ -4528,6 +4528,17 @@ def _build_pelvis_orientation_node(state: Dict[str, Any]) -> Dict[str, Any]:
     if state.get("root_posture") == "sitting":
         node["options"] = [o for o in node["options"] if not o["id"].startswith("horizontal_")]
 
+    # When torso pitch/lean is already described, pelvis can be explicitly
+    # coupled to it instead of restating the same directional orientation.
+    torso_pitch = str(state.get("torso_base_pitch", "Upright")).lower()
+    torso_leaning = bool(state.get("torso_lean_direction")) or state.get("torso_lateral_mode", "none") not in ("", "none")
+    if torso_leaning or any(word in torso_pitch for word in ("pitched", "horizontal")):
+        node["options"].insert(0, {
+            "id": "aligned_with_torso",
+            "label": "Aligned with the torso",
+            "updates": {"pelvis_sagittal": "Aligned with the torso", "pelvis_lateral_tilt": False},
+        })
+
     # Keep existing IDs as the normal tier for saved data and clients. Every
     # choice explicitly resets strength so a previous strong selection cannot
     # leak into a newly selected level orientation.
@@ -4659,6 +4670,8 @@ def pelvis_tilt_strength(state: Dict[str, Any]) -> str:
 
 def format_pelvis_orientation(state: Dict[str, Any]) -> str:
     sag = state.get("pelvis_sagittal", "Neutral")
+    if sag == "Aligned with the torso":
+        return "Aligned with the torso"
     sagittal_tier = state.get("pelvis_sagittal_strength", "")
     if sag in ("Tilted forward", "Tilted backward", "Pitched forward", "Pitched backward", "Pitched downward") and sagittal_tier in ("slight", "moderate", "sharp"):
         prefix = {"slight": "Slightly", "moderate": "Moderately", "sharp": "Sharply"}[sagittal_tier]
