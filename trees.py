@@ -9504,7 +9504,12 @@ def _build_sitting_archetype_node(state: dict) -> dict:
                 "crossed_legs_modifier": "",
                 "sitting_hip_sit_choice": "",
                 "sitting_hip_sit_edge": False,
-    "sitting_hip_sit_edge": False,
+                "sitting_hip_sit_relation": "",
+                "sitting_hip_sit_thigh_angle": "",
+                "sitting_hip_sit_thigh_angle_degree": "",
+                "sitting_hip_sit_upper_knee": "",
+                "sitting_hip_sit_lower_knee": "",
+                "sitting_hip_sit_shin_direction": "",
             },
         },
         {
@@ -12216,22 +12221,89 @@ def _sitting_hip_sit_templates(state: dict) -> list[tuple[str, str, str]]:
 
 
 def _build_sitting_hip_sit_detail_node(state: dict) -> dict:
-    templates = _sitting_hip_sit_templates(state)
-    options = []
-    for idx, (cid, label, _) in enumerate(templates):
-        options.append({
-            "id": "__silent_default__" if idx == 0 else cid,
-            "label": label,
-            "updates": {"sitting_hip_sit_choice": cid},
-        })
-    return {
-        "id": "sitting_hip_sit_detail",
-        "title": "Seated Hip-Sit — Leg Configuration",
-        "prompt": "Select the hip-sit leg geometry (outer thigh resting on the surface with minimal tucking):",
-        "options": options,
-        "modifiers": [{"id": "sitting_hip_sit_edge", "label": "Edge sit?",
-                       "description": "Perched on the edge of a raised seat, with the legs hanging off the side toward the ground."}],
-    }
+    options = [
+        {"id": "hip_sit_legs_together", "label": "Legs held together", "updates": {"sitting_hip_sit_relation": "together"}},
+        {"id": "hip_sit_legs_overlapped", "label": "Legs partially overlapped", "updates": {"sitting_hip_sit_relation": "partially_overlapped"}},
+        {"id": "hip_sit_legs_staggered", "label": "Legs staggered — upper thigh forward of lower thigh", "updates": {"sitting_hip_sit_relation": "staggered"}},
+        {"id": "hip_sit_legs_asymmetrical", "label": "Asymmetrical leg positions", "updates": {"sitting_hip_sit_relation": "asymmetrical"}},
+    ]
+    return {"id": "sitting_hip_sit_detail", "title": "Seated Hip-Sit — Leg Relationship",
+            "prompt": "How are the legs positioned relative to each other?", "options": options,
+            "modifiers": [{"id": "sitting_hip_sit_edge", "label": "Edge sit?",
+                           "description": "Perched on the edge of a raised seat, with the legs hanging off the side toward the ground."}]}
+
+
+def _build_sitting_hip_sit_thigh_angle_node(state: dict) -> dict:
+    return {"id": "sitting_hip_sit_thigh_angle", "title": "Hip-Sit — Thigh Angle",
+            "prompt": "How are the thighs angled relative to the torso and seat?", "options": [
+        {"id": "hip_sit_thigh_shallow", "label": "At a shallow angle along the seat", "updates": {"sitting_hip_sit_thigh_angle": "shallow"}},
+        {"id": "hip_sit_thigh_inline", "label": "Inline with the torso", "updates": {"sitting_hip_sit_thigh_angle": "inline"}},
+        {"id": "hip_sit_thigh_downward", "label": "Angled downward off the seat", "updates": {"sitting_hip_sit_thigh_angle": "downward"}},
+    ]}
+
+
+def _build_sitting_hip_sit_thigh_angle_degree_node(state: dict) -> dict:
+    return {"id": "sitting_hip_sit_thigh_angle_degree", "title": "Hip-Sit — Downward Thigh Angle Degree",
+            "prompt": "How strongly are the thighs angled downward?", "options": [
+        {"id": "hip_sit_down_slight", "label": "Slightly downward", "updates": {"sitting_hip_sit_thigh_angle_degree": "slightly"}},
+        {"id": "hip_sit_down_moderate", "label": "Moderately downward", "updates": {"sitting_hip_sit_thigh_angle_degree": "moderately"}},
+        {"id": "hip_sit_down_sharp", "label": "Sharply downward", "updates": {"sitting_hip_sit_thigh_angle_degree": "sharply"}},
+    ]}
+
+
+def _build_sitting_hip_sit_upper_knee_node(state: dict) -> dict:
+    return {"id": "sitting_hip_sit_upper_knee", "title": "Hip-Sit — Upper Knee Bend", "prompt": "How is the upper knee bent?", "options": [
+        {"id": "hip_sit_upper_slight", "label": "Slightly bent", "updates": {"sitting_hip_sit_upper_knee": "slightly_bent"}},
+        {"id": "hip_sit_upper_moderate", "label": "Moderately bent", "updates": {"sitting_hip_sit_upper_knee": "moderately_bent"}},
+        {"id": "hip_sit_upper_extended", "label": "Extended", "updates": {"sitting_hip_sit_upper_knee": "extended"}},
+    ]}
+
+
+def _build_sitting_hip_sit_lower_knee_node(state: dict) -> dict:
+    return {"id": "sitting_hip_sit_lower_knee", "title": "Hip-Sit — Lower Knee Bend", "prompt": "How is the lower knee bent?", "options": [
+        {"id": "hip_sit_lower_slight", "label": "Slightly bent", "updates": {"sitting_hip_sit_lower_knee": "slightly_bent"}},
+        {"id": "hip_sit_lower_moderate", "label": "Moderately bent", "updates": {"sitting_hip_sit_lower_knee": "moderately_bent"}},
+        {"id": "hip_sit_lower_extended", "label": "Extended", "updates": {"sitting_hip_sit_lower_knee": "extended"}},
+    ]}
+
+
+def _build_sitting_hip_sit_shin_direction_node(state: dict) -> dict:
+    return {"id": "sitting_hip_sit_shin_direction", "title": "Hip-Sit — Shin Direction", "prompt": "Which direction are the visible shins angled?", "options": [
+        {"id": "hip_sit_shins_backward", "label": "Angled backward", "updates": {"sitting_hip_sit_shin_direction": "backward"}},
+        {"id": "hip_sit_shins_vertical", "label": "Vertical", "updates": {"sitting_hip_sit_shin_direction": "vertical"}},
+        {"id": "hip_sit_shins_downward", "label": "Angled downward", "updates": {"sitting_hip_sit_shin_direction": "downward"}},
+    ]}
+
+
+def _compile_sitting_hip_sit_dimensions(state: dict, toe_str: str = "") -> str:
+    surf = "ground" if state.get("sitting_surface_type", "floor") == "floor" else "raised seat"
+    relation = {"together": "The legs are held together", "partially_overlapped": "The legs are partially overlapped",
+                "staggered": "The legs are staggered, with the upper thigh shifted slightly forward of the lower thigh",
+                "asymmetrical": "The legs are asymmetrical"}.get(state.get("sitting_hip_sit_relation", "together"), "The legs are held together")
+    words = {"slightly_bent": "slightly bent", "moderately_bent": "moderately bent", "extended": "extended"}
+    upper = words.get(state.get("sitting_hip_sit_upper_knee", ""), "")
+    lower = words.get(state.get("sitting_hip_sit_lower_knee", ""), "")
+    if upper and lower:
+        knee = f", with both knees {upper}" if upper == lower else f", with the upper knee {upper} and the lower knee {lower}"
+    elif upper or lower:
+        knee = f", with the {'upper' if upper else 'lower'} knee {upper or lower}"
+    else:
+        knee = ""
+    angle = state.get("sitting_hip_sit_thigh_angle", "shallow")
+    angle_text = {"shallow": f"at a shallow angle to the torso along the {surf}",
+                  "inline": "inline with the torso",
+                  "downward": "angled downward off the seat"}.get(angle, "")
+    if angle == "downward":
+        degree = {"slightly": "slightly", "moderately": "moderately", "sharply": "sharply"}.get(
+            state.get("sitting_hip_sit_thigh_angle_degree", ""), "")
+        if degree:
+            angle_text = f"angled {degree} downward off the seat"
+    shin = {"backward": "angled backward", "vertical": "vertical", "downward": "angled downward"}.get(state.get("sitting_hip_sit_shin_direction", ""), "")
+    first_sentence = relation + knee
+    second_sentence = "The thighs are " + angle_text if angle_text else ""
+    if shin:
+        second_sentence += (", and the shins are " if second_sentence else "The shins are ") + shin + toe_str
+    return first_sentence.rstrip(".") + (". " + second_sentence.rstrip(".") + "." if second_sentence else ".")
 
 
 _SITTING_TILTED_V_FEET_CLAUSES = {
@@ -12884,6 +12956,8 @@ def _compile_sitting_structured_legs(state: dict, toe_str: str = "") -> str:
         templates = _sitting_m_spread_templates(state)
         chosen = state.get("sitting_m_spread_choice", "")
     elif arch == "sitting_hip_sit":
+        if "sitting_hip_sit_relation" in state:
+            return _compile_sitting_hip_sit_dimensions(state, toe_str)
         templates = _sitting_hip_sit_templates(state)
         chosen = state.get("sitting_hip_sit_choice", "")
     elif arch == "sitting_perch_sit":
@@ -16511,6 +16585,11 @@ NODE_BUILDERS = {
     "sitting_m_spread_shin_degree": (lambda state: _build_sitting_m_spread_dimension_node("sitting_m_spread_shin_degree", state)),
     "sitting_m_spread_detail": _build_sitting_m_spread_detail_node,
     "sitting_hip_sit_detail": _build_sitting_hip_sit_detail_node,
+    "sitting_hip_sit_thigh_angle": _build_sitting_hip_sit_thigh_angle_node,
+    "sitting_hip_sit_thigh_angle_degree": _build_sitting_hip_sit_thigh_angle_degree_node,
+    "sitting_hip_sit_upper_knee": _build_sitting_hip_sit_upper_knee_node,
+    "sitting_hip_sit_lower_knee": _build_sitting_hip_sit_lower_knee_node,
+    "sitting_hip_sit_shin_direction": _build_sitting_hip_sit_shin_direction_node,
     "sitting_perch_sit_detail": _build_sitting_perch_sit_detail_node,
     "sitting_tilted_v_side": _build_sitting_tilted_v_side_node,
     "sitting_tilted_v_width": _build_sitting_tilted_v_width_node,
@@ -17485,6 +17564,24 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
         return _resolve_sitting_post_leg_entry(state)
 
     if current_node_id == "sitting_hip_sit_detail":
+        return "sitting_hip_sit_thigh_angle"
+    if current_node_id == "sitting_hip_sit_thigh_angle":
+        if state.get("sitting_hip_sit_thigh_angle") == "downward":
+            return "sitting_hip_sit_thigh_angle_degree"
+        vis = compute_visibility_flags(state)
+        if vis["knees_visible"]:
+            return "sitting_hip_sit_upper_knee"
+        return "sitting_hip_sit_shin_direction" if vis["shins_visible"] else _resolve_sitting_post_leg_entry(state)
+    if current_node_id == "sitting_hip_sit_thigh_angle_degree":
+        vis = compute_visibility_flags(state)
+        if vis["knees_visible"]:
+            return "sitting_hip_sit_upper_knee"
+        return "sitting_hip_sit_shin_direction" if vis["shins_visible"] else _resolve_sitting_post_leg_entry(state)
+    if current_node_id == "sitting_hip_sit_upper_knee":
+        return "sitting_hip_sit_lower_knee"
+    if current_node_id == "sitting_hip_sit_lower_knee":
+        return "sitting_hip_sit_shin_direction" if compute_visibility_flags(state)["shins_visible"] else _resolve_sitting_post_leg_entry(state)
+    if current_node_id == "sitting_hip_sit_shin_direction":
         return _resolve_sitting_post_leg_entry(state)
 
     if current_node_id == "sitting_perch_sit_detail":

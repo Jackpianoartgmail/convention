@@ -301,7 +301,17 @@ def _build_silent_updates(node_id: str, state: Dict[str, Any]) -> Dict[str, Any]
     elif node_id == "sitting_m_spread_detail":
         u["sitting_m_spread_choice"] = ""
     elif node_id == "sitting_hip_sit_detail":
-        u["sitting_hip_sit_choice"] = ""
+        u["sitting_hip_sit_relation"] = ""
+    elif node_id == "sitting_hip_sit_thigh_angle":
+        u["sitting_hip_sit_thigh_angle"] = ""
+    elif node_id == "sitting_hip_sit_thigh_angle_degree":
+        u["sitting_hip_sit_thigh_angle_degree"] = ""
+    elif node_id == "sitting_hip_sit_upper_knee":
+        u["sitting_hip_sit_upper_knee"] = ""
+    elif node_id == "sitting_hip_sit_lower_knee":
+        u["sitting_hip_sit_lower_knee"] = ""
+    elif node_id == "sitting_hip_sit_shin_direction":
+        u["sitting_hip_sit_shin_direction"] = ""
     elif node_id == "sitting_perch_sit_detail":
         u["sitting_perch_sit_choice"] = ""
     elif node_id == "sitting_tilted_v_side":
@@ -646,7 +656,7 @@ def get_node_extended(node_id: Optional[str], state: dict) -> dict:
 
     # Inject universal Silent Default at index 0
     opts = node.get("options", [])
-    if node_id not in ("pose_action", "hip_up_leg_visibility", "sitting_knee_pop_bend", "torso_chest_pitch_degree", "torso_twist_direction", "torso_twist_degree", "sitting_thigh_lift_cross_over", "sitting_thigh_lift_cross_depth", "sitting_leg_lift_detail", "sitting_leg_lift_thigh_cross", "sitting_leg_lift_thigh_cross_depth", "full_alignment") and not trees._secondary_node_id(node_id) and (not opts or opts[0].get("id") != "__silent_default__"):
+    if node_id not in ("pose_action", "hip_up_leg_visibility", "sitting_knee_pop_bend", "torso_chest_pitch_degree", "torso_twist_direction", "torso_twist_degree", "sitting_thigh_lift_cross_over", "sitting_thigh_lift_cross_depth", "sitting_leg_lift_detail", "sitting_leg_lift_thigh_cross", "sitting_leg_lift_thigh_cross_depth", "full_alignment", "sitting_hip_sit_detail", "sitting_hip_sit_thigh_angle", "sitting_hip_sit_thigh_angle_degree", "sitting_hip_sit_upper_knee", "sitting_hip_sit_lower_knee", "sitting_hip_sit_shin_direction") and not trees._secondary_node_id(node_id) and (not opts or opts[0].get("id") != "__silent_default__"):
         silent_opt = {
             "id": "__silent_default__",
             "label": "🔇 Silent Default (Omit this step's clause from caption)",
@@ -1259,6 +1269,24 @@ def resolve_next_node_id_extended(current_node_id: Optional[str], state: dict) -
         return trees._resolve_sitting_post_leg_entry(state, _resolve_post_leg_phase3_entry_ext)
 
     if current_node_id == "sitting_hip_sit_detail":
+        return "sitting_hip_sit_thigh_angle"
+    if current_node_id == "sitting_hip_sit_thigh_angle":
+        if state.get("sitting_hip_sit_thigh_angle") == "downward":
+            return "sitting_hip_sit_thigh_angle_degree"
+        vis = trees.compute_visibility_flags(state)
+        if vis["knees_visible"]:
+            return "sitting_hip_sit_upper_knee"
+        return "sitting_hip_sit_shin_direction" if vis["shins_visible"] else trees._resolve_sitting_post_leg_entry(state, _resolve_post_leg_phase3_entry_ext)
+    if current_node_id == "sitting_hip_sit_thigh_angle_degree":
+        vis = trees.compute_visibility_flags(state)
+        if vis["knees_visible"]:
+            return "sitting_hip_sit_upper_knee"
+        return "sitting_hip_sit_shin_direction" if vis["shins_visible"] else trees._resolve_sitting_post_leg_entry(state, _resolve_post_leg_phase3_entry_ext)
+    if current_node_id == "sitting_hip_sit_upper_knee":
+        return "sitting_hip_sit_lower_knee"
+    if current_node_id == "sitting_hip_sit_lower_knee":
+        return "sitting_hip_sit_shin_direction" if trees.compute_visibility_flags(state)["shins_visible"] else trees._resolve_sitting_post_leg_entry(state, _resolve_post_leg_phase3_entry_ext)
+    if current_node_id == "sitting_hip_sit_shin_direction":
         return trees._resolve_sitting_post_leg_entry(state, _resolve_post_leg_phase3_entry_ext)
 
     if current_node_id == "sitting_perch_sit_detail":

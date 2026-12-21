@@ -2947,7 +2947,7 @@ _HEADSTART_LEG_NODES = frozenset({
     'sitting_spread_detail', 'sitting_spread_width', 'sitting_spread_thigh_pitch', 'sitting_spread_thigh_pitch_degree', 'sitting_spread_thigh_abduction', 'sitting_spread_bend', 'sitting_spread_shin', 'sitting_spread_shin_degree', 'sitting_splay_mode', 'sitting_splay_side', 'sitting_splay_detail',
     'sitting_m_spread_width', 'sitting_m_spread_thigh_pitch', 'sitting_m_spread_thigh_abduction',
     'sitting_m_spread_bend', 'sitting_m_spread_shin', 'sitting_m_spread_shin_degree', 'sitting_m_spread_detail',
-    'sitting_hip_sit_detail', 'sitting_perch_sit_detail',
+    'sitting_hip_sit_detail', 'sitting_hip_sit_thigh_angle', 'sitting_hip_sit_thigh_angle_degree', 'sitting_hip_sit_upper_knee', 'sitting_hip_sit_lower_knee', 'sitting_hip_sit_shin_direction', 'sitting_perch_sit_detail',
     'sitting_tilted_v_side', 'sitting_tilted_v_width', 'sitting_tilted_v_thigh', 'sitting_tilted_v_direction', 'sitting_tilted_v_detail', 'sitting_tilted_v_lower_direction', 'sitting_tilted_v_lower', 'sitting_tilted_v_feet',
     'sitting_knee_rotation', 'sitting_knee_rotation_tier', 'sitting_stagger', 'sitting_stagger_side', 'sitting_foot_stance', 'sitting_lower_cross_tier', 'sitting_foot_side',
     *trees._SITTING_CROSSED_NODES,
