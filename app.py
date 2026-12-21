@@ -10657,9 +10657,11 @@ async function renderBuckets() {
   const titleEl = document.getElementById("node-title");
   const promptEl = document.getElementById("node-prompt");
   const listEl = document.getElementById("bucket-list");
+  promptEl.hidden = false;
   if (state.tab === "pose-actions") {
     titleEl.textContent = 'Pose Actions';
-    promptEl.textContent = 'Custom action details for individual images. Choose images and click an action, or drag a plate onto an image. Removing a plate here does not remove it from Group.';
+    promptEl.textContent = '';
+    promptEl.hidden = true;
     listEl.classList.remove('loading-options'); listEl.replaceChildren();
     renderActionGroupTabs(listEl, 'singleton_action', (state.singletonActions || []).filter(a => !a.hidden));
     const add = document.createElement('button'); add.type = 'button'; add.className = 'grab-plate-config'; add.textContent = '+ Create custom plate'; add.onclick = () => openSingletonActionBuilder(); listEl.appendChild(add);
