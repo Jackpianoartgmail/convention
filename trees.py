@@ -2950,6 +2950,7 @@ def _build_arm_limb_holding_and_reach_node(state: Dict[str, Any]) -> Dict[str, A
 def _build_full_alignment_node(state: dict) -> dict:
     neutral_updates = {
         "full_alignment": True, "torso_base_pitch": "Upright",
+        "_full_alignment_arched_selected": False,
         "torso_lateral_mode": "none", "torso_arched": False,
         "torso_slouched": False, "torso_slouch_arch_active": False,
         "torso_decoupled_chest": "none", "torso_axial_twist": False,
@@ -2965,15 +2966,28 @@ def _build_full_alignment_node(state: dict) -> dict:
         "_silenced_torso_pitch": False,
         "_silenced_torso_slouch_arch": False,
     })
+    arched_updates = {
+        "full_alignment": False, "torso_base_pitch": "Upright",
+        "torso_lateral_mode": "none", "torso_arched": True,
+        "torso_slouched": False, "torso_slouch_arch_active": True,
+        "torso_decoupled_chest": "none", "torso_axial_twist": False,
+        "_full_alignment_arched_selected": True,
+        "_silenced_torso_pitch": False, "_silenced_torso_lat": False,
+        "_silenced_torso_slouch_arch": False, "_silenced_torso_twist": False,
+        "_silenced_pelvis": False,
+    }
     return {"id": "full_alignment", "title": "Full Alignment?",
-            "prompt": "Is the pelvis and torso otherwise upright and aligned, with no twist or back arch?",
+            "prompt": "Are the pelvis and torso aligned with each other? Slouching or arching can still be aligned.",
             "options": [
                 {"id": "full_alignment_yes", "label": "Yes — Full alignment",
                  "updates": neutral_updates},
                 {"id": "full_alignment_slouched", "label": "Yes — Full alignment + slouched",
                  "updates": slouched_updates},
+                {"id": "full_alignment_arched", "label": "Yes — Full alignment + arched",
+                 "updates": arched_updates},
                 {"id": "full_alignment_no", "label": "No / not sure — Describe alignment separately",
-                 "updates": {"full_alignment": False,
+                 "updates": {"full_alignment": False, "torso_arched": False,
+                             "_full_alignment_arched_selected": False,
                              "_silenced_torso_pitch": False, "_silenced_torso_lat": False,
                              "_silenced_torso_slouch_arch": False, "_silenced_torso_twist": False,
                              "_silenced_pelvis": False}},
@@ -3474,14 +3488,14 @@ def _needs_torso_support_flow(state: Dict[str, Any]) -> bool:
 
 
 def _post_torso_support_node(state: Dict[str, Any]) -> str:
-    return "torso_slouch_arch" if state.get("torso_slouch_arch_active") else "torso_chest_and_twist"
+    return _torso_slouch_arch_next(state) if state.get("torso_slouch_arch_active") else "torso_chest_and_twist"
 
 
 def _resolve_torso_support_next(current_node_id: Optional[str], state: dict) -> Optional[str]:
     if current_node_id in ("torso_lean_degree", "torso_lateral_bend_degree"):
         if current_node_id == "torso_lean_degree" and state.get("torso_bent_laterally") and not state.get("torso_lateral_bend_degree"):
             return "torso_lateral_bend_degree"
-        return "torso_support_type" if _needs_torso_support_flow(state) else "torso_slouch_arch"
+        return "torso_support_type" if _needs_torso_support_flow(state) else _torso_slouch_arch_next(state)
     if current_node_id == "torso_lateral_and_arch":
         return "torso_support_type" if _needs_torso_support_flow(state) else _post_torso_support_node(state)
     if current_node_id == "torso_support_type":
@@ -17125,6 +17139,10 @@ def _is_pelvis_omitted(state: dict) -> bool:
     return False
 
 
+def _torso_slouch_arch_next(state: dict) -> str:
+    return "torso_chest_and_twist" if state.get("_full_alignment_arched_selected") else "torso_slouch_arch"
+
+
 def _resolve_torso_or_next(state: dict) -> str:
     if state.get("full_alignment"):
         return "secondary_figure"
@@ -17957,11 +17975,11 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
             return "torso_lateral_bend_degree"
         if _needs_torso_support_flow(state):
             return "torso_support_type"
-        return "torso_slouch_arch"
+        return _torso_slouch_arch_next(state)
     if current_node_id == "torso_side_support":
-        return "torso_slouch_arch"
+        return _torso_slouch_arch_next(state)
     if current_node_id == "torso_recline_side_lean":
-        return "torso_support_type" if _needs_torso_support_flow(state) else "torso_slouch_arch"
+        return "torso_support_type" if _needs_torso_support_flow(state) else _torso_slouch_arch_next(state)
 
     if current_node_id == "torso_pitch_sideways_pair_tier":
         if state.get("torso_pair_sagittal_pending"):
@@ -17970,11 +17988,11 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
     if current_node_id == "torso_pitch_pair_sagittal_lean_degree":
         return "torso_pitch_sideways_degree"
     if current_node_id == "torso_pitch_sideways_degree":
-        return "torso_support_type" if _needs_torso_support_flow(state) else "torso_slouch_arch"
+        return "torso_support_type" if _needs_torso_support_flow(state) else _torso_slouch_arch_next(state)
 
     support_next = _resolve_torso_support_next(current_node_id, state)
     if support_next is not None:
-        return support_next
+        return _torso_slouch_arch_next(state) if support_next == "torso_slouch_arch" else support_next
 
     if current_node_id == "torso_slouch_arch":
         return "torso_chest_and_twist"

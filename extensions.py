@@ -1533,11 +1533,11 @@ def resolve_next_node_id_extended(current_node_id: Optional[str], state: dict) -
             return "torso_lateral_bend_degree"
         if trees._needs_torso_support_flow(state):
             return "torso_support_type"
-        return "torso_slouch_arch"
+        return trees._torso_slouch_arch_next(state)
     if current_node_id == "torso_side_support":
-        return "torso_slouch_arch"
+        return trees._torso_slouch_arch_next(state)
     if current_node_id == "torso_recline_side_lean":
-        return "torso_support_type" if trees._needs_torso_support_flow(state) else "torso_slouch_arch"
+        return "torso_support_type" if trees._needs_torso_support_flow(state) else trees._torso_slouch_arch_next(state)
     if current_node_id == "torso_pitch_sideways_pair_tier":
         if state.get("torso_pair_sagittal_pending"):
             return "torso_pitch_pair_sagittal_lean_degree"
@@ -1545,10 +1545,10 @@ def resolve_next_node_id_extended(current_node_id: Optional[str], state: dict) -
     if current_node_id == "torso_pitch_pair_sagittal_lean_degree":
         return "torso_pitch_sideways_degree"
     if current_node_id == "torso_pitch_sideways_degree":
-        return "torso_support_type" if trees._needs_torso_support_flow(state) else "torso_slouch_arch"
+        return "torso_support_type" if trees._needs_torso_support_flow(state) else trees._torso_slouch_arch_next(state)
     support_next = trees._resolve_torso_support_next(current_node_id, state)
     if support_next is not None:
-        return support_next
+        return trees._torso_slouch_arch_next(state) if support_next == "torso_slouch_arch" else support_next
     if current_node_id == "torso_slouch_arch":
         return "torso_chest_and_twist"
     if current_node_id == "torso_chest_and_twist":

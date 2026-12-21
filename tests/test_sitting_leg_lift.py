@@ -1,10 +1,21 @@
 import unittest
 
 import app
+import extensions
 import trees
 
 
 class SittingLegLiftWorkflowTests(unittest.TestCase):
+    def test_full_alignment_arched_routes_into_torso_orientation(self):
+        node = trees._build_full_alignment_node({})
+        option = next(option for option in node["options"] if option["id"] == "full_alignment_arched")
+        state = {"root_posture": "standing", "primary_framing": "Full-body framing",
+                 **option["updates"]}
+        self.assertTrue(state["torso_arched"])
+        self.assertEqual(extensions.resolve_next_node_id_extended("full_alignment", state), "torso_pitch")
+        self.assertEqual(extensions.resolve_next_node_id_extended("torso_pitch", state), "torso_chest_and_twist")
+        self.assertIn("back arched", trees._compile_torso_orientation(state).lower())
+
     def state(self, **overrides):
         state = {
             "root_posture": "sitting",
@@ -119,8 +130,8 @@ class SittingLegLiftWorkflowTests(unittest.TestCase):
     def test_full_alignment_shortcut_skips_torso_and_pelvis_details(self):
         state = self.state()
         node = trees.get_node("full_alignment", state)
-        self.assertEqual(node["prompt"], "Is the pelvis and torso otherwise upright and aligned, with no twist or back arch?")
-        self.assertEqual(len(node["options"]), 3)
+        self.assertEqual(node["prompt"], "Are the pelvis and torso aligned with each other? Slouching or arching can still be aligned.")
+        self.assertEqual(len(node["options"]), 4)
         self.assertEqual(node["options"][1]["label"], "Yes — Full alignment + slouched")
         self.assertEqual(trees.resolve_next_node_id("full_alignment", state | node["options"][0]["updates"]),
                          "secondary_figure")
