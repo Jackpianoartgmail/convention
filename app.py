@@ -1888,7 +1888,8 @@ def _build_tab_node_raw(tab: str, node_id: str, state: dict) -> dict:
             elif bucket.get("id") != "__silent_default__":
                 bucket.pop("leg_side", None)
                 bucket["pose_class"] = _pose_bucket_class(bucket.get("id", ""), state)
-        node["prompt"] = node.get("prompt", "") + " Choose the pose or tier first; select its leg on the next page."
+        if node_id != "sitting_splay_pattern":
+            node["prompt"] = node.get("prompt", "") + " Choose the pose or tier first; select its leg on the next page."
     # Hip-cock is selected later with the pelvis, not as a second version of
     # an otherwise identical standing geometry. Keep historical IDs in the
     # raw options for saved paths and API compatibility.

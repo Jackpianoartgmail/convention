@@ -11901,7 +11901,7 @@ def _build_sitting_splay_pattern_node(state: dict) -> dict:
             {"id": "splay_pattern_other_only", "label": f"{other_label} splayed outward; {low_label.lower()} vertical", "updates": {"sitting_splay_pattern": "other_splayed"}},
         ]
     return {"id": "sitting_splay_pattern", "title": "Asymmetrical Splay-Sit — Shin Pattern",
-            "prompt": "Is one shin vertical, or are both shins splayed outward?", "options": options}
+            "prompt": "Is one shin vertical or are both shins splayed outwards?", "options": options}
 
 
 def _build_sitting_splay_detail_node(state: dict) -> dict:
