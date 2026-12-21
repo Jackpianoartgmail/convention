@@ -36,7 +36,7 @@ class VoiceFriendlyPromptTests(unittest.TestCase):
                          "Aligned with the torso")
         neutral = trees._build_pelvis_orientation_node({
             "root_posture": "standing", "torso_base_pitch": "Upright"})
-        self.assertNotIn("aligned_with_torso", [option["id"] for option in neutral["options"]])
+        self.assertIn("aligned_with_torso", [option["id"] for option in neutral["options"]])
 
     def test_toe_support_after_footwear_asks_count_and_side(self):
         state = {"root_posture": "sitting", "primary_framing": "Full-body framing",

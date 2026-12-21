@@ -4565,14 +4565,11 @@ def _build_pelvis_orientation_node(state: Dict[str, Any]) -> Dict[str, Any]:
 
     # When torso pitch/lean is already described, pelvis can be explicitly
     # coupled to it instead of restating the same directional orientation.
-    torso_pitch = str(state.get("torso_base_pitch", "Upright")).lower()
-    torso_leaning = bool(state.get("torso_lean_direction")) or state.get("torso_lateral_mode", "none") not in ("", "none")
-    if torso_leaning or any(word in torso_pitch for word in ("pitched", "horizontal")):
-        node["options"].insert(0, {
-            "id": "aligned_with_torso",
-            "label": "Aligned with the torso",
-            "updates": {"pelvis_sagittal": "Aligned with the torso", "pelvis_lateral_tilt": False},
-        })
+    node["options"].insert(0, {
+        "id": "aligned_with_torso",
+        "label": "Aligned with the torso",
+        "updates": {"pelvis_sagittal": "Aligned with the torso", "pelvis_lateral_tilt": False},
+    })
 
     # Keep existing IDs as the normal tier for saved data and clients. Every
     # choice explicitly resets strength so a previous strong selection cannot
