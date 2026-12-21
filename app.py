@@ -8237,7 +8237,7 @@ function renderActionGroupTabs(list, stage, options, onFilterChange = null) {
     const button = document.createElement('button'); button.type = 'button'; button.className = 'action-group-tab';
     button.textContent = tab.label; button.dataset.actionGroup = tab.id;
     button.setAttribute('aria-pressed', String(actionGroupFilters[stage] === tab.id)); paintActionGroup(button, tab.color ? tab : null);
-    button.onclick = event => { actionGroupFilters[stage] = tab.id; if (filterMenu) { filterMenu.open = false; if (stage === 'singleton_action') soloActionGroupMenuOpen = false; else groupActionGroupMenuOpen = false; }
+    button.onclick = event => { actionGroupFilters[stage] = tab.id; if (filterMenu && stage !== 'singleton_action') { filterMenu.open = false; groupActionGroupMenuOpen = false; }
       if (onFilterChange) { onFilterChange(); return; }
       renderedBucketSignature = null; renderBuckets().then(() => { if (filterMenu && event.detail === 0) document.querySelector('.action-group-filter > summary')?.focus({preventScroll:true}); }); };
     if (tab.id !== 'all') {
@@ -8248,7 +8248,7 @@ function renderActionGroupTabs(list, stage, options, onFilterChange = null) {
         if (!e.dataTransfer.types.includes('application/x-action-group-plate')) return;
         e.preventDefault(); button.classList.remove('action-group-drop');
         try { const plate = JSON.parse(e.dataTransfer.getData('application/x-action-group-plate'));
-          if (plate.stage === stage) { if (filterMenu) { filterMenu.open = false; if (stage === 'singleton_action') soloActionGroupMenuOpen = false; else groupActionGroupMenuOpen = false; } updateActionGroups(stage, 'assign', {group_id: tab.id === 'ungrouped' ? '' : tab.id, plate_id: plate.id}); }
+          if (plate.stage === stage) { if (filterMenu && stage !== 'singleton_action') { filterMenu.open = false; groupActionGroupMenuOpen = false; } updateActionGroups(stage, 'assign', {group_id: tab.id === 'ungrouped' ? '' : tab.id, plate_id: plate.id}); }
         } catch (_) {}
       };
     }
