@@ -1,0 +1,4 @@
+# Local biometric identity registry and SQLite transient files
+.convention_identities.sqlite3
+.convention_identities.sqlite3-shm
+.convention_identities.sqlite3-wal

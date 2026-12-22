@@ -18,6 +18,7 @@ import trees
 import color_coding
 import limb_counts
 import appearance
+import identity
 import production
 import group
 import caption_schema
@@ -3317,6 +3318,60 @@ class Workspace:
         self.archetype_frequencies.reset(target)
         return {"ok": True, "node_id": target}
 
+    def _refresh_identity_captions_unlocked(self):
+        if not self.folder:
+            return
+        recurring = identity.REGISTRY.globally_recurring_ids()
+        ids = {identity_id for rec in self.data.values() for identity_id in rec.get('identity_ids', [])}
+        names = identity.REGISTRY.names(ids)
+        for rec in self.data.values():
+            rec['state']['identity_caption'] = ', '.join(
+                names.get(identity_id) or identity_id for identity_id in dict.fromkeys(rec.get('identity_ids', []))
+                if identity_id in recurring or names.get(identity_id))
+
+    def scan_identities(self):
+        with self.lock:
+            if not self.folder:
+                raise ValueError('Load a folder before scanning for identities')
+            folder, images = self.folder, list(self.images)
+        assignments = {}
+        for image_name in images:
+            path = folder / image_name
+            digest = identity.REGISTRY.image_hash(path)
+            vectors = identity.SCANNER.embeddings(path)
+            assignments[image_name] = identity.REGISTRY.replace_image_faces(folder, image_name, digest, vectors)
+        with self.lock:
+            if self.folder != folder or self.images != images:
+                raise ValueError('The loaded dataset changed during identity scanning; scan it again')
+            for image_name, ids in assignments.items():
+                self.data[image_name]['identity_ids'] = ids
+            self._refresh_identity_captions_unlocked()
+            self._save_unlocked()
+            status = identity.REGISTRY.dataset_status(folder, images)
+            return {**self._get_summary_unlocked(), 'identity_scan': 'complete', 'identity_status': status}
+
+    def set_identity_name(self, image, identity_id, name):
+        with self.lock:
+            if not self.folder or image not in self.data:
+                raise ValueError('The selected image or dataset changed')
+            if identity_id not in self.data[image].get('identity_ids', []):
+                raise ValueError('That identity is not assigned to the selected image')
+            identity.REGISTRY.set_name(identity_id, name)
+            self._refresh_identity_captions_unlocked()
+            self._save_unlocked()
+            return {**self._get_summary_unlocked(), 'image': image,
+                    'identities': self.identity_data(image)}
+
+    def identity_data(self, image):
+        with self.lock:
+            if not self.folder or image not in self.data:
+                raise ValueError('Image not found')
+            ids = self.data[image].get('identity_ids', [])
+            names = identity.REGISTRY.names(ids)
+            recurring = identity.REGISTRY.recurring_ids(self.folder, self.images)
+            return [{'id': i, 'name': names.get(i) or '', 'display': names.get(i) or i,
+                     'recurring': i in recurring} for i in ids]
+
     def load_folder(self, folder_path: str) -> dict:
         p = Path(folder_path).expanduser().resolve()
         if not p.is_dir():
@@ -3355,6 +3410,7 @@ class Workspace:
                         "production_node_id": rec.get("production_node_id", production.HARDWARE),
                         **({"choices": rec["choices"]} if isinstance(rec.get("choices"), dict) else {}),
                         **({"reviews": rec["reviews"]} if isinstance(rec.get("reviews"), dict) else {}),
+                        **({"identity_ids": [value for value in rec["identity_ids"] if isinstance(value, str) and re.fullmatch(r'identity-[0-9a-f]{10}', value)]} if isinstance(rec.get("identity_ids"), list) else {}),
                     }
                     _migrate_legacy_hip_cock(data[img])
                     _migrate_legacy_sitting_high_cross(data[img])
@@ -3368,6 +3424,7 @@ class Workspace:
                     data[img] = _default_image_record()
             self.folder, self.images, self.data = p, images, data
             self.history.clear()
+            self._refresh_identity_captions_unlocked()
             self._save_unlocked()
             return self._get_summary_unlocked()
 
@@ -4898,7 +4955,8 @@ class Workspace:
                     "choices": {**{tab: ([] if tab == "pose" and rec["state"].get("group_mode") else _choice_path(rec, tab)) for tab in ("camera", "pose")},
                                 "production": [copy.deepcopy(rec.get("choices", {}).get("production", {})[key])
                                                for key in production.ORDER if key in rec.get("choices", {}).get("production", {})]},
-                    "review_pending": [tab for tab in rec.get("reviews", {}) if tab != "pose" or not rec["state"].get("group_mode")]}
+                    "review_pending": [tab for tab in rec.get("reviews", {}) if tab != "pose" or not rec["state"].get("group_mode")],
+                    "identities": self.identity_data(image)}
 
     @staticmethod
     def _lexical_cache_key(revision, path, digest, group_mode, locks, model_version):
@@ -6877,6 +6935,7 @@ class Workspace:
                 "camera_group_label": cg_lbl,
                 "pose_group_id": pg_id,
                 "pose_group_label": pg_lbl,
+                "identity_ids": list(rec.get('identity_ids', [])),
                 "state": rec["state"],
             }
         custom_modules = GROUP_MODULE_SETTINGS.get()
@@ -6884,6 +6943,7 @@ class Workspace:
             "folder": str(self.folder) if self.folder else "",
             "images": self.images,
             "items": items,
+            "identity_status": identity.REGISTRY.dataset_status(self.folder, self.images) if self.folder else {"recurring": 0, "identities": 0},
             "can_undo": len(self.history) > 0,
             "group_simple_interaction_captions": group.SIMPLE_INTERACTION_CAPTIONS,
             "group_macro_options": {stage: {str(n): group.macro_options(stage, n) for n in range(2, 13)}
@@ -7417,6 +7477,9 @@ INDEX_HTML = r"""<!DOCTYPE html>
   .inline-node .current-choice { outline: 2px solid #60a5fa; }
   .inline-node .inline-match:not(.current-choice) { border-color: #d5a540; }
   .caption-preview { white-space: pre-wrap; user-select: text; -webkit-user-select: text; }
+  .identity-editor { margin-top:12px; padding:10px; border:1px solid #3c485b; border-radius:8px; background:#151c27; }
+  .identity-name-row { display:grid; grid-template-columns:minmax(80px,1fr) minmax(120px,2fr) auto; align-items:center; gap:7px; margin-top:8px; }
+  .identity-name-row input { min-width:0; width:100%; }
   .caption-field-title { color: #00bfff; font-weight: 750; }
   .caption-field-value { color: #39ff14; }
   .workflow-statuses { display: grid; gap: 5px; margin-bottom: 12px; font: 12px/1.35 system-ui, sans-serif; }
@@ -7680,6 +7743,8 @@ INDEX_HTML = r"""<!DOCTYPE html>
   <button class="tab-btn" id="tab-pose" onclick="setTab('pose')">Pose</button>
   <button class="tab-btn" id="tab-headstart" onclick="setTab('headstart')">Head Start</button>
   <button class="tab-btn" id="tab-pose-actions" onclick="setTab('pose-actions')">Pose Actions</button>
+  <button type="button" id="identity-scan-btn" title="Find and match faces locally across this dataset">Scan identities</button>
+  <span id="identity-count" role="status" aria-live="polite">0 recurring identities</span>
   <button id="open-image-viewer" type="button" onclick="openImageViewer()" hidden>Open image viewer</button>
   <span id="image-viewer-status" role="status" aria-live="polite" hidden></span>
   <button class="tab-btn" id="tab-group" onclick="setTab('group')" title="Drag selected Pose images here">Group</button>
@@ -9370,6 +9435,9 @@ function syncState(data, {preserveFolderInput = false} = {}) {
   state.folder = data.folder;
   state.images = data.images;
   state.items = data.items;
+  state.identityStatus = data.identity_status || {recurring:0, identities:0};
+  const identityCount = document.getElementById('identity-count');
+  if (identityCount) identityCount.textContent = `${state.identityStatus.recurring || 0} recurring identities in this dataset`;
   state.canUndo = data.can_undo;
   state.groupMacroOptions = data.group_macro_options || {};
   state.groupSimpleInteractionCaptions = data.group_simple_interaction_captions || {};
@@ -11945,6 +12013,23 @@ async function updateInspector() {
   preview.className = "caption-preview";
   renderFormattedCaption(preview, res.formatted_text);
   fragment.appendChild(preview);
+  if (state.tab === 'pose-actions' && state.selected.size === 1) {
+    const identityBox = document.createElement('section'); identityBox.className = 'identity-editor';
+    const identityTitle = document.createElement('strong'); identityTitle.textContent = 'Recurring identity'; identityBox.appendChild(identityTitle);
+    const entries = Array.isArray(res.identities) ? res.identities : [];
+    if (!entries.length) {
+      const note = document.createElement('p'); note.className = 'choice-hint'; note.textContent = 'No face identity assigned yet. Run “Scan identities” to detect and match faces in this dataset.'; identityBox.appendChild(note);
+    }
+    for (const person of entries) {
+      const row = document.createElement('div'); row.className = 'identity-name-row';
+      const idLabel = document.createElement('small'); idLabel.textContent = `${person.display}${person.recurring ? ' · recurring' : ''}`;
+      const input = document.createElement('input'); input.type = 'text'; input.maxLength = 100; input.value = person.name || ''; input.placeholder = 'Name this identity'; input.setAttribute('aria-label', `Name identity ${person.display}`);
+      const save = document.createElement('button'); save.type = 'button'; save.textContent = 'Save name';
+      save.onclick = async () => { try { syncState(await api('/api/identity_name', {image:first, identity_id:person.id, name:input.value})); await updateInspector(); } catch (err) { alert(err.message || String(err)); } };
+      row.append(idLabel, input, save); identityBox.appendChild(row);
+    }
+    fragment.appendChild(identityBox);
+  }
   const statusDetails = document.createElement("details"); statusDetails.className = "inspector-collapsible";
   const statusSummary = document.createElement("summary"); statusSummary.textContent = "Workflow status"; statusDetails.appendChild(statusSummary);
   const statusContent = document.createElement("div"); statusContent.className = "inspector-collapsible-content"; statusDetails.appendChild(statusContent);
@@ -12616,6 +12701,18 @@ window.addEventListener("keydown", (e) => {
     undoAction();
   }
 });
+document.getElementById('identity-scan-btn').addEventListener('click', async () => {
+  const button = document.getElementById('identity-scan-btn');
+  const status = document.getElementById('identity-count');
+  if (!state.folder) { status.textContent = 'Load a dataset before scanning identities'; return; }
+  button.disabled = true; button.textContent = 'Scanning faces…'; status.textContent = 'Scanning this dataset locally with InsightFace…';
+  try {
+    const data = await api('/api/identity_scan', {}); syncState(data);
+    status.textContent = `${data.identity_status?.recurring || 0} recurring identities · ${data.identity_status?.identities || 0} total identities`;
+    await updateInspector();
+  } catch (err) { status.textContent = `Identity scan failed: ${err.message || String(err)}`; }
+  finally { button.disabled = false; button.textContent = 'Scan identities'; }
+});
 initHeadstart();
 initialWorkspaceReady = initializeWorkspace();
 </script>
@@ -12717,7 +12814,11 @@ class Handler(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(length).decode("utf-8")) if length > 0 else {}
 
         try:
-            if self.path == "/api/reboot":
+            if self.path == "/api/identity_scan":
+                self._send_json(WORKSPACE.scan_identities())
+            elif self.path == "/api/identity_name":
+                self._send_json(WORKSPACE.set_identity_name(body.get('image'), body.get('identity_id'), body.get('name', '')))
+            elif self.path == "/api/reboot":
                 if self.headers.get_content_type() != "application/json":
                     raise ValueError("Reboot requires an application/json request.")
                 if not isinstance(self.server, RestartableHTTPServer):

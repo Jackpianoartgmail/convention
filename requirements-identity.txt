@@ -1,0 +1,4 @@
+# Optional offline/local face identity matching. Models are downloaded locally by InsightFace on first scan.
+insightface>=0.7.3
+onnxruntime>=1.17
+opencv-python-headless>=4.9

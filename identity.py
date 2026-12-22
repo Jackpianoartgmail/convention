@@ -1,0 +1,207 @@
+"""Local InsightFace identity matching and a persistent cross-dataset registry.
+
+Face embeddings remain on this machine in a SQLite database; images and
+embeddings are never uploaded. InsightFace is an optional runtime dependency.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import os
+import sqlite3
+import threading
+import uuid
+from pathlib import Path
+
+DEFAULT_THRESHOLD = 0.45
+
+
+class IdentityRegistry:
+    def __init__(self, path=None, threshold=DEFAULT_THRESHOLD):
+        self.path = Path(path) if path else Path(__file__).resolve().parent / ".convention_identities.sqlite3"
+        self.threshold = float(threshold)
+        self.lock = threading.RLock()
+        self._init_db()
+
+    def _connect(self):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        db = sqlite3.connect(self.path, timeout=30)
+        db.execute("PRAGMA journal_mode=WAL")
+        return db
+
+    def _init_db(self):
+        with self.lock, self._connect() as db:
+            db.executescript("""
+                CREATE TABLE IF NOT EXISTS identities (
+                    id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+                CREATE TABLE IF NOT EXISTS faces (
+                    face_key TEXT PRIMARY KEY,
+                    identity_id TEXT NOT NULL REFERENCES identities(id),
+                    image_hash TEXT NOT NULL,
+                    dataset TEXT NOT NULL,
+                    image_name TEXT NOT NULL,
+                    face_index INTEGER NOT NULL,
+                    embedding TEXT NOT NULL,
+                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+                CREATE INDEX IF NOT EXISTS faces_identity ON faces(identity_id);
+                CREATE INDEX IF NOT EXISTS faces_dataset ON faces(dataset);
+                CREATE INDEX IF NOT EXISTS faces_image ON faces(dataset,image_name);
+            """)
+
+    @staticmethod
+    def image_hash(path):
+        digest = hashlib.sha256()
+        with open(path, "rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+        return digest.hexdigest()
+
+    @staticmethod
+    def _cosine(a, b):
+        if len(a) != len(b) or not a:
+            return -1.0
+        dot = sum(x * y for x, y in zip(a, b))
+        na = math.sqrt(sum(x * x for x in a)); nb = math.sqrt(sum(y * y for y in b))
+        return dot / (na * nb) if na and nb else -1.0
+
+    def assign_face(self, dataset, image_name, image_digest, face_index, embedding):
+        """Persist a face embedding, matching it to the closest known identity."""
+        vector = [float(x) for x in embedding]
+        if not vector or any(not math.isfinite(x) for x in vector):
+            raise ValueError("Invalid face embedding")
+        face_key = hashlib.sha256(f"{Path(dataset).resolve()}\0{image_digest}\0{int(face_index)}".encode()).hexdigest()
+        encoded = json.dumps(vector, separators=(",", ":"))
+        with self.lock, self._connect() as db:
+            known = db.execute("SELECT identity_id,embedding FROM faces").fetchall()
+            best_id, best_score = None, -1.0
+            for identity_id, raw in known:
+                score = self._cosine(vector, json.loads(raw))
+                if score > best_score:
+                    best_id, best_score = identity_id, score
+            if best_id is None or best_score < self.threshold:
+                best_id = "identity-" + uuid.uuid4().hex[:10]
+                db.execute("INSERT INTO identities(id) VALUES (?)", (best_id,))
+            db.execute("""INSERT INTO faces(face_key,identity_id,image_hash,dataset,image_name,face_index,embedding)
+                VALUES(?,?,?,?,?,?,?) ON CONFLICT(face_key) DO UPDATE SET
+                identity_id=excluded.identity_id,image_hash=excluded.image_hash,dataset=excluded.dataset,
+                image_name=excluded.image_name,face_index=excluded.face_index,embedding=excluded.embedding,
+                updated_at=CURRENT_TIMESTAMP""",
+                (face_key,best_id,image_digest,str(Path(dataset).resolve()),image_name,int(face_index),encoded))
+            return {"id": best_id, "similarity": best_score if best_score >= self.threshold else None}
+
+    def replace_image_faces(self, dataset, image_name, image_digest, embeddings):
+        """Associate all detected faces in one image; return identity IDs in face order."""
+        dataset = str(Path(dataset).resolve())
+        results = [self.assign_face(dataset, image_name, image_digest, n, vector)["id"]
+                   for n, vector in enumerate(embeddings)]
+        # Remove face slots left over if a refreshed detection yields fewer faces.
+        with self.lock, self._connect() as db:
+            db.execute("DELETE FROM faces WHERE dataset=? AND image_name=? AND (image_hash<>? OR face_index>=?)",
+                       (dataset, image_name, image_digest, len(embeddings)))
+        return results
+
+    def set_name(self, identity_id, name):
+        if not isinstance(name, str):
+            raise ValueError("Enter an identity name")
+        name = name.strip()
+        if len(name) > 100 or any(ord(c) < 32 or ord(c) == 127 for c in name):
+            raise ValueError("Identity names must be a single line of at most 100 characters")
+        with self.lock, self._connect() as db:
+            cur = db.execute("UPDATE identities SET name=? WHERE id=?", (name, identity_id))
+            if not cur.rowcount:
+                raise ValueError("Identity not found")
+        return name
+
+    def image_identities(self, dataset, image_name):
+        dataset = str(Path(dataset).resolve())
+        with self.lock, self._connect() as db:
+            rows = db.execute("""SELECT i.id,i.name,f.face_index FROM faces f JOIN identities i ON i.id=f.identity_id
+                WHERE f.dataset=? AND f.image_name=? ORDER BY f.face_index""", (dataset,image_name)).fetchall()
+        return [{"id":i,"name":n or i,"face_index":idx} for i,n,idx in rows]
+
+    def names(self, identity_ids):
+        ids = list(dict.fromkeys(i for i in identity_ids if isinstance(i, str)))
+        if not ids:
+            return {}
+        marks = ",".join("?" for _ in ids)
+        with self.lock, self._connect() as db:
+            rows = db.execute(f"SELECT id,name FROM identities WHERE id IN ({marks})", ids).fetchall()
+        return {identity_id: name for identity_id, name in rows}
+
+    def recurring_ids(self, dataset, image_names):
+        dataset = str(Path(dataset).resolve())
+        names = list(image_names)
+        if not names:
+            return set()
+        marks = ",".join("?" for _ in names)
+        with self.lock, self._connect() as db:
+            rows = db.execute(f"""SELECT identity_id,COUNT(DISTINCT image_name) FROM faces
+                WHERE dataset=? AND image_name IN ({marks}) GROUP BY identity_id HAVING COUNT(DISTINCT image_name)>=2""", (dataset,*names)).fetchall()
+        return {identity_id for identity_id, _ in rows}
+
+    def globally_recurring_ids(self):
+        with self.lock, self._connect() as db:
+            rows = db.execute("""SELECT identity_id,COUNT(DISTINCT image_hash) FROM faces
+                GROUP BY identity_id HAVING COUNT(DISTINCT image_hash)>=2""").fetchall()
+        return {identity_id for identity_id, _ in rows}
+
+    def dataset_status(self, dataset, image_names):
+        dataset = str(Path(dataset).resolve())
+        names = list(image_names)
+        if not names:
+            return {"recurring": 0, "identities": 0}
+        marks = ",".join("?" for _ in names)
+        with self.lock, self._connect() as db:
+            rows = db.execute(f"""SELECT identity_id,COUNT(DISTINCT image_name) FROM faces
+                WHERE dataset=? AND image_name IN ({marks}) GROUP BY identity_id""", (dataset,*names)).fetchall()
+        counts = [n for _,n in rows]
+        return {"recurring": sum(n >= 2 for n in counts), "identities": len(counts)}
+
+    def rename_active_datasets(self, identity_id, name):
+        """Alias for callers; names are global and therefore update every dataset."""
+        return self.set_name(identity_id, name)
+
+
+class InsightFaceScanner:
+    def __init__(self, model_name="buffalo_l"):
+        self.model_name = model_name
+        self._app = None
+        self._lock = threading.Lock()
+
+    def _load(self):
+        with self._lock:
+            if self._app is not None:
+                return self._app
+            try:
+                from insightface.app import FaceAnalysis
+                import onnxruntime
+            except ImportError as exc:
+                raise RuntimeError("Identity scanning requires InsightFace and ONNX Runtime. Install from requirements-identity.txt.") from exc
+            providers = ["CUDAExecutionProvider", "CPUExecutionProvider"]
+            available = onnxruntime.get_available_providers()
+            providers = [p for p in providers if p in available]
+            if not providers:
+                providers = ["CPUExecutionProvider"]
+            self._app = FaceAnalysis(name=self.model_name, providers=providers)
+            self._app.prepare(ctx_id=0 if providers[0] == "CUDAExecutionProvider" else -1, det_size=(640,640))
+            return self._app
+
+    def embeddings(self, image_path):
+        try:
+            import cv2
+        except ImportError as exc:
+            raise RuntimeError("Identity scanning requires OpenCV. Install from requirements-identity.txt.") from exc
+        image = cv2.imread(str(image_path))
+        if image is None:
+            raise ValueError(f"Could not read image: {Path(image_path).name}")
+        faces = self._load().get(image)
+        return [face.normed_embedding.astype(float).tolist() for face in faces]
+
+
+REGISTRY = IdentityRegistry(os.environ.get("CONVENTION_IDENTITY_DB"))
+SCANNER = InsightFaceScanner()

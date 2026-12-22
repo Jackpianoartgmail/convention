@@ -2058,6 +2058,10 @@ def compile_all_fields_extended(state: dict) -> dict:
         if val:
             result[key] = val
             lines.append(f"{key}: {val}")
+    identity_caption = state.get("identity_caption")
+    if isinstance(identity_caption, str) and identity_caption.strip():
+        result["IDENTITY"] = identity_caption.strip()
+        lines.append(f"IDENTITY: {identity_caption.strip()}")
     result["formatted_text"] = "\n".join(lines)
     import group
     return trees.finalize_caption(state, group.apply_caption(state, result))

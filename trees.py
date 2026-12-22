@@ -18975,6 +18975,8 @@ def finalize_caption(state: dict, result: dict) -> dict:
                 'PELVIS ORIENTATION', 'CAMERA DETAILS', 'COMPOSITION']
     import appearance, production
     keys.extend(key for key, _ in appearance.caption_fields(state) + production.caption_fields(state))
+    if isinstance(state.get('identity_caption'), str) and state['identity_caption'].strip():
+        keys.append('IDENTITY')
     lock_key = 'group_suggestion_locks' if state.get('group_mode') else 'suggestion_locks'
     locks = state.get(lock_key, {})
     if isinstance(locks, dict):
@@ -19047,6 +19049,10 @@ def compile_all_fields(state: dict) -> dict:
         if val:
             result[key] = val
             lines.append(f"{key}: {val}")
+    identity_caption = state.get("identity_caption")
+    if isinstance(identity_caption, str) and identity_caption.strip():
+        result["IDENTITY"] = identity_caption.strip()
+        lines.append(f"IDENTITY: {identity_caption.strip()}")
     result["formatted_text"] = "\n".join(lines)
     import group
     return finalize_caption(state, group.apply_caption(state, result))
