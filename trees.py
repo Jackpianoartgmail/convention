@@ -48,8 +48,11 @@ def _compile_pose_action(state):
     if state.get('group_mode'):
         return None
     phrases = []
-    for item in pose_action_entries(state):
+    first_action_starts_shes = False
+    for action_index, item in enumerate(pose_action_entries(state)):
         text = item['caption'].strip().strip(',').strip()
+        if action_index == 0:
+            first_action_starts_shes = bool(re.match(r"^she(?:'|’)?s\b", text, re.IGNORECASE))
         raw_label = item.get('label')
         label = raw_label.strip().strip(',.').strip() if isinstance(raw_label, str) and item.get('silent_name') is not True else ''
         # Legacy records may retain only a caption and no recoverable plate name.
@@ -60,12 +63,12 @@ def _compile_pose_action(state):
             phrases.append(label + ', ' + text)
         elif text or label:
             phrases.append(text or label)
-    if phrases and re.match(r"^she(?:'|’)s\b", phrases[0], re.IGNORECASE):
-        # Once the first action establishes the subject, omit it from later
-        # clauses. Treat "doing" as part of the repeated lead-in when present.
-        lead = re.compile(r"^she(?:'|’)s\s+(?:doing\s+)?", re.IGNORECASE)
-        phrases = [phrases[0], *(lead.sub('', phrase, count=1) for phrase in phrases[1:])]
-    return ', '.join(phrases) or None
+    compiled = ', '.join(phrases)
+    if first_action_starts_shes and compiled:
+        # The shared subject is repeated after commas in one combined action
+        # caption; remove only that repeated subject, not the following verb.
+        compiled = re.sub(r"([,.;!?](?:\s*))she(?:'|’)?s\s+", r"\1", compiled, flags=re.IGNORECASE)
+    return compiled or None
 
 
 # ============================================================================
