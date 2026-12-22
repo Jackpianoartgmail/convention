@@ -58,7 +58,9 @@ for raw in sys.stdin:
         if analysis is None:
             raise RuntimeError(startup_error or 'InsightFace failed to initialize')
         image = read_image(path)
-        vectors = [face.normed_embedding.astype(float).tolist() for face in analysis.get(image)]
-        reply({'embeddings': vectors})
+        detected = analysis.get(image)
+        faces = [{'embedding':face.normed_embedding.astype(float).tolist(),
+                  'bbox':face.bbox.astype(float).tolist()} for face in detected]
+        reply({'embeddings': faces})
     except Exception as exc:
         reply({'error': f'{type(exc).__name__}: {exc}'})

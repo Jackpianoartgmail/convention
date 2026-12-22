@@ -49,12 +49,16 @@ class IdentityRegistry:
                     image_name TEXT NOT NULL,
                     face_index INTEGER NOT NULL,
                     embedding TEXT NOT NULL,
+                    bbox TEXT,
                     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                 );
                 CREATE INDEX IF NOT EXISTS faces_identity ON faces(identity_id);
                 CREATE INDEX IF NOT EXISTS faces_dataset ON faces(dataset);
                 CREATE INDEX IF NOT EXISTS faces_image ON faces(dataset,image_name);
             """)
+            columns = {row[1] for row in db.execute('PRAGMA table_info(faces)')}
+            if 'bbox' not in columns:
+                db.execute('ALTER TABLE faces ADD COLUMN bbox TEXT')
 
     @staticmethod
     def image_hash(path):
@@ -72,13 +76,14 @@ class IdentityRegistry:
         na = math.sqrt(sum(x * x for x in a)); nb = math.sqrt(sum(y * y for y in b))
         return dot / (na * nb) if na and nb else -1.0
 
-    def assign_face(self, dataset, image_name, image_digest, face_index, embedding):
+    def assign_face(self, dataset, image_name, image_digest, face_index, embedding, bbox=None):
         """Persist a face embedding, matching it to the closest known identity."""
         vector = [float(x) for x in embedding]
         if not vector or any(not math.isfinite(x) for x in vector):
             raise ValueError("Invalid face embedding")
         face_key = hashlib.sha256(f"{Path(dataset).resolve()}\0{image_digest}\0{int(face_index)}".encode()).hexdigest()
         encoded = json.dumps(vector, separators=(",", ":"))
+        encoded_bbox = json.dumps([float(x) for x in bbox], separators=(",", ":")) if isinstance(bbox, (list, tuple)) and len(bbox) == 4 else None
         with self.lock, self._connect() as db:
             known = db.execute("SELECT identity_id,embedding FROM faces").fetchall()
             best_id, best_score = None, -1.0
@@ -89,19 +94,22 @@ class IdentityRegistry:
             if best_id is None or best_score < self.threshold:
                 best_id = "identity-" + uuid.uuid4().hex[:10]
                 db.execute("INSERT INTO identities(id) VALUES (?)", (best_id,))
-            db.execute("""INSERT INTO faces(face_key,identity_id,image_hash,dataset,image_name,face_index,embedding)
-                VALUES(?,?,?,?,?,?,?) ON CONFLICT(face_key) DO UPDATE SET
+            db.execute("""INSERT INTO faces(face_key,identity_id,image_hash,dataset,image_name,face_index,embedding,bbox)
+                VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(face_key) DO UPDATE SET
                 identity_id=excluded.identity_id,image_hash=excluded.image_hash,dataset=excluded.dataset,
                 image_name=excluded.image_name,face_index=excluded.face_index,embedding=excluded.embedding,
-                updated_at=CURRENT_TIMESTAMP""",
-                (face_key,best_id,image_digest,str(Path(dataset).resolve()),image_name,int(face_index),encoded))
+                bbox=excluded.bbox,updated_at=CURRENT_TIMESTAMP""",
+                (face_key,best_id,image_digest,str(Path(dataset).resolve()),image_name,int(face_index),encoded,encoded_bbox))
             return {"id": best_id, "similarity": best_score if best_score >= self.threshold else None}
 
     def replace_image_faces(self, dataset, image_name, image_digest, embeddings):
         """Associate all detected faces in one image; return identity IDs in face order."""
         dataset = str(Path(dataset).resolve())
-        results = [self.assign_face(dataset, image_name, image_digest, n, vector)["id"]
-                   for n, vector in enumerate(embeddings)]
+        results = []
+        for n, face in enumerate(embeddings):
+            vector = face.get('embedding') if isinstance(face, dict) else face
+            bbox = face.get('bbox') if isinstance(face, dict) else None
+            results.append(self.assign_face(dataset, image_name, image_digest, n, vector, bbox)["id"])
         # Remove face slots left over if a refreshed detection yields fewer faces.
         with self.lock, self._connect() as db:
             db.execute("DELETE FROM faces WHERE dataset=? AND image_name=? AND (image_hash<>? OR face_index>=?)",
@@ -123,9 +131,48 @@ class IdentityRegistry:
     def image_identities(self, dataset, image_name):
         dataset = str(Path(dataset).resolve())
         with self.lock, self._connect() as db:
-            rows = db.execute("""SELECT i.id,i.name,f.face_index FROM faces f JOIN identities i ON i.id=f.identity_id
+            rows = db.execute("""SELECT i.id,i.name,f.face_index,f.bbox FROM faces f JOIN identities i ON i.id=f.identity_id
                 WHERE f.dataset=? AND f.image_name=? ORDER BY f.face_index""", (dataset,image_name)).fetchall()
-        return [{"id":i,"name":n or i,"face_index":idx} for i,n,idx in rows]
+        return [{"id":i,"name":n or i,"face_index":idx,"bbox":json.loads(box) if box else None}
+                for i,n,idx,box in rows]
+
+    def gallery(self, dataset, image_names):
+        dataset = str(Path(dataset).resolve())
+        names = list(image_names)
+        if not names:
+            return []
+        marks = ",".join("?" for _ in names)
+        with self.lock, self._connect() as db:
+            rows = db.execute(f"""SELECT f.identity_id,i.name,f.image_name,f.face_index,f.bbox,c.image_count
+                FROM faces f JOIN identities i ON i.id=f.identity_id
+                JOIN (SELECT identity_id,COUNT(DISTINCT image_name) AS image_count FROM faces
+                      WHERE dataset=? AND image_name IN ({marks}) GROUP BY identity_id) c
+                  ON c.identity_id=f.identity_id
+                WHERE f.dataset=? AND f.image_name IN ({marks})
+                ORDER BY f.identity_id,f.image_name,f.face_index""", (dataset,*names,dataset,*names)).fetchall()
+        seen, result = set(), []
+        for identity_id, name, image_name, face_index, bbox, image_count in rows:
+            if identity_id in seen:
+                continue
+            seen.add(identity_id)
+            result.append({'id':identity_id,'name':name or '', 'display':name or identity_id,
+                           'image':image_name,'face_index':face_index,
+                           'bbox':json.loads(bbox) if bbox else None,'image_count':image_count,
+                           'recurring':image_count >= 2})
+        return result
+
+    def occurrences(self, dataset, identity_id, image_names):
+        dataset = str(Path(dataset).resolve())
+        names = list(image_names)
+        if not names:
+            return []
+        marks = ",".join("?" for _ in names)
+        with self.lock, self._connect() as db:
+            rows = db.execute(f"""SELECT image_name,face_index,bbox FROM faces
+                WHERE dataset=? AND identity_id=? AND image_name IN ({marks})
+                ORDER BY image_name,face_index""", (dataset,identity_id,*names)).fetchall()
+        return [{'image':image_name,'face_index':index,'bbox':json.loads(box) if box else None}
+                for image_name,index,box in rows]
 
     def names(self, identity_ids):
         ids = list(dict.fromkeys(i for i in identity_ids if isinstance(i, str)))

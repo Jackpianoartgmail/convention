@@ -3380,6 +3380,23 @@ class Workspace:
             return [{'id': i, 'name': names.get(i) or '', 'display': names.get(i) or i,
                      'recurring': i in recurring} for i in ids]
 
+    def identity_gallery(self):
+        with self.lock:
+            if not self.folder:
+                return []
+            return identity.REGISTRY.gallery(self.folder, self.images)
+
+    def identity_occurrences(self, identity_id):
+        with self.lock:
+            if not self.folder or not isinstance(identity_id, str) or not re.fullmatch(r'identity-[0-9a-f]{10}', identity_id):
+                raise ValueError('Invalid identity')
+            name = identity.REGISTRY.names([identity_id]).get(identity_id) or ''
+            faces = identity.REGISTRY.occurrences(self.folder, identity_id, self.images)
+            for face in faces:
+                face['name'] = name
+                face['display'] = name or identity_id
+            return faces
+
     def load_folder(self, folder_path: str) -> dict:
         p = Path(folder_path).expanduser().resolve()
         if not p.is_dir():
@@ -7485,9 +7502,25 @@ INDEX_HTML = r"""<!DOCTYPE html>
   .inline-node .current-choice { outline: 2px solid #60a5fa; }
   .inline-node .inline-match:not(.current-choice) { border-color: #d5a540; }
   .caption-preview { white-space: pre-wrap; user-select: text; -webkit-user-select: text; }
-  .identity-editor { margin-top:12px; padding:10px; border:1px solid #3c485b; border-radius:8px; background:#151c27; }
-  .identity-name-row { display:grid; grid-template-columns:minmax(80px,1fr) minmax(120px,2fr) auto; align-items:center; gap:7px; margin-top:8px; }
-  .identity-name-row input { min-width:0; width:100%; }
+  .identity-library-tab { margin-left:auto; padding:8px 14px; border:1px solid #b69cff; border-radius:999px; background:linear-gradient(135deg,#6338a5,#9b4d89); color:#fff; font-weight:750; box-shadow:0 3px 12px #0004; }
+  #identity-library-page { position:fixed; inset:0; z-index:100; overflow:auto; padding:clamp(14px,3vw,32px); background:var(--bg); color:var(--text); }
+  #identity-library-page[hidden] { display:none !important; }
+  .identity-library-header { display:flex; align-items:center; gap:16px; border-bottom:1px solid #465166; padding-bottom:16px; margin-bottom:18px; }
+  .identity-library-header h1 { margin:0; font-size:24px; }
+  .identity-library-header p { margin:4px 0 0; color:var(--muted); }
+  #identity-scan-btn { margin-left:auto; }
+  .identity-gallery-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:14px; }
+  .identity-card { min-width:0; padding:8px; text-align:left; border:1px solid #465166; border-radius:12px; background:#1a2230; }
+  .identity-card:hover { border-color:#b69cff; transform:translateY(-1px); }
+  .identity-face-crop { position:relative; width:100%; aspect-ratio:1; overflow:hidden; border-radius:8px; background:#0c111a; }
+  .identity-face-crop img { position:absolute; max-width:none; max-height:none; object-fit:fill; }
+  .identity-card-name { display:block; margin-top:8px; font-weight:700; overflow-wrap:anywhere; }
+  .identity-card-meta { display:block; margin-top:3px; color:var(--muted); font-size:11px; }
+  .identity-name-editor { display:flex; align-items:center; gap:8px; max-width:720px; margin:12px 0 20px; padding:12px; border:1px solid #465166; border-radius:10px; background:#1a2230; }
+  .identity-name-editor input { flex:1; min-width:120px; }
+  #identity-detail-title { overflow-wrap:anywhere; }
+  #identity-page-status { min-height:1.2em; color:#d7c8ff; }
+  @media(max-width:600px) { .identity-library-header { align-items:flex-start; flex-wrap:wrap; } #identity-scan-btn { margin-left:0; } .identity-name-editor { align-items:stretch; flex-direction:column; } }
   .caption-field-title { color: #00bfff; font-weight: 750; }
   .caption-field-value { color: #39ff14; }
   .workflow-statuses { display: grid; gap: 5px; margin-bottom: 12px; font: 12px/1.35 system-ui, sans-serif; }
@@ -7751,8 +7784,6 @@ INDEX_HTML = r"""<!DOCTYPE html>
   <button class="tab-btn" id="tab-pose" onclick="setTab('pose')">Pose</button>
   <button class="tab-btn" id="tab-headstart" onclick="setTab('headstart')">Head Start</button>
   <button class="tab-btn" id="tab-pose-actions" onclick="setTab('pose-actions')">Pose Actions</button>
-  <button type="button" id="identity-scan-btn" title="Find and match faces locally across this dataset">Scan identities</button>
-  <span id="identity-count" role="status" aria-live="polite">0 recurring identities</span>
   <button id="open-image-viewer" type="button" onclick="openImageViewer()" hidden>Open image viewer</button>
   <span id="image-viewer-status" role="status" aria-live="polite" hidden></span>
   <button class="tab-btn" id="tab-group" onclick="setTab('group')" title="Drag selected Pose images here">Group</button>
@@ -7801,6 +7832,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
     <div class="inspector-header">
       <span id="inspector-title">Compiled Caption Preview</span>
       <span id="sel-count" style="color:var(--muted);font-weight:400;">0 selected</span>
+      <button type="button" id="identity-library-tab" class="identity-library-tab" onclick="openIdentityLibrary()">Recurring identities · 0</button>
     </div>
     <label class="secondary-panel-picker" id="secondary-picker" hidden>Right panel
       <select id="secondary-view" aria-label="Right panel view"></select>
@@ -7870,6 +7902,28 @@ INDEX_HTML = r"""<!DOCTYPE html>
   </div>
 </div>
 
+<section id="identity-library-page" hidden aria-label="Identity library">
+  <header class="identity-library-header">
+    <button type="button" onclick="closeIdentityLibrary()">← Back to app</button>
+    <div><h1>Identity Library</h1><p id="identity-page-count">0 recurring · 0 detected in this dataset</p></div>
+    <button type="button" id="identity-scan-btn">Scan loaded dataset</button>
+  </header>
+  <p id="identity-page-status" role="status" aria-live="polite"></p>
+  <div id="identity-gallery-view">
+    <div id="identity-gallery-cards" class="identity-gallery-grid"></div>
+    <p id="identity-gallery-empty" class="choice-hint" hidden>No identities scanned in this dataset yet. Scan to build the gallery.</p>
+  </div>
+  <section id="identity-detail-view" hidden>
+    <button type="button" id="identity-detail-back">← All identities</button>
+    <h2 id="identity-detail-title"></h2>
+    <div class="identity-name-editor">
+      <label for="identity-name-input">Name this identity</label>
+      <input id="identity-name-input" type="text" maxlength="100" placeholder="Enter a name">
+      <button type="button" id="identity-name-save">Save name</button>
+    </div>
+    <div id="identity-occurrence-grid" class="identity-gallery-grid"></div>
+  </section>
+</section>
 <div id="marquee"></div>
 <div id="drag-ghost"></div>
 <div id="pose-hover-label" class="pose-hover-label" hidden aria-hidden="true"></div>
@@ -9444,8 +9498,10 @@ function syncState(data, {preserveFolderInput = false} = {}) {
   state.images = data.images;
   state.items = data.items;
   state.identityStatus = data.identity_status || {recurring:0, identities:0};
-  const identityCount = document.getElementById('identity-count');
-  if (identityCount) identityCount.textContent = `${state.identityStatus.recurring || 0} recurring identities in this dataset`;
+  const identityTab = document.getElementById('identity-library-tab');
+  if (identityTab) identityTab.textContent = `Recurring identities · ${state.identityStatus.recurring || 0}`;
+  const identityPageCount = document.getElementById('identity-page-count');
+  if (identityPageCount) identityPageCount.textContent = `${state.identityStatus.recurring || 0} recurring · ${state.identityStatus.identities || 0} detected in this dataset`;
   state.canUndo = data.can_undo;
   state.groupMacroOptions = data.group_macro_options || {};
   state.groupSimpleInteractionCaptions = data.group_simple_interaction_captions || {};
@@ -12021,23 +12077,6 @@ async function updateInspector() {
   preview.className = "caption-preview";
   renderFormattedCaption(preview, res.formatted_text);
   fragment.appendChild(preview);
-  if (state.tab === 'pose-actions' && state.selected.size === 1) {
-    const identityBox = document.createElement('section'); identityBox.className = 'identity-editor';
-    const identityTitle = document.createElement('strong'); identityTitle.textContent = 'Recurring identity'; identityBox.appendChild(identityTitle);
-    const entries = Array.isArray(res.identities) ? res.identities : [];
-    if (!entries.length) {
-      const note = document.createElement('p'); note.className = 'choice-hint'; note.textContent = 'No face identity assigned yet. Run “Scan identities” to detect and match faces in this dataset.'; identityBox.appendChild(note);
-    }
-    for (const person of entries) {
-      const row = document.createElement('div'); row.className = 'identity-name-row';
-      const idLabel = document.createElement('small'); idLabel.textContent = `${person.display}${person.recurring ? ' · recurring' : ''}`;
-      const input = document.createElement('input'); input.type = 'text'; input.maxLength = 100; input.value = person.name || ''; input.placeholder = 'Name this identity'; input.setAttribute('aria-label', `Name identity ${person.display}`);
-      const save = document.createElement('button'); save.type = 'button'; save.textContent = 'Save name';
-      save.onclick = async () => { try { syncState(await api('/api/identity_name', {image:first, identity_id:person.id, name:input.value})); await updateInspector(); } catch (err) { alert(err.message || String(err)); } };
-      row.append(idLabel, input, save); identityBox.appendChild(row);
-    }
-    fragment.appendChild(identityBox);
-  }
   const statusDetails = document.createElement("details"); statusDetails.className = "inspector-collapsible";
   const statusSummary = document.createElement("summary"); statusSummary.textContent = "Workflow status"; statusDetails.appendChild(statusSummary);
   const statusContent = document.createElement("div"); statusContent.className = "inspector-collapsible-content"; statusDetails.appendChild(statusContent);
@@ -12709,18 +12748,102 @@ window.addEventListener("keydown", (e) => {
     undoAction();
   }
 });
-document.getElementById('identity-scan-btn').addEventListener('click', async () => {
-  const button = document.getElementById('identity-scan-btn');
-  const status = document.getElementById('identity-count');
-  if (!state.folder) { status.textContent = 'Load a dataset before scanning identities'; return; }
-  button.disabled = true; button.textContent = 'Scanning faces…'; status.textContent = 'Scanning this dataset locally with InsightFace…';
+let identityCatalog = [];
+let identityDetail = null;
+let identityDetailFaces = [];
+
+function openIdentityLibrary() {
+  document.getElementById('identity-library-page').hidden = false;
+  document.getElementById('identity-gallery-view').hidden = false;
+  document.getElementById('identity-detail-view').hidden = true;
+  document.getElementById('identity-page-status').textContent = '';
+  loadIdentityGallery();
+}
+function closeIdentityLibrary() { document.getElementById('identity-library-page').hidden = true; }
+function showIdentityGallery() {
+  identityDetail = null; identityDetailFaces = [];
+  document.getElementById('identity-detail-view').hidden = true;
+  document.getElementById('identity-gallery-view').hidden = false;
+  document.getElementById('identity-page-status').textContent = '';
+  loadIdentityGallery();
+}
+function makeIdentityFaceCrop(entry) {
+  const crop = document.createElement('div'); crop.className = 'identity-face-crop';
+  const image = new Image(); image.alt = '';
+  image.onload = () => {
+    const size = crop.clientWidth || 140;
+    const W = image.naturalWidth, H = image.naturalHeight;
+    let [x1,y1,x2,y2] = Array.isArray(entry.bbox) && entry.bbox.length === 4 ? entry.bbox.map(Number) : [W*.25,H*.1,W*.75,H*.75];
+    x1=Math.max(0,Math.min(W,x1)); x2=Math.max(x1+1,Math.min(W,x2));
+    y1=Math.max(0,Math.min(H,y1)); y2=Math.max(y1+1,Math.min(H,y2));
+    const side=Math.min(Math.max(W,H), Math.max(x2-x1,y2-y1)*1.65);
+    const cx=(x1+x2)/2, cy=(y1+y2)/2;
+    const left=Math.max(0,Math.min(W-side,cx-side/2)), top=Math.max(0,Math.min(H-side,cy-side/2));
+    const scale=size/side;
+    image.style.width=`${W*scale}px`; image.style.height=`${H*scale}px`;
+    image.style.left=`${-left*scale}px`; image.style.top=`${-top*scale}px`;
+  };
+  image.onerror=()=>{ crop.textContent='Preview unavailable'; crop.classList.add('identity-face-error'); };
+  image.src=`/api/image?name=${encodeURIComponent(entry.image)}&folder=${encodeURIComponent(state.folder)}&v=${imageCacheToken}`;
+  crop.appendChild(image); return crop;
+}
+function identityCard(entry, onClick) {
+  const card=document.createElement('button'); card.type='button'; card.className='identity-card';
+  card.appendChild(makeIdentityFaceCrop(entry));
+  const title=document.createElement('span'); title.className='identity-card-name'; title.textContent=entry.display || entry.name || entry.id; card.appendChild(title);
+  const meta=document.createElement('span'); meta.className='identity-card-meta'; meta.textContent=`${entry.image_count || 1} image${(entry.image_count || 1)===1?'':'s'}${entry.recurring?' · recurring':''}`; card.appendChild(meta);
+  card.onclick=onClick; return card;
+}
+async function loadIdentityGallery() {
+  const cards=document.getElementById('identity-gallery-cards'); cards.replaceChildren();
+  if(!state.folder) { document.getElementById('identity-gallery-empty').hidden=false; document.getElementById('identity-gallery-empty').textContent='Load a dataset, then scan for identities.'; return; }
   try {
-    const data = await api('/api/identity_scan', {}); syncState(data);
-    const skipped = data.identity_scan_skipped || 0;
-    status.textContent = `${data.identity_status?.recurring || 0} recurring identities · ${data.identity_status?.identities || 0} total identities` + (skipped ? ` · skipped ${skipped} unreadable image(s): ${data.identity_scan_errors?.[0]?.image || 'see scan errors'}` : '');
-    await updateInspector();
-  } catch (err) { status.textContent = `Identity scan failed: ${err.message || String(err)}`; }
-  finally { button.disabled = false; button.textContent = 'Scan identities'; }
+    const result=await api('/api/identity_gallery',{}); identityCatalog=result.identities || [];
+    for(const entry of identityCatalog) cards.appendChild(identityCard(entry,()=>openIdentityDetail(entry)));
+    const empty=document.getElementById('identity-gallery-empty'); empty.hidden=identityCatalog.length>0;
+    if(!identityCatalog.length) empty.textContent='No identities scanned in this dataset yet. Use “Scan loaded dataset” to build the gallery.';
+  } catch(err) { document.getElementById('identity-page-status').textContent=`Could not load identities: ${err.message || String(err)}`; }
+}
+async function openIdentityDetail(entry) {
+  identityDetail=entry;
+  document.getElementById('identity-gallery-view').hidden=true;
+  document.getElementById('identity-detail-view').hidden=false;
+  document.getElementById('identity-detail-title').textContent=entry.display || entry.id;
+  const input=document.getElementById('identity-name-input'); input.value=entry.name || '';
+  const grid=document.getElementById('identity-occurrence-grid'); grid.replaceChildren();
+  document.getElementById('identity-page-status').textContent='Loading images…';
+  try {
+    const result=await api('/api/identity_occurrences',{identity_id:entry.id}); identityDetailFaces=result.faces || [];
+    for(const face of identityDetailFaces) {
+      const card=identityCard({...face,display:face.image,image_count:1},()=>{});
+      card.title=face.image; grid.appendChild(card);
+    }
+    document.getElementById('identity-page-status').textContent=`${identityDetailFaces.length} detected image${identityDetailFaces.length===1?'':'s'} in this dataset`;
+  } catch(err) { document.getElementById('identity-page-status').textContent=`Could not load identity images: ${err.message || String(err)}`; }
+}
+document.getElementById('identity-detail-back').addEventListener('click',showIdentityGallery);
+document.getElementById('identity-name-save').addEventListener('click',async()=>{
+  if(!identityDetail || !identityDetailFaces.length) return;
+  const button=document.getElementById('identity-name-save'); button.disabled=true;
+  try {
+    const result=await api('/api/identity_name',{image:identityDetailFaces[0].image,identity_id:identityDetail.id,name:document.getElementById('identity-name-input').value});
+    syncState(result); document.getElementById('identity-page-status').textContent='Name saved across this identity’s records.';
+    await loadIdentityGallery();
+    const updated=identityCatalog.find(x=>x.id===identityDetail.id) || identityDetail;
+    await openIdentityDetail(updated);
+  } catch(err) { document.getElementById('identity-page-status').textContent=`Could not save name: ${err.message || String(err)}`; }
+  finally { button.disabled=false; }
+});
+document.getElementById('identity-scan-btn').addEventListener('click', async () => {
+  const button=document.getElementById('identity-scan-btn'), status=document.getElementById('identity-page-status');
+  if(!state.folder) { status.textContent='Load a dataset before scanning identities'; return; }
+  button.disabled=true; button.textContent='Scanning…'; status.textContent='Matching faces locally; unreadable images will be skipped.';
+  try {
+    const data=await api('/api/identity_scan',{}); syncState(data); await loadIdentityGallery();
+    const skipped=data.identity_scan_skipped || 0;
+    status.textContent=skipped ? `Scan complete. ${skipped} image(s) skipped; first: ${data.identity_scan_errors?.[0]?.image} — ${data.identity_scan_errors?.[0]?.error}` : `${data.identity_status?.recurring || 0} recurring identities found.`;
+  } catch(err) { status.textContent=`Identity scan failed: ${err.message || String(err)}`; }
+  finally { button.disabled=false; button.textContent='Scan loaded dataset'; }
 });
 initHeadstart();
 initialWorkspaceReady = initializeWorkspace();
@@ -12825,6 +12948,10 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if self.path == "/api/identity_scan":
                 self._send_json(WORKSPACE.scan_identities())
+            elif self.path == "/api/identity_gallery":
+                self._send_json({'identities': WORKSPACE.identity_gallery()})
+            elif self.path == "/api/identity_occurrences":
+                self._send_json({'faces': WORKSPACE.identity_occurrences(body.get('identity_id'))})
             elif self.path == "/api/identity_name":
                 self._send_json(WORKSPACE.set_identity_name(body.get('image'), body.get('identity_id'), body.get('name', '')))
             elif self.path == "/api/reboot":

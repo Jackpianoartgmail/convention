@@ -37,6 +37,18 @@ class IdentityRegistryTests(unittest.TestCase):
         self.assertIn(identity_id, self.registry.globally_recurring_ids())
         self.assertEqual(self.registry.dataset_status("/dataset-b", ["c.jpg"])["recurring"], 0)
 
+    def test_gallery_returns_one_face_crop_per_identity_and_occurrence_faces(self):
+        face = {"embedding": [0.0, 1.0], "bbox": [10, 20, 40, 60]}
+        identity_id = self.registry.replace_image_faces("/dataset", "a.jpg", "crop-a", [face])[0]
+        self.registry.replace_image_faces("/dataset", "b.jpg", "crop-b", [face])
+        gallery = self.registry.gallery("/dataset", ["a.jpg", "b.jpg"])
+        self.assertEqual(len(gallery), 1)
+        self.assertEqual(gallery[0]["id"], identity_id)
+        self.assertEqual(gallery[0]["image_count"], 2)
+        self.assertEqual(gallery[0]["bbox"], [10.0, 20.0, 40.0, 60.0])
+        faces = self.registry.occurrences("/dataset", identity_id, ["a.jpg", "b.jpg"])
+        self.assertEqual([face["image"] for face in faces], ["a.jpg", "b.jpg"])
+
     def test_rescan_keeps_identity_id(self):
         first = self.registry.replace_image_faces("/dataset", "a.jpg", "same-hash", [[1.0, 0.0]])[0]
         second = self.registry.replace_image_faces("/dataset", "a.jpg", "same-hash", [[1.0, 0.0]])[0]
