@@ -145,6 +145,13 @@ GROUPS = [
                  "Lightly oiled skin", "Lathered in oil", "Sweaty skin", "Damp skin", "Soaked skin", "Tattooed", "Textured skin", "Contour striae", "Fresh mottled complexion"]},
     {"id": "skin_quality", "title": "Skin Quality", "single": True,
      "options": ["High quality skin", "Low quality skin"]},
+    {"id": "bokeh", "title": "Bokeh / Background Blur", "single": True,
+     "options": ["Slight bokeh", "Moderate bokeh", "Full bokeh"],
+     "descriptions": {
+         "Slight bokeh": "Subtle background blur; the setting remains mostly recognizable.",
+         "Moderate bokeh": "Noticeable background blur with the subject clearly separated from the setting.",
+         "Full bokeh": "Strong, creamy background blur with the setting largely out of focus.",
+     }},
     {"id": "hair_pattern", "title": "Hair — Pattern / Type", "options": ["Straight hair", "Wavy hair", "Wavy hair with tendril ends", "Curly hair", "Coily hair", "Tight helical curls", "Afro"],
      "descriptions": {"Wavy hair with tendril ends": "Wavy throughout, with many individual ends curling around into tendrils.",
                       "Tight helical curls": "Small, tightly wound spiral curls."}},
@@ -296,7 +303,7 @@ TABS = [
     {"id": "beauty", "title": "Beauty Tier", "groups": ["beauty", "appearance_impression", "age", "hair_pattern", "hair_texture", "hair_style", "hair_length", "hair_color"]},
     {"id": "face", "title": "Face", "groups": ["face"]},
     {"id": "makeup", "title": "Makeup", "groups": ["makeup_base", "makeup_style", "makeup_eyes", "makeup_lips", "makeup_complexion"]},
-    {"id": "body", "title": "Body", "groups": ["frame", "build", "skin_details", "skin_quality"]},
+    {"id": "body", "title": "Body", "groups": ["frame", "build", "skin_details", "skin_quality", "bokeh"]},
     {"id": "lower", "title": "Lower Body", "groups": ["lower_body_quality", "lower_body", "glute_size", "glute_shape", "glute_modifiers", "pubic_hair_amount", "pubic_hair_shape", "pubic_hair_distribution"]},
     {"id": "chest", "title": "Chest", "groups": ["bust", "breasts", "breast_quality", "breast_shape", "breast_modifiers", "nipple_areola"]},
 ]
