@@ -26,7 +26,7 @@
   <button type="button" id="larger" aria-label="Zoom in">+</button>
   <span id="filename" title=""></span>
 </header>
-<div id="view"><img id="image" alt="" hidden><div id="message" role="status">Click an image in Pose, Head Start, Pose Actions or Photo &amp; Shoot.</div></div>
+<div id="view"><img id="image" alt="" hidden><div id="message" role="status">Click an image in Pose, Head Start, Pose Actions, Photo &amp; Shoot or Recurring identities.</div></div>
 <script>
 const image = document.getElementById('image'), view = document.getElementById('view');
 const message = document.getElementById('message'), filename = document.getElementById('filename');
@@ -41,7 +41,7 @@ function showImage(name, cache) {
   filename.textContent = name || ''; filename.title = name || '';
   image.hidden = true; image.removeAttribute('src'); image.alt = name || '';
   message.hidden = false;
-  if (!name) { message.textContent = 'Click an image in Pose, Head Start, Pose Actions or Photo & Shoot.'; return; }
+  if (!name) { message.textContent = 'Click an image in Pose, Head Start, Pose Actions, Photo & Shoot or Recurring identities.'; return; }
   message.textContent = 'Loading image…';
   image.onload = () => { image.hidden = false; message.hidden = true; fit(); };
   image.onerror = () => { image.hidden = true; message.hidden = false; message.textContent = 'Image unavailable.'; };
