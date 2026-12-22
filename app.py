@@ -12798,10 +12798,10 @@ async function loadIdentityGallery() {
   const cards=document.getElementById('identity-gallery-cards'); cards.replaceChildren();
   if(!state.folder) { document.getElementById('identity-gallery-empty').hidden=false; document.getElementById('identity-gallery-empty').textContent='Load a dataset, then scan for identities.'; return; }
   try {
-    const result=await api('/api/identity_gallery',{}); identityCatalog=result.identities || [];
+    const result=await api('/api/identity_gallery',{}); identityCatalog=(result.identities || []).filter(identity=>identity.image_count >= 2);
     for(const entry of identityCatalog) cards.appendChild(identityCard(entry,()=>openIdentityDetail(entry)));
     const empty=document.getElementById('identity-gallery-empty'); empty.hidden=identityCatalog.length>0;
-    if(!identityCatalog.length) empty.textContent='No identities scanned in this dataset yet. Use “Scan loaded dataset” to build the gallery.';
+    if(!identityCatalog.length) empty.textContent='No recurring identities in this dataset yet. An identity must appear in at least two images to be listed.';
   } catch(err) { document.getElementById('identity-page-status').textContent=`Could not load identities: ${err.message || String(err)}`; }
 }
 async function openIdentityDetail(entry) {
