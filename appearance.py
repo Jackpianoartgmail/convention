@@ -73,7 +73,7 @@ GROUPS = [
     {"id": "makeup_complexion", "title": "Makeup — Complexion", "search_context": "makeup cosmetics face complexion",
      "options": ["Heavy contour", "Prominent blush", "Highlighted complexion", "Matte finish", "Dewy finish"]},
     {"id": "frame", "title": "Frame / Scale", "options": ["Lanky", "Stocky", "Petite", "Statuesque", "Leggy", "Short legs"]},
-    {"id": "build", "title": "Build / Flesh", "options": ["Bone-thin", "Skinny", "Slender", "Soft", "Toned", "Ripped", "Athletic", "Muscular", "Thick", "Voluptuous", "Plump", "Pudgy"],
+    {"id": "build", "title": "Build / Flesh", "options": ["Bone-thin", "Skinny", "Slender", "Soft", "Toned", "Ripped", "Athletic", "Muscular", "Thick", "Voluptuous", "Plump", "Pudgy", "Sexy body"],
      "search_aliases": {"Pudgy": "podgy"}},
     {"id": "bust", "title": "Chest — Clothed Silhouette (Bust)", "single": True,
      "options": ["Flat-chested", "Small bust", "Medium bust", "Full bust", "Large bust"]},
