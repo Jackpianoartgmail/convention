@@ -3367,8 +3367,8 @@ class Workspace:
             identity.REGISTRY.set_name(identity_id, name)
             self._refresh_identity_captions_unlocked()
             self._save_unlocked()
-            return {**self._get_summary_unlocked(), 'image': image,
-                    'identities': self.identity_data(image)}
+            return {'ok': True, 'image': image, 'identity_id': identity_id,
+                    'name': identity.REGISTRY.names([identity_id]).get(identity_id) or ''}
 
     def identity_data(self, image):
         with self.lock:
@@ -12795,14 +12795,15 @@ function identityCard(entry, onClick) {
   card.onclick=onClick; return card;
 }
 async function loadIdentityGallery() {
-  const cards=document.getElementById('identity-gallery-cards'); cards.replaceChildren();
+  const cards=document.getElementById('identity-gallery-cards');
   if(!state.folder) { document.getElementById('identity-gallery-empty').hidden=false; document.getElementById('identity-gallery-empty').textContent='Load a dataset, then scan for identities.'; return; }
   try {
     const result=await api('/api/identity_gallery',{}); identityCatalog=(result.identities || []).filter(identity=>identity.image_count >= 2).sort((a,b)=>b.image_count-a.image_count || String(a.display || a.id).localeCompare(String(b.display || b.id)));
+    cards.replaceChildren();
     for(const entry of identityCatalog) cards.appendChild(identityCard(entry,()=>openIdentityDetail(entry)));
     const empty=document.getElementById('identity-gallery-empty'); empty.hidden=identityCatalog.length>0;
     if(!identityCatalog.length) empty.textContent='No recurring identities in this dataset yet. An identity must appear in at least two images to be listed.';
-  } catch(err) { document.getElementById('identity-page-status').textContent=`Could not load identities: ${err.message || String(err)}`; }
+  } catch(err) { document.getElementById('identity-page-status').textContent=`Could not refresh identities; previous results are still shown. ${err.message || String(err)}`; }
 }
 async function openIdentityDetail(entry) {
   identityDetail=entry;
@@ -12830,7 +12831,6 @@ document.getElementById('identity-name-save').addEventListener('click',async()=>
   button.disabled=true; button.textContent='Saving…'; status.textContent='Saving name…';
   try {
     const result=await api('/api/identity_name',{image:identityDetailFaces[0].image,identity_id:identityDetail.id,name});
-    syncState(result);
     await loadIdentityGallery();
     const updated=identityCatalog.find(x=>x.id===identityDetail.id) || {...identityDetail,name,display:name || identityDetail.id};
     identityDetail=updated;
