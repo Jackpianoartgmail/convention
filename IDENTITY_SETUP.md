@@ -1,6 +1,6 @@
 # Local recurring-identity matching
 
-Identity matching is optional and runs locally. Install its dependencies in the same Python environment used to run the app:
+Identity matching is optional and runs locally. It runs through the same dedicated Python interpreter configured for the app's suggester worker (`CAPTIONX_SUGGESTER_PYTHON`, defaulting to the existing CaptionX venv path in `suggester_client.py`). Install its dependencies in that interpreter:
 
 ```sh
 python -m pip install -r requirements-identity.txt

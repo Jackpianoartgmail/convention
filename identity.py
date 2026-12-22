@@ -5,11 +5,14 @@ embeddings are never uploaded. InsightFace is an optional runtime dependency.
 """
 from __future__ import annotations
 
+import atexit
 import hashlib
 import json
 import math
 import os
+import sys
 import sqlite3
+import subprocess
 import threading
 import uuid
 from pathlib import Path
@@ -168,40 +171,95 @@ class IdentityRegistry:
 
 
 class InsightFaceScanner:
-    def __init__(self, model_name="buffalo_l"):
+    """Run InsightFace in the same dedicated venv as the app's suggester worker."""
+    def __init__(self, model_name="buffalo_l", python=None, worker=None):
         self.model_name = model_name
-        self._app = None
+        self.python = python
+        self.worker = Path(worker) if worker else Path(__file__).resolve().with_name('identity_worker.py')
+        self._process = None
         self._lock = threading.Lock()
 
-    def _load(self):
-        with self._lock:
-            if self._app is not None:
-                return self._app
-            try:
-                from insightface.app import FaceAnalysis
-                import onnxruntime
-            except ImportError as exc:
-                raise RuntimeError("Identity scanning requires InsightFace and ONNX Runtime. Install from requirements-identity.txt.") from exc
-            providers = ["CUDAExecutionProvider", "CPUExecutionProvider"]
-            available = onnxruntime.get_available_providers()
-            providers = [p for p in providers if p in available]
-            if not providers:
-                providers = ["CPUExecutionProvider"]
-            self._app = FaceAnalysis(name=self.model_name, providers=providers)
-            self._app.prepare(ctx_id=0 if providers[0] == "CUDAExecutionProvider" else -1, det_size=(640,640))
-            return self._app
+    def _python_path(self):
+        if self.python:
+            return self.python
+        configured = os.environ.get('CAPTIONX_SUGGESTER_PYTHON')
+        if configured:
+            return configured
+        try:
+            import suggester_client
+            return suggester_client.DEFAULT_PYTHON
+        except Exception:
+            return sys.executable
+
+    def _read_reply(self):
+        line = self._process.stdout.readline()
+        if not line:
+            code = self._process.poll()
+            raise RuntimeError(f'InsightFace worker exited unexpectedly (code {code})')
+        try:
+            result = json.loads(line)
+        except json.JSONDecodeError as exc:
+            raise RuntimeError('InsightFace worker returned invalid protocol data') from exc
+        if not isinstance(result, dict):
+            raise RuntimeError('InsightFace worker returned an invalid response')
+        return result
+
+    def _start(self):
+        if self._process is not None and self._process.poll() is None:
+            return
+        python = self._python_path()
+        if not Path(python).is_file():
+            raise RuntimeError(f'Identity scanning Python not found: {python}. Set CAPTIONX_SUGGESTER_PYTHON to the app venv interpreter.')
+        env = os.environ.copy()
+        env['PYTHONUTF8'] = '1'
+        env['CONVENTION_INSIGHTFACE_MODEL'] = self.model_name
+        try:
+            self._process = subprocess.Popen(
+                [python, '-u', str(self.worker)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL, encoding='utf-8', text=True, bufsize=1, env=env,
+                cwd=str(self.worker.parent), creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        except OSError as exc:
+            raise RuntimeError(f'Could not start InsightFace with the configured app venv: {exc}') from exc
+        try:
+            ready = self._read_reply()
+            if ready.get('ready') is not True:
+                raise RuntimeError(ready.get('error') or 'InsightFace failed to initialize')
+        except Exception:
+            self.close()
+            raise
 
     def embeddings(self, image_path):
-        try:
-            import cv2
-        except ImportError as exc:
-            raise RuntimeError("Identity scanning requires OpenCV. Install from requirements-identity.txt.") from exc
-        image = cv2.imread(str(image_path))
-        if image is None:
-            raise ValueError(f"Could not read image: {Path(image_path).name}")
-        faces = self._load().get(image)
-        return [face.normed_embedding.astype(float).tolist() for face in faces]
+        with self._lock:
+            self._start()
+            try:
+                self._process.stdin.write(json.dumps({'image_path': str(image_path)}) + '\n')
+                self._process.stdin.flush()
+            except (OSError, BrokenPipeError) as exc:
+                self.close()
+                raise RuntimeError(f'Could not send image to InsightFace worker: {exc}') from exc
+            reply = self._read_reply()
+            if 'error' in reply:
+                raise RuntimeError(reply['error'])
+            vectors = reply.get('embeddings')
+            if not isinstance(vectors, list):
+                raise RuntimeError('InsightFace worker omitted face embeddings')
+            return vectors
+
+    def close(self):
+        process, self._process = self._process, None
+        if process and process.poll() is None:
+            try:
+                process.terminate()
+                process.wait(timeout=3)
+            except (OSError, subprocess.TimeoutExpired):
+                process.kill()
+                process.wait(timeout=3)
+        if process:
+            for stream in (process.stdin, process.stdout):
+                if stream:
+                    stream.close()
 
 
 REGISTRY = IdentityRegistry(os.environ.get("CONVENTION_IDENTITY_DB"))
 SCANNER = InsightFaceScanner()
+atexit.register(SCANNER.close)
