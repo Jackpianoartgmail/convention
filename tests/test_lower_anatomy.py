@@ -19,6 +19,26 @@ class LowerAnatomyTests(unittest.TestCase):
         self.assertEqual(caption('Draped outie', 'Two-tone'), 'Two-tone, draped outie')
         self.assertEqual(caption('Darker outer bulbs'), 'Darker outer bulbs')
 
+    def test_closed_and_parted_read_straight_into_innie(self):
+        self.assertEqual(caption('Closed', 'Innie'), 'Closed innie')
+        self.assertEqual(caption('Parted', 'Innie'), 'Parted innie')
+        self.assertEqual(caption('Two-tone', 'Closed', 'Innie'), 'Two-tone, closed innie')
+        self.assertEqual(caption('Closed', 'Winged outie'), 'Closed, winged outie')
+
+    def test_only_parted_and_engorged_combine(self):
+        with tempfile.TemporaryDirectory() as temp:
+            (Path(temp) / 'a.png').write_bytes(b'x')
+            workspace = app.Workspace()
+            workspace.load_folder(temp)
+            def pick(label):
+                workspace.set_subject_label('beauty', 'lower_anatomy', label, ['a.png'])
+                return sorted(workspace.data['a.png']['state']['beauty_tags']['lower_anatomy'])
+            pick('Parted')
+            self.assertEqual(pick('Engorged outer bulbs'), ['Engorged outer bulbs', 'Parted'])
+            self.assertEqual(pick('Closed'), ['Closed'])
+            self.assertEqual(pick('Parted'), ['Parted'])
+            self.assertEqual(pick('Flat'), ['Flat'])
+
     def test_old_darker_tag_is_renamed_without_being_lost(self):
         self.assertEqual(caption('Darker'), 'Darker outer bulbs')
         state = {'beauty_tags': {'lower_anatomy': ['Darker', 'Innie']}}

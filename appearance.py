@@ -145,19 +145,25 @@ GROUPS = [
                       "Fake ass": "Unnatural hip flare with thin thighs, if present."}},
     {"id": "lower_anatomy", "title": "Lower Anatomy Detail",
      "search_context": "lower anatomy detail vulva labia",
-     "note": "Optional. Pick at most one of each. For clearly visible anatomy only.",
+     "note": "Optional. Pick one of each; Parted and Engorged can be combined. For clearly visible anatomy only.",
      "options": ["Innie", "Peeking outie", "Winged outie", "Draped outie", "Knotted outie",
-                 "Flat", "Parted", "Engorged outer bulbs", "Darker outer bulbs", "Two-tone"],
+                 "Flat", "Closed", "Parted", "Engorged outer bulbs", "Darker outer bulbs", "Two-tone"],
      "segmented": [{"title": "Form", "choices": [
          {"title": "Innie", "label": "Innie"},
          {"title": "Peeking", "label": "Peeking outie"},
          {"title": "Winged", "label": "Winged outie"},
          {"title": "Draped", "label": "Draped outie"},
          {"title": "Knotted", "label": "Knotted outie"}]},
-         {"title": "Outer bulbs", "choices": [
-         {"title": "Flat", "label": "Flat"},
+         {"title": "Outer bulbs", "conflicts": {
+             "Closed": ["Parted", "Engorged outer bulbs", "Flat"],
+             "Parted": ["Closed", "Flat"],
+             "Engorged outer bulbs": ["Closed", "Flat"],
+             "Flat": ["Closed", "Parted", "Engorged outer bulbs"]},
+          "choices": [
+         {"title": "Closed", "label": "Closed"},
          {"title": "Parted", "label": "Parted"},
-         {"title": "Engorged", "label": "Engorged outer bulbs"}]},
+         {"title": "Engorged", "label": "Engorged outer bulbs"},
+         {"title": "Flat", "label": "Flat"}]},
          {"title": "Tone", "choices": [
          {"title": "Darker outer bulbs", "label": "Darker outer bulbs"},
          {"title": "Two-tone", "label": "Two-tone"}]}]},
@@ -853,7 +859,7 @@ def makeup_caption(tags):
 
 # Spoken order of the lower anatomy phrase, whatever order it was tagged in.
 LOWER_ANATOMY_ORDER = (
-    'Darker outer bulbs', 'Two-tone', 'Flat', 'Parted', 'Engorged outer bulbs',
+    'Darker outer bulbs', 'Two-tone', 'Flat', 'Closed', 'Parted', 'Engorged outer bulbs',
     'Innie', 'Peeking outie', 'Winged outie', 'Draped outie', 'Knotted outie',
 )
 
@@ -867,7 +873,11 @@ def lower_anatomy_caption(labels, wording):
     # Say "outer bulbs" once when both describe them.
     if {'Darker outer bulbs', 'Engorged outer bulbs'} <= set(chosen) and not custom:
         words[0] = 'Darker'
-    return ', '.join(words[:1] + [word[:1].lower() + word[1:] for word in words[1:]])
+    words = words[:1] + [word[:1].lower() + word[1:] for word in words[1:]]
+    # "Closed innie" and "Parted innie" read as one description, without a comma.
+    if 'Innie' in chosen and len(words) > 1 and words[-2].lower() in ('closed', 'parted'):
+        words[-2:] = [' '.join(words[-2:])]
+    return ', '.join(words)
 
 
 def caption_fields(state):
