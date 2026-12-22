@@ -7538,7 +7538,8 @@ INDEX_HTML = r"""<!DOCTYPE html>
   .inline-node .inline-match:not(.current-choice) { border-color: #d5a540; }
   .caption-preview { white-space: pre-wrap; user-select: text; -webkit-user-select: text; }
   .identity-library-tab { margin-left:auto; padding:8px 14px; border:1px solid #b69cff; border-radius:999px; background:linear-gradient(135deg,#6338a5,#9b4d89); color:#fff; font-weight:750; box-shadow:0 3px 12px #0004; }
-  #identity-library-page { position:fixed; inset:0; z-index:100; overflow:auto; padding:clamp(14px,3vw,32px); background:var(--bg); color:var(--text); }
+  #identity-library-page { position:fixed; inset:0 330px 0 0; z-index:100; overflow:auto; padding:clamp(14px,3vw,32px); background:var(--bg); color:var(--text); border-right:1px solid #465166; }
+  @media(max-width:1000px) { #identity-library-page { inset:0; } }
   #identity-library-page[hidden] { display:none !important; }
   .identity-library-header { display:flex; align-items:center; gap:16px; border-bottom:1px solid #465166; padding-bottom:16px; margin-bottom:18px; }
   .identity-library-header h1 { margin:0; font-size:24px; }
