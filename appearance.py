@@ -23,6 +23,29 @@ GROUPS = [
     {"id": "appearance_impression", "title": "Overall Impression", "options": ["Cheap looking"]},
     {"id": "age", "title": "Age", "single": True,
      "options": ["Young", "Middle-aged"]},
+    {"id": "face_shape", "title": "Face Shape", "single": True,
+     "options": ["Round face", "Oval face", "Long face", "Narrow face", "Wide face"],
+     "descriptions": {
+         "Round face": "About as wide as it is long, with soft edges.",
+         "Oval face": "A bit longer than wide, narrowing gently to the chin.",
+         "Long face": "Clearly longer than it is wide.",
+         "Narrow face": "Slim from side to side.",
+         "Wide face": "Broad across the cheeks."}},
+    {"id": "face_details", "title": "Jaw, Chin and Cheeks",
+     "options": ["Square jaw", "Narrow jaw", "Pointed chin", "Square chin", "Full cheeks"],
+     "descriptions": {
+         "Square jaw": "Strong corners where the jaw turns towards the chin.",
+         "Narrow jaw": "Tapers quickly below the cheeks.",
+         "Pointed chin": "Comes to a small point.",
+         "Square chin": "Flat and broad at the bottom.",
+         "Full cheeks": "Plump, rounded cheeks."},
+     # One jaw and one chin at a time; cheeks are independent.
+     "segmented": [{"title": "Jaw", "choices": [
+         {"title": "Square", "label": "Square jaw"},
+         {"title": "Narrow", "label": "Narrow jaw"}]},
+         {"title": "Chin", "choices": [
+         {"title": "Pointed", "label": "Pointed chin"},
+         {"title": "Square", "label": "Square chin"}]}]},
     {"id": "face", "title": "Facial Archetype / Features", "options": ["Sharp features", "High cheekbones", "Soft features", "Girl-next-door", "Striking features", "Exotic features", "Youthful face", "Mature", "Cute", "Unique facial morphology"]},
     {"id": "makeup_base", "title": "Makeup — Overall Look", "single": True,
      "search_context": "makeup cosmetics overall look",
@@ -317,7 +340,7 @@ def set_custom_wording(group_id, label, wording):
 # exclusivity boundaries, so changing the layout never changes saved captions.
 TABS = [
     {"id": "beauty", "title": "Beauty Tier", "groups": ["beauty", "appearance_impression", "age", "hair_pattern", "hair_texture", "hair_style", "hair_length", "hair_color"]},
-    {"id": "face", "title": "Face", "groups": ["face"]},
+    {"id": "face", "title": "Face", "groups": ["face_shape", "face_details", "face"]},
     {"id": "makeup", "title": "Makeup", "groups": ["makeup_base", "makeup_style", "makeup_eyes", "makeup_lips", "makeup_complexion"]},
     {"id": "body", "title": "Body", "groups": ["frame", "build", "skin_details", "skin_quality", "bokeh"]},
     {"id": "lower", "title": "Lower Body", "groups": ["lower_body_quality", "lower_body", "glute_size", "glute_shape", "glute_modifiers", "pubic_hair_amount", "pubic_hair_shape", "pubic_hair_distribution"]},
@@ -343,7 +366,7 @@ SKIN_TONE_RESTRICTIONS = {
 # when colors cannot be distinguished.
 GROUP_COLORS = {
     "makeup_base": "green", "makeup_style": "violet", "makeup_eyes": "blue", "makeup_lips": "rose", "makeup_complexion": "amber",
-    "race": "blue", "beauty": "green", "appearance_impression": "indigo", "skin_quality": "rose", "age": "slate", "face": "blue", "frame": "teal", "build": "blue", "lower_body": "amber",
+    "race": "blue", "beauty": "green", "appearance_impression": "indigo", "skin_quality": "rose", "age": "slate", "face_shape": "violet", "face_details": "teal", "face": "blue", "frame": "teal", "build": "blue", "lower_body": "amber",
     "lower_body_quality": "green", "glute_size": "violet", "glute_shape": "blue", "glute_modifiers": "teal",
     "pubic_hair_amount": "rose", "pubic_hair_shape": "slate", "pubic_hair_distribution": "indigo",
     "bust": "teal", "bust_quality": "green", "breasts": "violet", "breast_quality": "green", "breast_shape": "blue", "breast_modifiers": "amber",
