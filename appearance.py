@@ -70,8 +70,9 @@ GROUPS = [
          "Saggy breasts": "Low-hanging below the crease, with an empty top.",
      }},
     {"id": "breast_modifiers", "title": "Bare Chest — Breast Modifiers", "checkbox": True,
-     "options": ["Upturned breasts", "Close-set breasts", "Side-set breasts", "Fake breasts"],
+     "options": ["Firm breasts", "Upturned breasts", "Close-set breasts", "Side-set breasts", "Fake breasts"],
      "descriptions": {
+         "Firm breasts": "Firm breast tissue with little visible sag; this modifier can be combined with a breast shape.",
          "Upturned breasts": "Angles upward with a ski-slope tilt.",
          "Close-set breasts": "Tight together at the sternum.",
          "Side-set breasts": "Wide gap across the sternum, angled outward.",
