@@ -19,6 +19,7 @@ import color_coding
 import limb_counts
 import appearance
 import identity
+import name_generator
 import production
 import group
 import caption_schema
@@ -3382,6 +3383,20 @@ class Workspace:
             self._refresh_identity_captions_unlocked()
             return {'ok': True, **result}
 
+    def assign_identity_race(self, image, identity_id, race_category):
+        if race_category not in appearance.RACES:
+            raise ValueError('Choose a valid race category')
+        with self.lock:
+            if not self.folder or image not in self.data or identity_id not in self.data[image].get('identity_ids', []):
+                raise ValueError('That identity is not present in the selected image')
+            if identity_id not in identity.REGISTRY.recurring_ids(self.folder, self.images):
+                raise ValueError('Only identities appearing in at least two images can be assigned here')
+            identity.REGISTRY.assign_race_category(identity_id, race_category)
+            row = identity.REGISTRY.queue_generated_name(identity_id)
+            queued = NAME_GENERATION_QUEUE.submit(identity_id) if row and not row[2] else False
+            return {'ok':True,'identity_id':identity_id,'race_category':race_category,
+                    'name_status':'queued' if queued or (row and row[1]=='queued') else (row[1] if row else 'unassigned')}
+
     def identity_data(self, image):
         with self.lock:
             if not self.folder or image not in self.data:
@@ -3396,7 +3411,13 @@ class Workspace:
         with self.lock:
             if not self.folder:
                 return []
-            return identity.REGISTRY.gallery(self.folder, self.images)
+            entries = identity.REGISTRY.gallery(self.folder, self.images)
+            if any(entry.get('name_status') == 'named' for entry in entries):
+                self._refresh_identity_captions_unlocked()
+            for entry in entries:
+                if entry.get('race_category') and not entry.get('name'):
+                    NAME_GENERATION_QUEUE.submit(entry['id'])
+            return entries
 
     def identity_occurrences(self, identity_id):
         with self.lock:
@@ -7051,6 +7072,7 @@ class Workspace:
 
 
 WORKSPACE = Workspace(archetype_frequencies=ARCHETYPE_FREQUENCY_SETTINGS)
+NAME_GENERATION_QUEUE = name_generator.NameGenerationQueue(identity.REGISTRY)
 # A fresh identifier lets the browser distinguish the restarted server from
 # the old one even if the listening port comes back immediately.
 INSTANCE_ID = uuid.uuid4().hex
@@ -7522,8 +7544,13 @@ INDEX_HTML = r"""<!DOCTYPE html>
   .identity-library-header h1 { margin:0; font-size:24px; }
   .identity-library-header p { margin:4px 0 0; color:var(--muted); }
   #identity-scan-btn { margin-left:auto; }
+  .identity-gallery-layout { display:grid; grid-template-columns:minmax(180px,250px) 1fr; gap:18px; align-items:start; }
+  .identity-race-sidebar { position:sticky; top:12px; display:flex; flex-direction:column; gap:7px; max-height:calc(100vh - 170px); overflow:auto; padding:12px; border:1px solid #465166; border-radius:12px; background:#151b25; }
+  .identity-race-sidebar h2 { margin:0 0 4px; font-size:16px; }
+  .identity-race-plate { width:100%; text-align:left; padding:9px 11px; border:1px solid #556276; border-radius:8px; background:#202a39; color:var(--text); cursor:copy; }
+  .identity-race-plate:hover,.identity-race-plate.drag-over { border-color:#b69cff; background:#382d50; }
   .identity-gallery-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:14px; }
-  .identity-card { min-width:0; padding:8px; text-align:left; border:1px solid #465166; border-radius:12px; background:#1a2230; }
+  .identity-card { min-width:0; padding:8px; text-align:left; border:1px solid #465166; border-radius:12px; background:#1a2230; cursor:grab; }
   .identity-card:hover { border-color:#b69cff; transform:translateY(-1px); }
   .identity-face-crop { position:relative; width:100%; aspect-ratio:1; overflow:hidden; border-radius:8px; background:#0c111a; }
   .identity-face-crop img { position:absolute; max-width:none; max-height:none; object-fit:fill; }
@@ -7533,7 +7560,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
   .identity-name-editor input { flex:1; min-width:120px; }
   #identity-detail-title { overflow-wrap:anywhere; }
   #identity-page-status { min-height:1.2em; color:#d7c8ff; }
-  @media(max-width:600px) { .identity-library-header { align-items:flex-start; flex-wrap:wrap; } #identity-scan-btn { margin-left:0; } .identity-name-editor { align-items:stretch; flex-direction:column; } }
+  @media(max-width:700px) { .identity-library-header { align-items:flex-start; flex-wrap:wrap; } #identity-scan-btn { margin-left:0; } .identity-gallery-layout { grid-template-columns:1fr; } .identity-race-sidebar { position:static; max-height:220px; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); } .identity-race-sidebar h2,.identity-race-sidebar p { grid-column:1/-1; } }
   .caption-field-title { color: #00bfff; font-weight: 750; }
   .caption-field-value { color: #39ff14; }
   .workflow-statuses { display: grid; gap: 5px; margin-bottom: 12px; font: 12px/1.35 system-ui, sans-serif; }
@@ -7923,18 +7950,21 @@ INDEX_HTML = r"""<!DOCTYPE html>
   </header>
   <p id="identity-page-status" role="status" aria-live="polite"></p>
   <div id="identity-gallery-view">
-    <div id="identity-gallery-cards" class="identity-gallery-grid"></div>
-    <p id="identity-gallery-empty" class="choice-hint" hidden>No identities scanned in this dataset yet. Scan to build the gallery.</p>
+    <div class="identity-gallery-layout">
+      <aside class="identity-race-sidebar" id="identity-race-plates" aria-label="Race categories">
+        <h2>Assign race</h2><p>Drag a recurring identity card onto a plate to assign its category and generate a name.</p>
+      </aside>
+      <div>
+        <div id="identity-gallery-cards" class="identity-gallery-grid"></div>
+        <p id="identity-gallery-empty" class="choice-hint" hidden>No recurring identities in this dataset yet. Scan to find identities appearing in at least two images.</p>
+      </div>
+    </div>
   </div>
   <section id="identity-detail-view" hidden>
     <button type="button" id="identity-detail-back">← All identities</button>
     <h2 id="identity-detail-title"></h2>
-    <div class="identity-name-editor">
-      <label for="identity-name-input">Name this identity</label>
-      <input id="identity-name-input" type="text" maxlength="100" placeholder="Enter a name">
-      <button type="button" id="identity-name-save">Save name</button>
-      <button type="button" id="identity-burst-shoot">Mark as Burst Shoot</button>
-    </div>
+    <p id="identity-detail-label" class="choice-hint"></p>
+    <button type="button" id="identity-burst-shoot">Mark as Burst Shoot</button>
     <div id="identity-occurrence-grid" class="identity-gallery-grid"></div>
   </section>
 </section>
@@ -9426,7 +9456,7 @@ async function api(path, body) {
   });
   if (!res.ok) {
     const err = await res.text();
-    alert("Error: " + err);
+    if (!path.startsWith('/api/identity_')) alert("Error: " + err);
     throw new Error(err);
   }
   return res.json();
@@ -12802,29 +12832,55 @@ function makeIdentityFaceCrop(entry) {
   crop.appendChild(image); return crop;
 }
 function identityCard(entry, onClick) {
-  const card=document.createElement('button'); card.type='button'; card.className='identity-card';
+  const card=document.createElement('button'); card.type='button'; card.className='identity-card'; card.draggable=true;
+  card.addEventListener('dragstart',event=>{ event.dataTransfer.setData('text/identity-id',entry.id); event.dataTransfer.effectAllowed='move'; });
   card.appendChild(makeIdentityFaceCrop(entry));
-  const title=document.createElement('span'); title.className='identity-card-name'; title.textContent=entry.display || entry.name || entry.id; card.appendChild(title);
-  const meta=document.createElement('span'); meta.className='identity-card-meta'; meta.textContent=`${entry.image_count || 1} image${(entry.image_count || 1)===1?'':'s'}${entry.recurring?' · recurring':''}`; card.appendChild(meta);
+  const title=document.createElement('span'); title.className='identity-card-name'; title.textContent=entry.name || entry.display || entry.id; card.appendChild(title);
+  const category=entry.race_category ? entry.race_category : 'Race unassigned';
+  const status=entry.name ? 'named' : ['generating','queued'].includes(entry.name_status) ? 'name pending' : entry.name_status==='error' ? 'name failed' : 'needs name';
+  const meta=document.createElement('span'); meta.className='identity-card-meta'; meta.textContent=`${entry.image_count} images · ${category} · ${status}`; card.appendChild(meta);
   card.onclick=onClick; return card;
+}
+function buildIdentityRacePlates() {
+  const sidebar=document.getElementById('identity-race-plates');
+  if(sidebar.dataset.ready) return;
+  sidebar.dataset.ready='1';
+  for(const race of state.appearanceSchema?.races || []) {
+    const plate=document.createElement('button'); plate.type='button'; plate.className='identity-race-plate'; plate.textContent=race;
+    plate.addEventListener('dragover',event=>{ event.preventDefault(); plate.classList.add('drag-over'); });
+    plate.addEventListener('dragleave',()=>plate.classList.remove('drag-over'));
+    plate.addEventListener('drop',event=>{ event.preventDefault(); plate.classList.remove('drag-over'); const id=event.dataTransfer.getData('text/identity-id'); const entry=identityCatalog.find(item=>item.id===id); if(entry) assignIdentityRace(entry,race); });
+    sidebar.appendChild(plate);
+  }
+}
+async function assignIdentityRace(entry,race) {
+  const status=document.getElementById('identity-page-status'); status.textContent=`Assigning ${race} and generating a name…`;
+  try {
+    await api('/api/identity_assign_race',{image:entry.image,identity_id:entry.id,race_category:race});
+    status.textContent=`${race} assigned. A unique female first-and-last name is being generated.`;
+    await loadIdentityGallery();
+  } catch(err) { status.textContent=`Could not assign race or generate name: ${err.message || String(err)}`; }
 }
 async function loadIdentityGallery() {
   const cards=document.getElementById('identity-gallery-cards');
   if(!state.folder) { document.getElementById('identity-gallery-empty').hidden=false; document.getElementById('identity-gallery-empty').textContent='Load a dataset, then scan for identities.'; return; }
   try {
-    const result=await api('/api/identity_gallery',{}); identityCatalog=(result.identities || []).filter(identity=>identity.image_count >= 2).sort((a,b)=>b.image_count-a.image_count || String(a.display || a.id).localeCompare(String(b.display || b.id)));
+    const result=await api('/api/identity_gallery',{}); identityCatalog=(result.identities || []).filter(identity=>identity.image_count >= 2).sort((a,b)=>b.image_count-a.image_count || String(a.name || a.id).localeCompare(String(b.name || b.id)));
     cards.replaceChildren();
     for(const entry of identityCatalog) cards.appendChild(identityCard(entry,()=>openIdentityDetail(entry)));
+    buildIdentityRacePlates();
     const empty=document.getElementById('identity-gallery-empty'); empty.hidden=identityCatalog.length>0;
-    if(!identityCatalog.length) empty.textContent='No recurring identities in this dataset yet. An identity must appear in at least two images to be listed.';
+    if(!identityCatalog.length) empty.textContent='No recurring identities in this dataset yet. Scan to find identities appearing in at least two images.';
+    if(identityCatalog.some(item=>['queued','generating'].includes(item.name_status)) && !document.getElementById('identity-library-page').hidden && !document.getElementById('identity-gallery-view').hidden) setTimeout(loadIdentityGallery,4000);
   } catch(err) { document.getElementById('identity-page-status').textContent=`Could not refresh identities; previous results are still shown. ${err.message || String(err)}`; }
 }
 async function openIdentityDetail(entry) {
   identityDetail=entry;
   document.getElementById('identity-gallery-view').hidden=true;
   document.getElementById('identity-detail-view').hidden=false;
-  document.getElementById('identity-detail-title').textContent=entry.display || entry.id;
-  const input=document.getElementById('identity-name-input'); input.value=entry.name || '';
+  document.getElementById('identity-detail-title').textContent=entry.name || entry.id;
+  document.getElementById('identity-detail-label').textContent=`${entry.race_category || 'Race unassigned'} · ${entry.name_status || 'unnamed'}`;
+  document.getElementById('identity-burst-shoot').hidden=entry.name_status==='burst';
   const grid=document.getElementById('identity-occurrence-grid'); grid.replaceChildren();
   document.getElementById('identity-page-status').textContent='Loading images…';
   try {
@@ -12834,26 +12890,30 @@ async function openIdentityDetail(entry) {
       card.title=face.image; grid.appendChild(card);
     }
     document.getElementById('identity-page-status').textContent=`${identityDetailFaces.length} detected image${identityDetailFaces.length===1?'':'s'} in this dataset`;
+    if(['queued','generating'].includes(entry.name_status)) watchIdentityName(entry.id);
   } catch(err) { document.getElementById('identity-page-status').textContent=`Could not load identity images: ${err.message || String(err)}`; }
 }
+async function watchIdentityName(identityId) {
+  while(identityDetail?.id===identityId && !document.getElementById('identity-detail-view').hidden) {
+    await new Promise(resolve=>setTimeout(resolve,3000));
+    if(identityDetail?.id!==identityId || document.getElementById('identity-detail-view').hidden) return;
+    try {
+      const response=await api('/api/identity_name_status',{identity_id:identityId}), naming=response.identity;
+      identityDetail={...identityDetail,...naming,display:naming.name || identityDetail.id};
+      document.getElementById('identity-detail-label').textContent=`${naming.race_category || 'Race unassigned'} · ${naming.name_status}`;
+      if(naming.name_status==='named' && naming.name) {
+        document.getElementById('identity-detail-title').textContent=naming.name;
+        document.getElementById('identity-page-status').textContent=`Generated name assigned: ${naming.name}`;
+        await loadIdentityGallery(); return;
+      }
+      if(naming.name_status==='error') {
+        document.getElementById('identity-page-status').textContent=`Name generation failed: ${naming.name_error || 'Unknown error'}. Drop the identity onto its race plate to retry.`; return;
+      }
+      document.getElementById('identity-page-status').textContent='Generating a unique female first-and-last name…';
+    } catch(err) { document.getElementById('identity-page-status').textContent=`Waiting for name-generation status: ${err.message || String(err)}`; }
+  }
+}
 document.getElementById('identity-detail-back').addEventListener('click',showIdentityGallery);
-document.getElementById('identity-name-save').addEventListener('click',async()=>{
-  if(!identityDetail) { document.getElementById('identity-page-status').textContent='Select an identity before saving a name.'; return; }
-  if(!identityDetailFaces.length) { document.getElementById('identity-page-status').textContent='Identity images have not loaded yet; wait for them to finish loading, then try again.'; return; }
-  const button=document.getElementById('identity-name-save'), status=document.getElementById('identity-page-status');
-  const name=document.getElementById('identity-name-input').value.trim();
-  button.disabled=true; button.textContent='Saving…'; status.textContent='Saving name…';
-  try {
-    const result=await api('/api/identity_name',{image:identityDetailFaces[0].image,identity_id:identityDetail.id,name});
-    await loadIdentityGallery();
-    const updated=identityCatalog.find(x=>x.id===identityDetail.id) || {...identityDetail,name,display:name || identityDetail.id};
-    identityDetail=updated;
-    document.getElementById('identity-detail-title').textContent=name || updated.id;
-    document.getElementById('identity-name-input').value=name;
-    status.textContent=`Saved “${name || 'unnamed identity'}” successfully. The name is applied to ${identityDetailFaces.length} image${identityDetailFaces.length===1?'':'s'} in this dataset.`;
-  } catch(err) { status.textContent=`Name was not saved: ${err.message || String(err)}`; }
-  finally { button.disabled=false; button.textContent='Save name'; }
-});
 document.getElementById('identity-burst-shoot').addEventListener('click', async()=>{
   if(!identityDetail || !identityDetailFaces.length) { document.getElementById('identity-page-status').textContent='Wait for this identity’s images to load before tagging it.'; return; }
   const button=document.getElementById('identity-burst-shoot'), status=document.getElementById('identity-page-status');
@@ -12861,8 +12921,9 @@ document.getElementById('identity-burst-shoot').addEventListener('click', async(
   try {
     const result=await api('/api/identity_burst_shoot',{image:identityDetailFaces[0].image,identity_id:identityDetail.id});
     const updated={...identityDetail,name:result.name,display:result.name}; identityDetail=updated;
-    const input=document.getElementById('identity-name-input'); input.value=result.name;
     document.getElementById('identity-detail-title').textContent=result.name;
+    document.getElementById('identity-detail-label').textContent='Burst shoot · sequential name reserved';
+    button.hidden=true;
     await loadIdentityGallery();
     status.textContent=`Tagged and named ${result.name}. This sequence number is reserved for this identity.`;
   } catch(err) { status.textContent=`Could not tag as a Burst Shoot: ${err.message || String(err)}`; }
@@ -12990,6 +13051,14 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(WORKSPACE.set_identity_name(body.get('image'), body.get('identity_id'), body.get('name', '')))
             elif self.path == "/api/identity_burst_shoot":
                 self._send_json(WORKSPACE.mark_identity_burst_shoot(body.get('image'), body.get('identity_id')))
+            elif self.path == "/api/identity_assign_race":
+                self._send_json(WORKSPACE.assign_identity_race(body.get('image'), body.get('identity_id'), body.get('race_category')))
+            elif self.path == "/api/identity_name_status":
+                naming = identity.REGISTRY.identity_naming(body.get('identity_id'))
+                if naming.get('name_status') == 'named':
+                    with WORKSPACE.lock:
+                        WORKSPACE._refresh_identity_captions_unlocked()
+                self._send_json({'identity': naming})
             elif self.path == "/api/reboot":
                 if self.headers.get_content_type() != "application/json":
                     raise ValueError("Reboot requires an application/json request.")

@@ -39,6 +39,9 @@ class IdentityRegistry:
                 CREATE TABLE IF NOT EXISTS identities (
                     id TEXT PRIMARY KEY,
                     name TEXT NOT NULL DEFAULT '',
+                    race_category TEXT,
+                    name_status TEXT NOT NULL DEFAULT 'unassigned',
+                    name_error TEXT NOT NULL DEFAULT '',
                     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                 );
                 CREATE TABLE IF NOT EXISTS faces (
@@ -64,6 +67,10 @@ class IdentityRegistry:
             columns = {row[1] for row in db.execute('PRAGMA table_info(faces)')}
             if 'bbox' not in columns:
                 db.execute('ALTER TABLE faces ADD COLUMN bbox TEXT')
+            identity_columns = {row[1] for row in db.execute('PRAGMA table_info(identities)')}
+            for column, declaration in (('race_category', 'TEXT'), ('name_status', "TEXT NOT NULL DEFAULT 'unassigned'"), ('name_error', "TEXT NOT NULL DEFAULT ''")):
+                if column not in identity_columns:
+                    db.execute(f'ALTER TABLE identities ADD COLUMN {column} {declaration}')
 
     @staticmethod
     def image_hash(path):
@@ -128,7 +135,11 @@ class IdentityRegistry:
         if len(name) > 100 or any(ord(c) < 32 or ord(c) == 127 for c in name):
             raise ValueError("Identity names must be a single line of at most 100 characters")
         with self.lock, self._connect() as db:
-            cur = db.execute("UPDATE identities SET name=? WHERE id=?", (name, identity_id))
+            db.execute("BEGIN IMMEDIATE")
+            rows = db.execute("SELECT id,name FROM identities WHERE name<>'' AND id<>?", (identity_id,)).fetchall()
+            if name and any(saved.casefold() == name.casefold() for _, saved in rows):
+                raise ValueError("That name is already assigned to another identity")
+            cur = db.execute("UPDATE identities SET name=?,name_status=CASE WHEN ?='' THEN 'unassigned' WHEN name_status='burst' THEN 'burst' ELSE 'manual' END,name_error='' WHERE id=?", (name,name,identity_id))
             if not cur.rowcount:
                 raise ValueError("Identity not found")
         return name
@@ -146,10 +157,68 @@ class IdentityRegistry:
                 sequence = existing[0]
             else:
                 sequence = db.execute("SELECT COALESCE(MAX(sequence),0)+1 FROM burst_shoots").fetchone()[0]
+                while db.execute("SELECT 1 FROM identities WHERE id<>? AND lower(name)=lower(?)", (identity_id,f"Burst Shoot {sequence}")).fetchone():
+                    sequence += 1
                 db.execute("INSERT INTO burst_shoots(identity_id,sequence) VALUES(?,?)", (identity_id,sequence))
             name = f"Burst Shoot {sequence}"
-            db.execute("UPDATE identities SET name=? WHERE id=?", (name,identity_id))
+            db.execute("UPDATE identities SET name=?,race_category=NULL,name_status='burst',name_error='' WHERE id=?", (name,identity_id))
             return {"identity_id":identity_id,"sequence":sequence,"name":name}
+
+    def assign_race_category(self, identity_id, category):
+        if not isinstance(category, str) or not category.strip():
+            raise ValueError("Choose a race category")
+        with self.lock, self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT name_status FROM identities WHERE id=?", (identity_id,)).fetchone()
+            if not row:
+                raise ValueError("Identity not found")
+            if row[0] == 'burst':
+                raise ValueError("Burst shoots cannot also be assigned a race category")
+            db.execute("UPDATE identities SET race_category=?,name_status=CASE WHEN name<>'' THEN name_status ELSE 'queued' END,name_error='' WHERE id=?",
+                       (category, identity_id))
+
+    def identity_naming(self, identity_id):
+        with self.lock, self._connect() as db:
+            row = db.execute("SELECT race_category,name_status,name_error,name FROM identities WHERE id=?", (identity_id,)).fetchone()
+        if not row:
+            raise ValueError("Identity not found")
+        return {'race_category':row[0] or '', 'name_status':row[1], 'name_error':row[2] or '', 'name':row[3] or ''}
+
+    def queue_generated_name(self, identity_id):
+        with self.lock, self._connect() as db:
+            db.execute("UPDATE identities SET name_status='queued',name_error='' WHERE id=? AND race_category IS NOT NULL AND name_status<>'burst' AND (name='' OR name_status IN ('queued','error'))", (identity_id,))
+            return db.execute("SELECT race_category,name_status,name FROM identities WHERE id=?", (identity_id,)).fetchone()
+
+    def set_name_generation_status(self, identity_id, status, error=''):
+        with self.lock, self._connect() as db:
+            db.execute("UPDATE identities SET name_status=?,name_error=? WHERE id=? AND name_status<>'burst'", (status,error[:500],identity_id))
+
+    def commit_generated_name(self, identity_id, category, name):
+        clean = ' '.join(name.split()) if isinstance(name, str) else ''
+        if not clean or len(clean) > 100 or any(ord(c) < 32 or ord(c) == 127 for c in clean):
+            raise ValueError("Generator returned an invalid name")
+        with self.lock, self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT race_category,name_status,name FROM identities WHERE id=?", (identity_id,)).fetchone()
+            if not row or row[0] != category or row[1] == 'burst':
+                return 'stale'
+            if row[2]:
+                return 'already_named'
+            existing = db.execute("SELECT id,name FROM identities WHERE name<>'' AND id<>?", (identity_id,)).fetchall()
+            folded = clean.casefold()
+            if any(saved.casefold() == folded for _, saved in existing):
+                return 'duplicate'
+            db.execute("UPDATE identities SET name=?,name_status='named',name_error='' WHERE id=?", (clean,identity_id))
+            return 'saved'
+
+    def identity_name_jobs(self, identity_ids):
+        ids=list(dict.fromkeys(identity_ids))
+        if not ids:return {}
+        marks=','.join('?' for _ in ids)
+        with self.lock, self._connect() as db:
+            rows=db.execute(f"SELECT id,race_category,name_status,name_error,name FROM identities WHERE id IN ({marks})",ids).fetchall()
+        return {i:{'race_category':race or '', 'name_status':status, 'name_error':error or '', 'name':name or ''}
+                for i,race,status,error,name in rows}
 
     def image_identities(self, dataset, image_name):
         dataset = str(Path(dataset).resolve())
@@ -166,7 +235,7 @@ class IdentityRegistry:
             return []
         marks = ",".join("?" for _ in names)
         with self.lock, self._connect() as db:
-            rows = db.execute(f"""SELECT f.identity_id,i.name,f.image_name,f.face_index,f.bbox,c.image_count
+            rows = db.execute(f"""SELECT f.identity_id,i.name,i.race_category,i.name_status,i.name_error,f.image_name,f.face_index,f.bbox,c.image_count
                 FROM faces f JOIN identities i ON i.id=f.identity_id
                 JOIN (SELECT identity_id,COUNT(DISTINCT image_name) AS image_count FROM faces
                       WHERE dataset=? AND image_name IN ({marks}) GROUP BY identity_id) c
@@ -174,12 +243,13 @@ class IdentityRegistry:
                 WHERE f.dataset=? AND f.image_name IN ({marks})
                 ORDER BY f.identity_id,f.image_name,f.face_index""", (dataset,*names,dataset,*names)).fetchall()
         seen, result = set(), []
-        for identity_id, name, image_name, face_index, bbox, image_count in rows:
+        for identity_id, name, race_category, name_status, name_error, image_name, face_index, bbox, image_count in rows:
             if identity_id in seen:
                 continue
             seen.add(identity_id)
             result.append({'id':identity_id,'name':name or '', 'display':name or identity_id,
-                           'image':image_name,'face_index':face_index,
+                           'image':image_name,'face_index':face_index,'race_category':race_category or '',
+                           'name_status':name_status,'name_error':name_error or '',
                            'bbox':json.loads(bbox) if bbox else None,'image_count':image_count,
                            'recurring':image_count >= 2})
         return result

@@ -49,6 +49,16 @@ class IdentityRegistryTests(unittest.TestCase):
         faces = self.registry.occurrences("/dataset", identity_id, ["a.jpg", "b.jpg"])
         self.assertEqual([face["image"] for face in faces], ["a.jpg", "b.jpg"])
 
+    def test_generated_names_are_reserved_case_insensitively_across_identities(self):
+        one = self.registry.replace_image_faces('/dataset', 'one.jpg', 'unique-one', [[1.0, 0.0]])[0]
+        two = self.registry.replace_image_faces('/dataset', 'two.jpg', 'unique-two', [[0.0, 1.0]])[0]
+        self.registry.assign_race_category(one, 'Western European')
+        self.registry.assign_race_category(two, 'Western European')
+        self.assertEqual(self.registry.commit_generated_name(one, 'Western European', 'Amelia Smith'), 'saved')
+        self.assertEqual(self.registry.commit_generated_name(two, 'Western European', 'amelia smith'), 'duplicate')
+        self.assertEqual(self.registry.commit_generated_name(two, 'Western European', 'Zoë Martin'), 'saved')
+        self.assertEqual(self.registry.names([one,two]), {one:'Amelia Smith',two:'Zoë Martin'})
+
     def test_burst_shoots_get_unique_sequential_names_and_keep_their_numbers(self):
         first = self.registry.replace_image_faces("/dataset", "a.jpg", "burst-a", [[1.0, 0.0]])[0]
         second = self.registry.replace_image_faces("/dataset", "b.jpg", "burst-b", [[0.0, 1.0]])[0]
