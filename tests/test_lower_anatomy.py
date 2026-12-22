@@ -7,7 +7,7 @@ import appearance
 
 
 def caption(*values):
-    return appearance.caption_fields({'beauty_tags': {'lower_anatomy': list(values)}})[1][1]
+    return dict(appearance.caption_fields({'beauty_tags': {'lower_anatomy': list(values)}}))['LOWER ANATOMY DETAIL']
 
 
 class LowerAnatomyTests(unittest.TestCase):
@@ -28,8 +28,14 @@ class LowerAnatomyTests(unittest.TestCase):
             state = workspace.data['a.png']['state']
             self.assertEqual(sorted(state['beauty_tags']['lower_anatomy']),
                              ['Parted', 'Two-tone', 'Winged outie'])
-            self.assertIn('Two-tone, parted, winged outie',
+            self.assertIn('LOWER ANATOMY DETAIL: Two-tone, parted, winged outie',
                           app.trees.compile_all_fields(state)['formatted_text'])
+
+    def test_shows_on_its_own_line_even_when_appearance_text_is_locked(self):
+        state = {'beauty_tags': {'lower_anatomy': ['Darker']},
+                 'suggestion_locks': {'BEAUTY / APPEARANCE': [{'text': 'Slim', 'source': 'manual'}]}}
+        text = app.trees.compile_all_fields(state)['formatted_text']
+        self.assertIn('LOWER ANATOMY DETAIL: Darker', text)
 
 
 if __name__ == '__main__':

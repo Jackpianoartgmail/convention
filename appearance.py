@@ -896,9 +896,7 @@ def caption_fields(state):
             selected.append(upturned_size)
             continue
         if group['id'] == 'lower_anatomy':
-            caption = lower_anatomy_caption(labels, wording)
-            if caption: selected.append(caption)
-            continue
+            continue  # Has its own caption line.
         if group['id'] == 'pubic_hair_amount':
             caption = pubic_hair_caption(labels)
             if caption: selected.append(caption)
@@ -971,6 +969,7 @@ def caption_fields(state):
         race_parts[i] = race_parts[i][0].lower() + race_parts[i][1:]
     return [('RACE / PHENOTYPE', ', '.join(race_parts) or None),
             ('BEAUTY / APPEARANCE', ', '.join(selected) or None),
+            ('LOWER ANATOMY DETAIL', lower_anatomy_caption(labels, wording) or None),
             ('CLOTHING', ', '.join(clothing) or None)]
 
 # Group Race & Skin annotations are independent of the original image-wide
@@ -1126,8 +1125,10 @@ def group_appearance_caption(state):
         tags = item.get('beauty_tags') if isinstance(item, dict) else None
         if not isinstance(tags, dict): return
         fields = dict(caption_fields({'beauty_tags': tags}))
-        if fields.get('BEAUTY / APPEARANCE'):
-            appearance_parts.append(f"{subject}: {fields['BEAUTY / APPEARANCE']}")
+        # Group captions keep each person's details together.
+        person = ', '.join(filter(None, (fields.get('BEAUTY / APPEARANCE'), fields.get('LOWER ANATOMY DETAIL'))))
+        if person:
+            appearance_parts.append(f"{subject}: {person}")
         if fields.get('CLOTHING'): clothing_parts.append(f"{subject}: {fields['CLOTHING']}")
         if include_skin and fields.get('RACE / PHENOTYPE'):
             skin_parts.append(f"{subject} has {fields['RACE / PHENOTYPE'].lower()}")
@@ -1145,7 +1146,8 @@ def group_appearance_caption(state):
                 if not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= count: continue
                 subject = 'one model' if n == 1 else f'{n} models'
                 fields = dict(caption_fields({'beauty_tags': {spec['id']: [label]}}))
-                if fields.get('BEAUTY / APPEARANCE'): appearance_parts.append(f"{subject}: {fields['BEAUTY / APPEARANCE']}")
+                person = fields.get('BEAUTY / APPEARANCE') or fields.get('LOWER ANATOMY DETAIL')
+                if person: appearance_parts.append(f"{subject}: {person}")
                 if fields.get('CLOTHING'): clothing_parts.append(f"{subject}: {fields['CLOTHING']}")
                 if fields.get('RACE / PHENOTYPE'): skin_parts.append(f"{subject} {'has' if n == 1 else 'have'} {fields['RACE / PHENOTYPE'].lower()}")
         add_person('the man', data.get('man_labels', {}), False)
