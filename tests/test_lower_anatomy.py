@@ -5,64 +5,67 @@ from pathlib import Path
 import app
 import appearance
 
+LINE = 'LOWER ANATOMY DETAIL'
+
 
 def caption(*values):
-    return dict(appearance.caption_fields({'beauty_tags': {'lower_anatomy': list(values)}}))['LOWER ANATOMY DETAIL']
+    return dict(appearance.caption_fields({'beauty_tags': {'lower_anatomy': list(values)}}))[LINE]
 
 
 class LowerAnatomyTests(unittest.TestCase):
-    def test_phrase_order_and_skipped_fields(self):
-        self.assertEqual(caption('Innie'), 'Innie')
-        self.assertEqual(caption('Winged outie', 'Parted'), 'Parted, winged outie')
-        self.assertEqual(caption('Knotted outie', 'Engorged outer bulbs', 'Darker outer bulbs'),
-                         'Darker, engorged outer bulbs, knotted outie')
-        self.assertEqual(caption('Draped outie', 'Two-tone'), 'Two-tone, draped outie')
-        self.assertEqual(caption('Darker outer bulbs'), 'Darker outer bulbs')
+    def test_inner_and_outer_stay_separate(self):
+        for chosen, text in (
+                (('Innie',), 'Innie'),
+                (('Innie', 'Closed outer bulbs'), 'Innie with closed outer bulbs'),
+                (('Winged outie', 'Parted outer bulbs'), 'Winged outie with parted outer bulbs'),
+                (('Knotted outie', 'Engorged outer bulbs', 'Darker outer bulbs'),
+                 'Knotted outie with darker, engorged outer bulbs'),
+                (('Two-tone', 'Draped outie', 'Parted outer bulbs'),
+                 'Two-tone draped outie with parted outer bulbs'),
+                (('Parted outer bulbs',), 'Parted outer bulbs'),
+                (('Darker outer bulbs',), 'Darker outer bulbs'),
+                (('Innie', 'Darker outer bulbs'), 'Innie with darker outer bulbs'),
+                (('Two-tone',), 'Two-tone'),
+                (('Two-tone', 'Closed outer bulbs'), 'Two-tone, closed outer bulbs')):
+            self.assertEqual(caption(*chosen), text)
 
-    def test_closed_and_parted_read_straight_into_innie(self):
-        self.assertEqual(caption('Closed', 'Innie'), 'Closed innie')
-        self.assertEqual(caption('Parted', 'Innie'), 'Parted innie')
-        self.assertEqual(caption('Two-tone', 'Closed', 'Innie'), 'Two-tone, closed innie')
-        self.assertEqual(caption('Closed', 'Winged outie'), 'Closed, winged outie')
+    def test_old_short_tags_are_renamed_without_being_lost(self):
+        self.assertEqual(caption('Darker', 'Parted', 'Innie'), 'Innie with darker, parted outer bulbs')
+        self.assertEqual(caption('Flat'), 'Flat outer bulbs')
+        state = {'beauty_tags': {'lower_anatomy': ['Closed', 'Innie']}}
+        appearance.migrate_lower_anatomy_labels(state)
+        self.assertEqual(state['beauty_tags']['lower_anatomy'], ['Closed outer bulbs', 'Innie'])
 
-    def test_only_parted_and_engorged_combine(self):
+    def test_one_inner_and_one_outer_choice(self):
         with tempfile.TemporaryDirectory() as temp:
             (Path(temp) / 'a.png').write_bytes(b'x')
             workspace = app.Workspace()
             workspace.load_folder(temp)
-            def pick(label):
-                workspace.set_subject_label('beauty', 'lower_anatomy', label, ['a.png'])
-                return sorted(workspace.data['a.png']['state']['beauty_tags']['lower_anatomy'])
-            pick('Parted')
-            self.assertEqual(pick('Engorged outer bulbs'), ['Engorged outer bulbs', 'Parted'])
-            self.assertEqual(pick('Closed'), ['Closed'])
-            self.assertEqual(pick('Parted'), ['Parted'])
-            self.assertEqual(pick('Flat'), ['Flat'])
-
-    def test_old_darker_tag_is_renamed_without_being_lost(self):
-        self.assertEqual(caption('Darker'), 'Darker outer bulbs')
-        state = {'beauty_tags': {'lower_anatomy': ['Darker', 'Innie']}}
-        appearance.migrate_darker_label(state)
-        self.assertEqual(state['beauty_tags']['lower_anatomy'], ['Darker outer bulbs', 'Innie'])
-
-    def test_one_choice_per_field(self):
-        with tempfile.TemporaryDirectory() as temp:
-            (Path(temp) / 'a.png').write_bytes(b'x')
-            workspace = app.Workspace()
-            workspace.load_folder(temp)
-            for label in ('Innie', 'Winged outie', 'Flat', 'Parted', 'Darker outer bulbs', 'Two-tone'):
+            for label in ('Innie', 'Winged outie', 'Closed outer bulbs', 'Parted outer bulbs',
+                          'Engorged outer bulbs', 'Darker outer bulbs', 'Two-tone'):
                 workspace.set_subject_label('beauty', 'lower_anatomy', label, ['a.png'])
             state = workspace.data['a.png']['state']
             self.assertEqual(sorted(state['beauty_tags']['lower_anatomy']),
-                             ['Parted', 'Two-tone', 'Winged outie'])
-            self.assertIn('LOWER ANATOMY DETAIL: Two-tone, parted, winged outie',
+                             ['Darker outer bulbs', 'Engorged outer bulbs', 'Two-tone', 'Winged outie'])
+            self.assertIn(LINE + ': Two-tone winged outie with darker, engorged outer bulbs',
                           app.trees.compile_all_fields(state)['formatted_text'])
+
+    def test_picking_an_outer_choice_replaces_a_retired_one(self):
+        with tempfile.TemporaryDirectory() as temp:
+            (Path(temp) / 'a.png').write_bytes(b'x')
+            workspace = app.Workspace()
+            workspace.load_folder(temp)
+            state = workspace.data['a.png']['state']
+            state['beauty_tags'] = {'lower_anatomy': ['Flat outer bulbs']}
+            workspace.set_subject_label('beauty', 'lower_anatomy', 'Closed outer bulbs', ['a.png'])
+            self.assertEqual(workspace.data['a.png']['state']['beauty_tags']['lower_anatomy'],
+                             ['Closed outer bulbs'])
 
     def test_shows_on_its_own_line_even_when_appearance_text_is_locked(self):
         state = {'beauty_tags': {'lower_anatomy': ['Darker outer bulbs']},
                  'suggestion_locks': {'BEAUTY / APPEARANCE': [{'text': 'Slim', 'source': 'manual'}]}}
         text = app.trees.compile_all_fields(state)['formatted_text']
-        self.assertIn('LOWER ANATOMY DETAIL: Darker outer bulbs', text)
+        self.assertIn(LINE + ': Darker outer bulbs', text)
 
 
 if __name__ == '__main__':

@@ -145,27 +145,29 @@ GROUPS = [
                       "Fake ass": "Unnatural hip flare with thin thighs, if present."}},
     {"id": "lower_anatomy", "title": "Lower Anatomy Detail",
      "search_context": "lower anatomy detail vulva labia",
-     "note": "Optional. Pick one of each; Parted and Engorged can be combined. For clearly visible anatomy only.",
+     "note": "Optional. Inner labia and outer bulbs are described separately; pick one of each.",
      "options": ["Innie", "Peeking outie", "Winged outie", "Draped outie", "Knotted outie",
-                 "Flat", "Closed", "Parted", "Engorged outer bulbs", "Darker outer bulbs", "Two-tone"],
-     "segmented": [{"title": "Form", "choices": [
+                 "Closed outer bulbs", "Parted outer bulbs", "Engorged outer bulbs", "Flat outer bulbs",
+                 "Darker outer bulbs", "Two-tone"],
+     # Retired choice: kept so images already tagged with it do not lose it.
+     "hidden_options": ["Flat outer bulbs"],
+     "segmented": [{"title": "Inner labia", "choices": [
          {"title": "Innie", "label": "Innie"},
          {"title": "Peeking", "label": "Peeking outie"},
          {"title": "Winged", "label": "Winged outie"},
          {"title": "Draped", "label": "Draped outie"},
          {"title": "Knotted", "label": "Knotted outie"}]},
          {"title": "Outer bulbs", "conflicts": {
-             "Closed": ["Parted", "Engorged outer bulbs", "Flat"],
-             "Parted": ["Closed", "Flat"],
-             "Engorged outer bulbs": ["Closed", "Flat"],
-             "Flat": ["Closed", "Parted", "Engorged outer bulbs"]},
+             "Closed outer bulbs": ["Parted outer bulbs", "Engorged outer bulbs", "Flat outer bulbs"],
+             "Parted outer bulbs": ["Closed outer bulbs", "Engorged outer bulbs", "Flat outer bulbs"],
+             "Engorged outer bulbs": ["Closed outer bulbs", "Parted outer bulbs", "Flat outer bulbs"]},
           "choices": [
-         {"title": "Closed", "label": "Closed"},
-         {"title": "Parted", "label": "Parted"},
-         {"title": "Engorged", "label": "Engorged outer bulbs"},
-         {"title": "Flat", "label": "Flat"}]},
-         {"title": "Tone", "choices": [
-         {"title": "Darker outer bulbs", "label": "Darker outer bulbs"},
+         {"title": "Closed", "label": "Closed outer bulbs"},
+         {"title": "Parted", "label": "Parted outer bulbs"},
+         {"title": "Engorged", "label": "Engorged outer bulbs"}]},
+         {"title": "Darker outer bulbs", "choices": [
+         {"title": "Darker", "label": "Darker outer bulbs"}]},
+         {"title": "Contrast", "choices": [
          {"title": "Two-tone", "label": "Two-tone"}]}]},
     {"id": "pubic_hair_amount", "title": "Pubic Hair — Length / Amount", "single": True,
      "search_context": "pubic hair length amount grooming",
@@ -531,15 +533,16 @@ def migrate_podgy_label(state):
             builds['Pudgy'] = max(old, builds['Pudgy'])
 
 
-def migrate_darker_label(state):
-    """Rename the old "Darker" tag, including per-model and group count tags."""
+def migrate_lower_anatomy_labels(state):
+    """Rename earlier short tags, including per-model and group count tags."""
     if not isinstance(state, dict): return
-    old, new = 'Darker', 'Darker outer bulbs'
+    names = {'Darker': 'Darker outer bulbs', 'Closed': 'Closed outer bulbs',
+             'Parted': 'Parted outer bulbs', 'Flat': 'Flat outer bulbs'}
 
     def rename(tags):
         values = tags.get('lower_anatomy') if isinstance(tags, dict) else None
-        if isinstance(values, list) and old in values:
-            tags['lower_anatomy'] = [new if value == old else value for value in values]
+        if isinstance(values, list) and set(values) & set(names):
+            tags['lower_anatomy'] = [names.get(value, value) for value in values]
 
     rename(state.get('beauty_tags'))
     group_data = state.get('group_race_skin')
@@ -551,8 +554,9 @@ def migrate_darker_label(state):
         if isinstance(person, dict): rename(person.get('beauty_tags'))
     counts = group_data.get('beauty_counts')
     chosen = counts.get('lower_anatomy') if isinstance(counts, dict) else None
-    if isinstance(chosen, dict) and old in chosen:
-        chosen[new] = chosen.pop(old)
+    if isinstance(chosen, dict):
+        for old, new in names.items():
+            if old in chosen: chosen[new] = chosen.pop(old)
 
 
 def migrate_lower_body_labels(state):
@@ -857,27 +861,31 @@ def makeup_caption(tags):
     return result
 
 
-# Spoken order of the lower anatomy phrase, whatever order it was tagged in.
-LOWER_ANATOMY_ORDER = (
-    'Darker outer bulbs', 'Two-tone', 'Flat', 'Closed', 'Parted', 'Engorged outer bulbs',
-    'Innie', 'Peeking outie', 'Winged outie', 'Draped outie', 'Knotted outie',
-)
+LOWER_ANATOMY_FORMS = ('Innie', 'Peeking outie', 'Winged outie', 'Draped outie', 'Knotted outie')
+# Darker is listed first so it leads the outer bulb description.
+LOWER_ANATOMY_BULBS = ('Darker outer bulbs', 'Flat outer bulbs', 'Closed outer bulbs',
+                       'Parted outer bulbs', 'Engorged outer bulbs')
 
 
 def lower_anatomy_caption(labels, wording):
-    """Assemble tone, outer bulbs and form, skipping whatever is unselected."""
+    """Describe inner labia, then outer bulbs, never letting their adjectives mix."""
     chosen = labels.get('lower_anatomy', [])
     if not isinstance(chosen, list): return ''
     custom = wording.get('lower_anatomy', {})
-    words = [custom.get(value) or value for value in LOWER_ANATOMY_ORDER if value in chosen]
-    # Say "outer bulbs" once when both describe them.
-    if {'Darker outer bulbs', 'Engorged outer bulbs'} <= set(chosen) and not custom:
-        words[0] = 'Darker'
-    words = words[:1] + [word[:1].lower() + word[1:] for word in words[1:]]
-    # "Closed innie" and "Parted innie" read as one description, without a comma.
-    if 'Innie' in chosen and len(words) > 1 and words[-2].lower() in ('closed', 'parted'):
-        words[-2:] = [' '.join(words[-2:])]
-    return ', '.join(words)
+
+    def say(value):
+        word = custom.get(value) or value
+        return word[:1].lower() + word[1:]
+
+    form = next((say(value) for value in LOWER_ANATOMY_FORMS if value in chosen), '')
+    head = ' '.join(filter(None, (say('Two-tone') if 'Two-tone' in chosen else '', form)))
+    adjectives = [say(value).removesuffix(' outer bulbs') for value in LOWER_ANATOMY_BULBS if value in chosen]
+    bulbs = ', '.join(adjectives) + ' outer bulbs' if adjectives else ''
+    if head and bulbs:
+        text = head + (' with ' if form else ', ') + bulbs
+    else:
+        text = head or bulbs
+    return text[:1].upper() + text[1:]
 
 
 def caption_fields(state):
@@ -889,7 +897,7 @@ def caption_fields(state):
     migrate_skin_undertones(state)
     migrate_lower_body_labels(state)
     migrate_podgy_label(state)
-    migrate_darker_label(state)
+    migrate_lower_anatomy_labels(state)
     race = state.get('subject_race')
     race = race if race in RACES else None
     labels = state.get('beauty_tags')
@@ -1146,7 +1154,7 @@ def group_appearance_caption(state):
     """Compile only explicitly assigned per-model appearance; counts stay anonymous."""
     state = {**state, "group_race_skin": copy.deepcopy(state.get("group_race_skin"))}
     migrate_podgy_label(state)
-    migrate_darker_label(state)
+    migrate_lower_anatomy_labels(state)
     data, macro = state.get('group_race_skin'), group.pair_macro_for_state(state)
     if not state.get('group_mode') or not isinstance(data, dict) or not isinstance(macro, dict): return None, None, None
     count = macro.get('count'); slots = group_race_slots(count)
