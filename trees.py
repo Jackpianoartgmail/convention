@@ -60,6 +60,10 @@ def _compile_pose_action(state):
             phrases.append(label + ', ' + text)
         elif text or label:
             phrases.append(text or label)
+    if phrases and re.match(r"^she(?:'|’)s\s+doing\b", phrases[0], re.IGNORECASE):
+        # Repeated action clauses share one subject/action lead-in in captions.
+        lead = re.compile(r"^she(?:'|’)s\s+doing\s+", re.IGNORECASE)
+        phrases = [phrases[0], *(lead.sub('', phrase, count=1) for phrase in phrases[1:])]
     return ', '.join(phrases) or None
 
 
