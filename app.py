@@ -12887,13 +12887,23 @@ function buildIdentityRacePlates() {
   const sidebar=document.getElementById('identity-race-plates');
   if(sidebar.dataset.ready) return;
   sidebar.dataset.ready='1';
-  for(const race of state.appearanceSchema?.races || []) {
-    const plate=document.createElement('button'); plate.type='button'; plate.className='identity-race-plate'; plate.textContent=race;
+  const addPlate=(label,assign)=>{
+    const plate=document.createElement('button'); plate.type='button'; plate.className='identity-race-plate'; plate.textContent=label;
     plate.addEventListener('dragover',event=>{ event.preventDefault(); plate.classList.add('drag-over'); });
     plate.addEventListener('dragleave',()=>plate.classList.remove('drag-over'));
-    plate.addEventListener('drop',event=>{ event.preventDefault(); plate.classList.remove('drag-over'); const id=event.dataTransfer.getData('text/identity-id'); const entry=identityCatalog.find(item=>item.id===id); if(entry) assignIdentityRace(entry,race); });
+    plate.addEventListener('drop',event=>{ event.preventDefault(); plate.classList.remove('drag-over'); const id=event.dataTransfer.getData('text/identity-id'); const entry=identityCatalog.find(item=>item.id===id); if(entry) assign(entry); });
     sidebar.appendChild(plate);
-  }
+  };
+  addPlate('Burst Shoot',assignIdentityBurstShoot);
+  for(const race of state.appearanceSchema?.races || []) addPlate(race,entry=>assignIdentityRace(entry,race));
+}
+async function assignIdentityBurstShoot(entry) {
+  const status=document.getElementById('identity-page-status'); status.textContent='Assigning the next Burst Shoot number…';
+  try {
+    const result=await api('/api/identity_burst_shoot',{image:entry.image,identity_id:entry.id});
+    await loadIdentityGallery();
+    status.textContent=`Tagged and named ${result.name}.`;
+  } catch(err) { status.textContent=`Could not tag as a Burst Shoot: ${err.message || String(err)}`; }
 }
 async function assignIdentityRace(entry,race) {
   const status=document.getElementById('identity-page-status'); status.textContent=`Assigning ${race} and generating a name…`;
