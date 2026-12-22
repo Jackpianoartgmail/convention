@@ -69,7 +69,7 @@ GROUPS = [
      "options": ["Smoky eyes", "Winged eyeliner", "Heavy eyeliner", "False lashes", "Colourful eyeshadow"],
      "search_aliases": {"Colourful eyeshadow": "colorful eyeshadow"}},
     {"id": "makeup_lips", "title": "Makeup — Lips", "search_context": "makeup lip cosmetics lipstick",
-     "options": ["Nude lips", "Glossy lips", "Red lipstick", "Dark lipstick", "Overlined lips"]},
+     "options": ["Nude lips", "Glossy lips", "Red lipstick", "Pink lipstick", "Dark lipstick", "Overlined lips"]},
     {"id": "makeup_complexion", "title": "Makeup — Complexion", "search_context": "makeup cosmetics face complexion",
      "options": ["Heavy contour", "Prominent blush", "Highlighted complexion", "Matte finish", "Dewy finish"]},
     {"id": "frame", "title": "Frame / Scale", "options": ["Lanky", "Stocky", "Petite", "Statuesque", "Leggy", "Short legs"]},
@@ -143,6 +143,24 @@ GROUPS = [
      "options": ["Perky ass", "Fake ass", "Rounded glute contour", "Full glute contour", "Flat glute contour", "Pronounced glute projection"],
      "descriptions": {"Perky ass": "High-set, tight crease, with no hang.",
                       "Fake ass": "Unnatural hip flare with thin thighs, if present."}},
+    {"id": "lower_anatomy", "title": "Lower Anatomy Detail",
+     "search_context": "lower anatomy detail vulva labia",
+     "note": "Optional. Pick at most one of each. For clearly visible anatomy only.",
+     "options": ["Innie", "Peeking outie", "Winged outie", "Draped outie", "Knotted outie",
+                 "Flat", "Parted", "Engorged outer bulbs", "Darker", "Two-tone"],
+     "segmented": [{"title": "Form", "choices": [
+         {"title": "Innie", "label": "Innie"},
+         {"title": "Peeking", "label": "Peeking outie"},
+         {"title": "Winged", "label": "Winged outie"},
+         {"title": "Draped", "label": "Draped outie"},
+         {"title": "Knotted", "label": "Knotted outie"}]},
+         {"title": "Outer bulbs", "choices": [
+         {"title": "Flat", "label": "Flat"},
+         {"title": "Parted", "label": "Parted"},
+         {"title": "Engorged", "label": "Engorged outer bulbs"}]},
+         {"title": "Tone", "choices": [
+         {"title": "Darker", "label": "Darker"},
+         {"title": "Two-tone", "label": "Two-tone"}]}]},
     {"id": "pubic_hair_amount", "title": "Pubic Hair — Length / Amount", "single": True,
      "search_context": "pubic hair length amount grooming",
      "note": "Optional. Shaved / hairless clears any saved shape and distribution; Undo restores them.",
@@ -343,7 +361,7 @@ TABS = [
     {"id": "face", "title": "Face", "groups": ["face_shape", "face_details", "face"]},
     {"id": "makeup", "title": "Makeup", "groups": ["makeup_base", "makeup_style", "makeup_eyes", "makeup_lips", "makeup_complexion"]},
     {"id": "body", "title": "Body", "groups": ["frame", "build", "skin_details", "skin_quality", "bokeh"]},
-    {"id": "lower", "title": "Lower Body", "groups": ["lower_body_quality", "lower_body", "glute_size", "glute_shape", "glute_modifiers", "pubic_hair_amount", "pubic_hair_shape", "pubic_hair_distribution"]},
+    {"id": "lower", "title": "Lower Body", "groups": ["lower_body_quality", "lower_body", "glute_size", "glute_shape", "glute_modifiers", "lower_anatomy", "pubic_hair_amount", "pubic_hair_shape", "pubic_hair_distribution"]},
     {"id": "chest", "title": "Chest", "groups": ["bust", "bust_quality", "breasts", "breast_quality", "breast_shape", "breast_modifiers", "nipple_areola"]},
     {"id": "clothing", "title": "Clothing", "groups": ["clothing"]},
 ]
@@ -367,7 +385,7 @@ SKIN_TONE_RESTRICTIONS = {
 GROUP_COLORS = {
     "makeup_base": "green", "makeup_style": "violet", "makeup_eyes": "blue", "makeup_lips": "rose", "makeup_complexion": "amber",
     "race": "blue", "beauty": "green", "appearance_impression": "indigo", "skin_quality": "rose", "age": "slate", "face_shape": "violet", "face_details": "teal", "face": "blue", "frame": "teal", "build": "blue", "lower_body": "amber",
-    "lower_body_quality": "green", "glute_size": "violet", "glute_shape": "blue", "glute_modifiers": "teal",
+    "lower_body_quality": "green", "glute_size": "violet", "glute_shape": "blue", "glute_modifiers": "teal", "lower_anatomy": "violet",
     "pubic_hair_amount": "rose", "pubic_hair_shape": "slate", "pubic_hair_distribution": "indigo",
     "bust": "teal", "bust_quality": "green", "breasts": "violet", "breast_quality": "green", "breast_shape": "blue", "breast_modifiers": "amber",
     "nipple_areola": "rose", "skin_tone": "amber", "skin_undertone": "rose", "skin_details": "green",
@@ -809,6 +827,22 @@ def makeup_caption(tags):
     return result
 
 
+# Spoken order of the lower anatomy phrase, whatever order it was tagged in.
+LOWER_ANATOMY_ORDER = (
+    'Darker', 'Two-tone', 'Flat', 'Parted', 'Engorged outer bulbs',
+    'Innie', 'Peeking outie', 'Winged outie', 'Draped outie', 'Knotted outie',
+)
+
+
+def lower_anatomy_caption(labels, wording):
+    """Assemble tone, outer bulbs and form, skipping whatever is unselected."""
+    chosen = labels.get('lower_anatomy', [])
+    if not isinstance(chosen, list): return ''
+    custom = wording.get('lower_anatomy', {})
+    words = [custom.get(value) or value for value in LOWER_ANATOMY_ORDER if value in chosen]
+    return ', '.join(words[:1] + [word[:1].lower() + word[1:] for word in words[1:]])
+
+
 def caption_fields(state):
     """Compile explicit manual choices without changing saved annotations."""
     # Loading a workspace migrates legacy labels for editing; compiling an
@@ -860,6 +894,10 @@ def caption_fields(state):
             continue
         if group['id'] == 'breasts' and upturned_size:
             selected.append(upturned_size)
+            continue
+        if group['id'] == 'lower_anatomy':
+            caption = lower_anatomy_caption(labels, wording)
+            if caption: selected.append(caption)
             continue
         if group['id'] == 'pubic_hair_amount':
             caption = pubic_hair_caption(labels)
