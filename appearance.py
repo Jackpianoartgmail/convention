@@ -144,8 +144,14 @@ GROUPS = [
      "search_aliases": {"Golden undertone": "golden skin tone golden skin"},
      "descriptions": {"Gravy undertone": "Rich Black skin coloring.", "Desaturated undertone": "Muted skin coloring with low saturation."}},
     {"id": "skin_details", "title": "Skin Surface / Details", "hidden_options": ["Oiled skin", "Rosy undertones"],
-     "options": ["Fine body hair", "Freckled", "Tan lines", "Rosy undertones", "Glowing skin", "Shiny skin", "Oiled skin",
-                 "Lightly oiled skin", "Lathered in oil", "Sweaty skin", "Damp skin", "Soaked skin", "Tattooed", "Textured skin", "Contour striae", "Fresh mottled complexion"]},
+     "options": ["Fine body hair", "Freckled", "Tan lines", "Rosy undertones", "Glowing skin", "Shiny skin", "Slightly shiny skin", "Moderately shiny skin", "Very shiny skin", "Oiled skin",
+                 "Lightly oiled skin", "Lathered in oil", "Sweaty skin", "Damp skin", "Soaked skin", "Tattooed", "Textured skin", "Contour striae", "Fresh mottled complexion"],
+     # One strength of shine at a time.
+     "segmented": [{"title": "Shiny skin", "choices": [
+         {"title": "Shiny", "label": "Shiny skin"},
+         {"title": "Slightly", "label": "Slightly shiny skin"},
+         {"title": "Moderately", "label": "Moderately shiny skin"},
+         {"title": "Very", "label": "Very shiny skin"}]}]},
     {"id": "skin_quality", "title": "Skin Quality", "single": True,
      "options": ["High quality skin", "Low quality skin"]},
     {"id": "bokeh", "title": "Bokeh / Background Blur", "single": True,
@@ -386,6 +392,8 @@ SKIN_DETAIL_CAPTIONS = {
     'Freckled': 'freckled skin', 'Tan lines': 'tan lines',
     'Rosy undertones': 'rosy undertones', 'Glowing skin': 'glowing skin',
     'Shiny skin': 'shiny skin', 'Oiled skin': 'oiled skin',
+    'Slightly shiny skin': 'slightly shiny skin', 'Moderately shiny skin': 'moderately shiny skin',
+    'Very shiny skin': 'very shiny skin',
     'Lightly oiled skin': 'lightly oiled skin', 'Lathered in oil': 'skin lathered in oil',
     'Sweaty skin': 'sweaty skin', 'Damp skin': 'damp skin', 'Soaked skin': 'soaked skin',
     'Tattooed': 'tattooed skin', 'Textured skin': 'textured skin',
@@ -393,6 +401,8 @@ SKIN_DETAIL_CAPTIONS = {
 }
 SKIN_ADJECTIVES = {
     'Freckled': 'freckled', 'Glowing skin': 'glowing', 'Shiny skin': 'shiny',
+    'Slightly shiny skin': 'slightly shiny', 'Moderately shiny skin': 'moderately shiny',
+    'Very shiny skin': 'very shiny',
     'Oiled skin': 'oiled', 'Lightly oiled skin': 'lightly oiled',
     'Sweaty skin': 'sweaty', 'Damp skin': 'damp', 'Soaked skin': 'soaked',
     'Tattooed': 'tattooed', 'Textured skin': 'textured',
