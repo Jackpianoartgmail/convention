@@ -7541,9 +7541,10 @@ INDEX_HTML = r"""<!DOCTYPE html>
   .inline-node .current-choice { outline: 2px solid #60a5fa; }
   .inline-node .inline-match:not(.current-choice) { border-color: #d5a540; }
   .caption-preview { white-space: pre-wrap; user-select: text; -webkit-user-select: text; }
+  .identity-launcher-row { display:flex; justify-content:flex-end; padding:5px 14px; border-bottom:1px solid var(--border); background:#14171f; }
   .identity-library-tab { margin-left:auto; padding:8px 14px; border:1px solid #b69cff; border-radius:999px; background:linear-gradient(135deg,#6338a5,#9b4d89); color:#fff; font-weight:750; box-shadow:0 3px 12px #0004; }
+  body.headstart-mode .identity-launcher-row { display:none; }
   #identity-library-page { position:fixed; inset:0 330px 0 0; z-index:100; overflow:auto; padding:clamp(14px,3vw,32px); background:var(--bg); color:var(--text); border-right:1px solid #465166; }
-  @media(max-width:1000px) { #identity-library-page { inset:0; } }
   #identity-library-page[hidden] { display:none !important; }
   .identity-library-header { display:flex; align-items:center; gap:16px; border-bottom:1px solid #465166; padding-bottom:16px; margin-bottom:18px; }
   .identity-library-header h1 { margin:0; font-size:24px; }
@@ -7849,9 +7850,10 @@ INDEX_HTML = r"""<!DOCTYPE html>
 </header>
 
 <div class="node-bar" id="node-bar"></div>
-<div class="filter-bar" id="filter-bar"></div>
+  <div class="filter-bar" id="filter-bar"></div>
+  <div class="identity-launcher-row"><button type="button" id="identity-library-tab" class="identity-library-tab" onclick="openIdentityLibrary()">Recurring identities · 0</button></div>
 
-<div class="workspace">
+  <div class="workspace">
   <div class="sidebar">
     <div class="sidebar-header">
       <div class="sidebar-title-row">
@@ -7877,7 +7879,6 @@ INDEX_HTML = r"""<!DOCTYPE html>
     <div class="inspector-header">
       <span id="inspector-title">Compiled Caption Preview</span>
       <span id="sel-count" style="color:var(--muted);font-weight:400;">0 selected</span>
-      <button type="button" id="identity-library-tab" class="identity-library-tab" onclick="openIdentityLibrary()">Recurring identities · 0</button>
     </div>
     <label class="secondary-panel-picker" id="secondary-picker" hidden>Right panel
       <select id="secondary-view" aria-label="Right panel view"></select>
@@ -12808,7 +12809,8 @@ function openIdentityLibrary() {
   document.getElementById('identity-page-status').textContent = '';
   loadIdentityGallery();
 }
-function closeIdentityLibrary() { document.getElementById('identity-library-page').hidden = true; }
+function closeIdentityLibrary() { document.getElementById('identity-library-page').hidden = true; updateInspector(); }
+window.addEventListener('keydown',event=>{ if(event.key==='Escape' && !document.getElementById('identity-library-page').hidden) closeIdentityLibrary(); });
 function showIdentityGallery() {
   identityDetail = null; identityDetailFaces = [];
   document.getElementById('identity-detail-view').hidden = true;
