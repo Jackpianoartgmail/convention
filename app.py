@@ -13405,8 +13405,16 @@ def main():
     try:
         server.serve_forever()
     finally:
+        if server.reboot_requested:
+            # A client may still be waiting on an expensive summary or inference
+            # request. Never let ThreadingHTTPServer.join those handlers forever;
+            # the process is being replaced immediately after this cleanup.
+            server.block_on_close = False
+            print('Reboot: HTTP listener stopped; releasing request handlers', flush=True)
         server.server_close()
         SUGGESTER.close()
+        if server.reboot_requested:
+            print('Reboot: worker shutdown complete', flush=True)
     if server.reboot_requested:
         with WORKSPACE.lock:
             folder = str(WORKSPACE.folder) if WORKSPACE.folder else ""
