@@ -264,7 +264,24 @@ GROUPS = [
          "Dip-dyed hair": "A more abrupt color change at the ends."}},
 ]
 # Clothing is written on its own CLOTHING line, not under Beauty / Appearance.
-GROUPS.append({"id": "clothing", "title": "Clothing", "options": ["Bust-hugging top"]})
+TRANSPARENT_TOPS = ("Top", "T-shirt", "Tank top", "Crop top", "Blouse", "Shirt", "Bra",
+                    "Bikini top", "Dress", "Bodysuit", "Swimsuit", "Lingerie", "Bodystocking")
+TRANSPARENT_BOTTOMS = ("Panties", "Thong", "G-string", "Bikini bottoms", "Skirt", "Shorts",
+                       "Leggings", "Tights")
+
+
+def _transparent_plate(title, items):
+    # An empty conflict list lets several garments be on at once.
+    return {"title": title, "conflicts": {},
+            "choices": [{"title": item, "label": "Transparent " + (item if item == "T-shirt" else item[0].lower() + item[1:])}
+                        for item in items]}
+
+
+_CLOTHING_PLATES = [_transparent_plate("Transparent tops and full body", TRANSPARENT_TOPS),
+                    _transparent_plate("Transparent bottoms", TRANSPARENT_BOTTOMS)]
+GROUPS.append({"id": "clothing", "title": "Clothing",
+               "options": ["Bust-hugging top"] + [c["label"] for p in _CLOTHING_PLATES for c in p["choices"]],
+               "segmented": _CLOTHING_PLATES})
 BY_ID = {group['id']: group for group in GROUPS}
 
 # Persisted display wording overrides preserve stable annotation IDs.
@@ -1023,6 +1040,7 @@ def caption_fields(state):
     worn = labels.get('clothing')
     clothing = [wording.get('clothing', {}).get(value, value) for value in BY_ID['clothing']['options']
                 if isinstance(worn, list) and value in worn]
+    clothing[1:] = [item[:1].lower() + item[1:] for item in clothing[1:]]
     if group_clothing: clothing.append(group_clothing[:1].lower() + group_clothing[1:] if clothing else group_clothing)
     if group_appearance: selected.append(group_appearance[:1].lower() + group_appearance[1:] if selected else group_appearance)
     race_parts = [v for v in (image_race, group_race, group_skin, group_skin_details) if v]
