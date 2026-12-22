@@ -7587,10 +7587,16 @@ INDEX_HTML = r"""<!DOCTYPE html>
   .identity-card img { display:block; width:100%; height:100%; }
   .identity-card:hover img { filter:brightness(1.12); }
   .identity-card:focus-visible { outline:3px solid #b69cff; outline-offset:-3px; z-index:1; }
-  .identity-card-text { position:absolute; left:0; right:0; bottom:0; padding:3px 4px; pointer-events:none; color:#fff; overflow-wrap:anywhere; }
-  .identity-card-name { display:block; font-size:11px; font-weight:800; max-height:2.4em; overflow:hidden; }
-  .identity-card-meta { display:block; font-size:10px; font-weight:600; white-space:nowrap; overflow:hidden; }
-  .identity-face-error .identity-card-text { top:0; bottom:auto; }
+  .identity-card-plate { display:block; padding:3px 6px; background:#1a2230; border:1px solid #465166; color:var(--text); text-align:center; }
+  .identity-card-name, .identity-card-count { display:block; overflow:hidden; line-height:14px; }
+  .identity-card-name { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; height:28px; font-size:11px; font-weight:700; overflow-wrap:anywhere; }
+  .identity-card-count { height:14px; white-space:nowrap; font-size:10px; color:var(--muted); }
+  .identity-face-error { color:var(--muted); font-size:10px; text-align:center; }
+  .identity-subtabs { display:flex; gap:6px; margin-bottom:10px; }
+  .identity-subtabs button { padding:6px 14px; border:1px solid #556276; border-radius:999px; background:#202a39; color:var(--text); cursor:pointer; }
+  .identity-subtabs button[aria-pressed="true"] { background:#6338a5; border-color:#b69cff; font-weight:700; }
+  .identity-gallery-layout.assigned { grid-template-columns:minmax(0,1fr); }
+  .identity-gallery-layout.assigned .identity-race-sidebar { display:none; }
   #identity-hover { position:fixed; top:12px; right:12px; width:306px; max-height:calc(100vh - 24px); overflow:hidden; z-index:200; padding:10px; pointer-events:none; background:#151b25; color:var(--text); border:1px solid #b69cff; border-radius:10px; box-shadow:0 10px 30px #000a; }
   #identity-hover[hidden] { display:none; }
   .identity-hover-picture { position:relative; width:fit-content; margin:0 auto 8px; }
@@ -7994,6 +8000,10 @@ INDEX_HTML = r"""<!DOCTYPE html>
   </header>
   <p id="identity-page-status" role="status" aria-live="polite"></p>
   <div id="identity-gallery-view">
+    <div class="identity-subtabs">
+      <button type="button" id="identity-tab-unassigned" aria-pressed="true" onclick="setIdentityTab('unassigned')">Unassigned</button>
+      <button type="button" id="identity-tab-assigned" aria-pressed="false" onclick="setIdentityTab('assigned')">Assigned</button>
+    </div>
     <div class="identity-gallery-layout">
       <aside class="identity-race-sidebar" id="identity-race-plates" aria-label="Race categories">
         <h2>Assign race</h2><p>Drag a recurring identity card onto a plate to assign its category and generate a name.</p>
@@ -12871,19 +12881,6 @@ const identityImageSizes = new Map();
 function identityImageUrl(name) {
   return `/api/image?name=${encodeURIComponent(name)}&folder=${encodeURIComponent(state.folder)}&v=${imageCacheToken}`;
 }
-// Black or white, whichever contrasts more with the pixels behind the text.
-function identityTextColor(image) {
-  const canvas=document.createElement('canvas'); canvas.width=canvas.height=16;
-  const context=canvas.getContext('2d',{willReadFrequently:true});
-  const strip=image.naturalHeight*0.25;
-  context.drawImage(image,0,image.naturalHeight-strip,image.naturalWidth,strip,0,0,16,16);
-  const pixels=context.getImageData(0,0,16,16).data;
-  const linear=v=>{ v/=255; return v<=0.04045 ? v/12.92 : ((v+0.055)/1.055)**2.4; };
-  let total=0;
-  for(let i=0;i<pixels.length;i+=4) total+=0.2126*linear(pixels[i])+0.7152*linear(pixels[i+1])+0.0722*linear(pixels[i+2]);
-  const luminance=total/(pixels.length/4);
-  return (luminance+0.05)/0.05 > 1.05/(luminance+0.05) ? '#000' : '#fff';
-}
 // Choose the row breaks that keep every row closest to the target height while
 // filling the full width, so tiles keep their native aspect with no gaps.
 function identityRows(aspects, width, target) {
@@ -12912,16 +12909,17 @@ function layoutIdentityGrid(grid) {
   if(!width) return;
   if(cards.some(card=>!card.dataset.aspect)) return;  // wait for every image's shape
   const aspects=cards.map(card=>Number(card.dataset.aspect));
+  const plate=Number(cards[0]?.dataset.plate || 0);  // label strip under each image
   let y=0;
   for(const row of identityRows(aspects,width,IDENTITY_ROW_HEIGHT)) {
     let x=0;
-    const top=Math.round(y), height=Math.round(y+row.height)-top;
+    const top=Math.round(y), height=Math.round(y+row.height+plate)-top;
     for(let i=row.start;i<row.end;i++) {
       const next=x+aspects[i]*row.height;
       Object.assign(cards[i].style,{left:`${Math.round(x)}px`,top:`${top}px`,width:`${Math.round(next)-Math.round(x)}px`,height:`${height}px`,visibility:'visible'});
       x=next;
     }
-    y+=row.height;
+    y+=row.height+plate;
   }
   grid.style.height=`${Math.round(y)}px`;
 }
@@ -12950,33 +12948,59 @@ function showIdentityHover(entry, details) {
   }
   panel.appendChild(list); panel.hidden=false;
 }
-function identityTile(entry, {title, meta, details, onClick}) {
+function identityTile(entry, {label, plate, details, onClick}) {
   const card=document.createElement('button'); card.type='button'; card.className='identity-card'; card.style.visibility='hidden';
-  card.setAttribute('aria-label',`${title}. ${meta}`);
-  const text=document.createElement('span'); text.className='identity-card-text';
-  for(const [className,value] of [['identity-card-name',title],['identity-card-meta',meta]]) {
-    const line=document.createElement('span'); line.className=className; line.textContent=value; text.appendChild(line);
-  }
+  card.setAttribute('aria-label',label);
   const image=new Image(); image.alt=''; image.draggable=false;
   const ready=(width,height)=>{ card.dataset.aspect=String(width/height); if(card.parentElement) layoutIdentityGrid(card.parentElement); };
   image.onload=()=>{
     identityImageSizes.set(image.getAttribute('src'),{width:image.naturalWidth,height:image.naturalHeight});
-    text.style.color=identityTextColor(image);
     ready(image.naturalWidth,image.naturalHeight);
   };
-  image.onerror=()=>{ image.remove(); card.classList.add('identity-face-error'); text.style.color='#fff'; meta && (text.lastChild.textContent='Preview unavailable'); ready(1,1); };
+  image.onerror=()=>{ const error=document.createElement('span'); error.textContent='Preview unavailable'; image.replaceWith(error); card.classList.add('identity-face-error'); ready(1,1); };
   image.src=identityImageUrl(entry.image);
-  card.append(image,text);
+  card.append(image);
+  if(plate) {
+    const strip=document.createElement('span'); strip.className='identity-card-plate'; card.dataset.plate='50';
+    for(const [className,value] of [['identity-card-name',plate.name],['identity-card-count',plate.count]]) {
+      const line=document.createElement('span'); line.className=className; line.textContent=value; strip.appendChild(line);
+    }
+    strip.style.height='50px'; image.style.height='calc(100% - 50px)'; card.append(strip);
+  }
   for(const event of ['mouseenter','focus']) card.addEventListener(event,()=>showIdentityHover(entry,details));
   for(const event of ['mouseleave','blur','dragstart']) card.addEventListener(event,hideIdentityHover);
   card.onclick=()=>{ hideIdentityHover(); showClickedImageInViewer(entry.image); onClick?.(); };
   return card;
 }
-function identityCard(entry, onClick) {
-  const name=entry.name || entry.display || entry.id;
+let identityTab='unassigned';
+// Assigned means it has been put on a plate. Failed names stay unassigned so
+// they can be dropped on a race plate again.
+function identityAssigned(entry) {
+  return entry.name_status==='burst' || /^Burst Shoot \d+$/.test(entry.name || '') || Boolean(entry.race_category && entry.name_status!=='error');
+}
+function setIdentityTab(tab) { identityTab=tab; renderIdentityCards(); }
+function renderIdentityCards() {
+  const cards=document.getElementById('identity-gallery-cards'), assigned=identityTab==='assigned';
+  for(const [tab,label,wanted] of [['unassigned','Unassigned',false],['assigned','Assigned',true]]) {
+    const button=document.getElementById(`identity-tab-${tab}`);
+    button.textContent=`${label} · ${identityCatalog.filter(entry=>identityAssigned(entry)===wanted).length}`;
+    button.setAttribute('aria-pressed',String(identityTab===tab));
+  }
+  document.querySelector('.identity-gallery-layout').classList.toggle('assigned',assigned);
+  const shown=identityCatalog.filter(entry=>identityAssigned(entry)===assigned);
+  hideIdentityHover(); cards.replaceChildren(); cards.style.height='';
+  for(const entry of shown) cards.appendChild(identityCard(entry));
+  layoutIdentityGrid(cards);
+  const empty=document.getElementById('identity-gallery-empty'); empty.hidden=shown.length>0;
+  empty.textContent=!identityCatalog.length ? 'No recurring identities in this dataset yet. Scan to find identities appearing in at least two images.'
+    : assigned ? 'Nothing assigned yet. Drag identities from Unassigned onto a plate.' : 'Every recurring identity is assigned.';
+}
+function identityCard(entry) {
+  const name=entry.name || entry.display || entry.id, assigned=identityAssigned(entry);
   const category=entry.race_category ? entry.race_category : 'Race unassigned';
   const status=entry.name ? 'named' : ['generating','queued'].includes(entry.name_status) ? 'name pending' : entry.name_status==='error' ? 'name failed' : 'needs name';
-  const card=identityTile(entry,{title:name,meta:`${entry.image_count} · ${category}`,onClick,
+  const card=identityTile(entry,{label:`${name}, ${entry.image_count} images`,onClick:()=>openIdentityDetail(entry),
+    plate:assigned ? {name:entry.name || 'Generating name…',count:`${entry.image_count} images`} : null,
     details:[['Name',name],['Images',String(entry.image_count)],['Race',category],['Status',status],['Error',entry.name_error]]});
   card.draggable=true;
   card.addEventListener('dragstart',event=>{ event.dataTransfer.setData('text/identity-id',entry.id); event.dataTransfer.effectAllowed='move'; });
@@ -13017,12 +13041,8 @@ async function loadIdentityGallery() {
   if(!state.folder) { document.getElementById('identity-gallery-empty').hidden=false; document.getElementById('identity-gallery-empty').textContent='Load a dataset, then scan for identities.'; return; }
   try {
     const result=await api('/api/identity_gallery',{}); identityCatalog=(result.identities || []).filter(identity=>identity.image_count >= 2).sort((a,b)=>b.image_count-a.image_count || String(a.name || a.id).localeCompare(String(b.name || b.id)));
-    hideIdentityHover(); cards.replaceChildren(); cards.style.height='';
-    for(const entry of identityCatalog) cards.appendChild(identityCard(entry,()=>openIdentityDetail(entry)));
-    layoutIdentityGrid(cards);
     buildIdentityRacePlates();
-    const empty=document.getElementById('identity-gallery-empty'); empty.hidden=identityCatalog.length>0;
-    if(!identityCatalog.length) empty.textContent='No recurring identities in this dataset yet. Scan to find identities appearing in at least two images.';
+    renderIdentityCards();
     if(identityCatalog.some(item=>['queued','generating'].includes(item.name_status)) && !document.getElementById('identity-library-page').hidden && !document.getElementById('identity-gallery-view').hidden) setTimeout(loadIdentityGallery,4000);
   } catch(err) { document.getElementById('identity-page-status').textContent=`Could not refresh identities; previous results are still shown. ${err.message || String(err)}`; }
 }
@@ -13038,7 +13058,7 @@ async function openIdentityDetail(entry) {
   try {
     const result=await api('/api/identity_occurrences',{identity_id:entry.id}); identityDetailFaces=result.faces || [];
     for(const face of identityDetailFaces) {
-      grid.appendChild(identityTile(face,{title:face.image,meta:'',
+      grid.appendChild(identityTile(face,{label:face.image,
         details:[['Name',face.name || identityDetail.id],['Face no.',String(face.face_index+1)]]}));
     }
     document.getElementById('identity-page-status').textContent=`${identityDetailFaces.length} detected image${identityDetailFaces.length===1?'':'s'} in this dataset`;
