@@ -158,7 +158,7 @@ GROUPS = [
     {"id": "hair_pattern", "title": "Hair — Pattern / Type", "options": ["Straight hair", "Wavy hair", "Wavy hair with tendril ends", "Curly hair", "Coily hair", "Tight helical curls", "Afro"],
      "descriptions": {"Wavy hair with tendril ends": "Wavy throughout, with many individual ends curling around into tendrils.",
                       "Tight helical curls": "Small, tightly wound spiral curls."}},
-    {"id": "hair_texture", "title": "Hair — Texture / Weight", "options": ["Thick hair", "Heavy hair", "Voluminous hair", "Wispy hair", "Silky hair", "Shiny hair", "Coarse hair", "Frizzy hair", "Tousled hair", "Dry hair", "Damp hair", "Wet hair"]},
+    {"id": "hair_texture", "title": "Hair — Texture / Weight", "options": ["Thick hair", "Thin hair", "Heavy hair", "Voluminous hair", "Wispy hair", "Soft hair", "Silky hair", "Shiny hair", "Coarse hair", "Frizzy hair", "Tousled hair", "Dry hair", "Damp hair", "Wet hair"]},
     {"id": "hair_style", "title": "Hair — Style", "options": [
         "Permed hair", "Permed wavy", "Permed curly", "Permed coily", "Braids", "Box braids", "Cornrows", "Locs", "Twists", "Bun", "Single top bun", "Double top buns", "Afro puffs",
         "Half-up hair", "Bangs", "Plaits", "Pigtails", "Tied up hair", "Middle parting", "Side parting", "Scraped back hair", "Side ponytail", "Back ponytail", "Top ponytail", "Fountain ponytail",
