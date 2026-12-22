@@ -144,10 +144,15 @@ GROUPS = [
      "search_aliases": {"Golden undertone": "golden skin tone golden skin"},
      "descriptions": {"Gravy undertone": "Rich Black skin coloring.", "Desaturated undertone": "Muted skin coloring with low saturation."}},
     {"id": "skin_details", "title": "Skin Surface / Details", "hidden_options": ["Oiled skin", "Rosy undertones"],
-     "options": ["Fine body hair", "Freckled", "Tan lines", "Rosy undertones", "Glowing skin", "Shiny skin", "Slightly shiny skin", "Moderately shiny skin", "Very shiny skin", "Oiled skin",
+     "options": ["Fine body hair", "Freckled", "Tan lines", "Subtle tan lines", "Moderate tan lines", "Prominent tan lines", "Rosy undertones", "Glowing skin", "Shiny skin", "Slightly shiny skin", "Moderately shiny skin", "Very shiny skin", "Oiled skin",
                  "Lightly oiled skin", "Lathered in oil", "Sweaty skin", "Damp skin", "Soaked skin", "Tattooed", "Textured skin", "Contour striae", "Fresh mottled complexion"],
-     # One strength of shine at a time.
-     "segmented": [{"title": "Shiny skin", "choices": [
+     # One strength of tan lines and of shine at a time.
+     "segmented": [{"title": "Tan lines", "choices": [
+         {"title": "Tan lines", "label": "Tan lines"},
+         {"title": "Subtle", "label": "Subtle tan lines"},
+         {"title": "Moderate", "label": "Moderate tan lines"},
+         {"title": "Prominent", "label": "Prominent tan lines"}]},
+         {"title": "Shiny skin", "choices": [
          {"title": "Shiny", "label": "Shiny skin"},
          {"title": "Slightly", "label": "Slightly shiny skin"},
          {"title": "Moderately", "label": "Moderately shiny skin"},
@@ -390,6 +395,8 @@ def pubic_hair_caption(labels):
 # labels are rendered explicitly so the description never infers a new tag.
 SKIN_DETAIL_CAPTIONS = {
     'Freckled': 'freckled skin', 'Tan lines': 'tan lines',
+    'Subtle tan lines': 'subtle tan lines', 'Moderate tan lines': 'moderate tan lines',
+    'Prominent tan lines': 'prominent tan lines',
     'Rosy undertones': 'rosy undertones', 'Glowing skin': 'glowing skin',
     'Shiny skin': 'shiny skin', 'Oiled skin': 'oiled skin',
     'Slightly shiny skin': 'slightly shiny skin', 'Moderately shiny skin': 'moderately shiny skin',
