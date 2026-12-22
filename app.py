@@ -3442,12 +3442,68 @@ class Workspace:
                 return []
             self._restore_identity_links_unlocked()
             entries = identity.REGISTRY.gallery(self.folder, self.images)
+            self._hide_group_photos_unlocked(entries)
             if any(entry.get('name_status') == 'named' for entry in entries):
                 self._refresh_identity_captions_unlocked()
             for entry in entries:
                 if entry.get('race_category') and not entry.get('name'):
                     NAME_GENERATION_QUEUE.submit(entry['id'])
             return entries
+
+    def _identity_groups_unlocked(self):
+        """Saved groups with their photos: the dropped one and any sharing two people."""
+        present = {}
+        for face in identity.REGISTRY.dataset_faces(self.folder, self.images):
+            present.setdefault(face['image'], set()).add(face['identity_id'])
+        groups = []
+        for group in identity.REGISTRY.groups(self.folder):
+            members = set(group['members'])
+            images = [name for name, ids in present.items()
+                      if name == group['image'] or len(ids & members) >= 2]
+            if images:
+                cover = group['image'] if group['image'] in images else images[0]
+                groups.append({'id': group['id'], 'image': cover, 'images': images,
+                               'people': len(members)})
+        return groups
+
+    def _hide_group_photos_unlocked(self, entries):
+        """Show each person with a non-group photo, or flag that they have none."""
+        grouped = {name for group in self._identity_groups_unlocked() for name in group['images']}
+        if not grouped:
+            return
+        other = {}
+        for face in identity.REGISTRY.dataset_faces(self.folder, self.images):
+            if face['image'] not in grouped:
+                other.setdefault(face['identity_id'], face)
+        for entry in entries:
+            if entry['image'] not in grouped:
+                continue
+            face = other.get(entry['id'])
+            if face:
+                entry.update(image=face['image'], face_index=face['face_index'], bbox=face['bbox'])
+            else:
+                entry['grouped_only'] = True
+
+    def identity_groups(self):
+        with self.lock:
+            return self._identity_groups_unlocked() if self.folder else []
+
+    def add_identity_group(self, image, identity_id):
+        with self.lock:
+            if self.folder and image in self.data and identity_id not in self.data[image].get('identity_ids', []):
+                self._restore_identity_links_unlocked()
+            if not self.folder or image not in self.data or identity_id not in self.data[image].get('identity_ids', []):
+                raise ValueError('That identity is not present in the selected image')
+            members = identity.REGISTRY.dataset_faces(self.folder, [image])
+            identity.REGISTRY.add_group(self.folder, image, [face['identity_id'] for face in members])
+            return {'ok': True}
+
+    def remove_identity_group(self, group_id):
+        with self.lock:
+            if not self.folder:
+                raise ValueError('Load a folder first')
+            identity.REGISTRY.remove_group(self.folder, group_id)
+            return {'ok': True}
 
     def identity_occurrences(self, identity_id):
         with self.lock:
@@ -8003,10 +8059,10 @@ INDEX_HTML = r"""<!DOCTYPE html>
     <div class="identity-subtabs">
       <button type="button" id="identity-tab-unassigned" aria-pressed="true" onclick="setIdentityTab('unassigned')">Unassigned</button>
       <button type="button" id="identity-tab-assigned" aria-pressed="false" onclick="setIdentityTab('assigned')">Assigned</button>
+      <button type="button" id="identity-tab-group" aria-pressed="false" onclick="setIdentityTab('group')">Group</button>
     </div>
     <div class="identity-gallery-layout">
       <aside class="identity-race-sidebar" id="identity-race-plates" aria-label="Race categories">
-        <h2>Assign race</h2><p>Drag a recurring identity card onto a plate to assign its category and generate a name.</p>
       </aside>
       <div>
         <div id="identity-gallery-cards" class="identity-gallery-grid"></div>
@@ -8019,6 +8075,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
     <h2 id="identity-detail-title"></h2>
     <p id="identity-detail-label" class="choice-hint"></p>
     <button type="button" id="identity-burst-shoot">Mark as Burst Shoot</button>
+    <button type="button" id="identity-ungroup" hidden>Ungroup</button>
     <div id="identity-occurrence-grid" class="identity-gallery-grid"></div>
   </section>
   <aside id="identity-hover" hidden aria-hidden="true"></aside>
@@ -12972,28 +13029,54 @@ function identityTile(entry, {label, plate, details, onClick}) {
   card.onclick=()=>{ hideIdentityHover(); showClickedImageInViewer(entry.image); onClick?.(); };
   return card;
 }
-let identityTab='unassigned';
+let identityTab='unassigned', identityGroups=[], identityGroupDetail=null;
 // Assigned means it has been put on a plate. Failed names stay unassigned so
 // they can be dropped on a race plate again.
 function identityAssigned(entry) {
   return entry.name_status==='burst' || /^Burst Shoot \d+$/.test(entry.name || '') || Boolean(entry.race_category && entry.name_status!=='error');
 }
 function setIdentityTab(tab) { identityTab=tab; renderIdentityCards(); }
+function identityGroupTile(group, number) {
+  const name=`Group ${number}`, count=`${group.images.length} image${group.images.length===1?'':'s'}`;
+  return identityTile({image:group.image},{label:`${name}, ${count}`,plate:{name,count},
+    details:[['Name',name],['People',String(group.people)],['Images',String(group.images.length)]],
+    onClick:()=>openGroupDetail(group,name)});
+}
+function openGroupDetail(group, name) {
+  identityDetail=null; identityDetailFaces=[]; identityGroupDetail=group;
+  document.getElementById('identity-gallery-view').hidden=true;
+  document.getElementById('identity-detail-view').hidden=false;
+  document.getElementById('identity-detail-title').textContent=name;
+  document.getElementById('identity-detail-label').textContent=`${group.people} people`;
+  document.getElementById('identity-burst-shoot').hidden=true;
+  document.getElementById('identity-ungroup').hidden=false;
+  document.getElementById('identity-page-status').textContent='';
+  const grid=document.getElementById('identity-occurrence-grid'); grid.replaceChildren(); grid.style.height='';
+  for(const image of group.images) grid.appendChild(identityTile({image},{label:image,details:[['Name',name]]}));
+}
+document.getElementById('identity-ungroup').addEventListener('click', async()=>{
+  try { await api('/api/identity_ungroup',{group_id:identityGroupDetail.id}); showIdentityGallery(); }
+  catch(err) { document.getElementById('identity-page-status').textContent=`Could not ungroup: ${err.message || String(err)}`; }
+});
 function renderIdentityCards() {
-  const cards=document.getElementById('identity-gallery-cards'), assigned=identityTab==='assigned';
-  for(const [tab,label,wanted] of [['unassigned','Unassigned',false],['assigned','Assigned',true]]) {
+  const cards=document.getElementById('identity-gallery-cards');
+  const people={unassigned:identityCatalog.filter(entry=>!identityAssigned(entry) && !entry.grouped_only),
+    assigned:identityCatalog.filter(identityAssigned)};
+  for(const [tab,label,total] of [['unassigned','Unassigned',people.unassigned.length],['assigned','Assigned',people.assigned.length],['group','Group',identityGroups.length]]) {
     const button=document.getElementById(`identity-tab-${tab}`);
-    button.textContent=`${label} · ${identityCatalog.filter(entry=>identityAssigned(entry)===wanted).length}`;
+    button.textContent=`${label} · ${total}`;
     button.setAttribute('aria-pressed',String(identityTab===tab));
   }
-  document.querySelector('.identity-gallery-layout').classList.toggle('assigned',assigned);
-  const shown=identityCatalog.filter(entry=>identityAssigned(entry)===assigned);
+  // Plates are only needed while there is something left to sort.
+  document.querySelector('.identity-gallery-layout').classList.toggle('assigned',identityTab!=='unassigned');
   hideIdentityHover(); cards.replaceChildren(); cards.style.height='';
-  for(const entry of shown) cards.appendChild(identityCard(entry));
+  if(identityTab==='group') identityGroups.forEach((group,index)=>cards.appendChild(identityGroupTile(group,index+1)));
+  else for(const entry of people[identityTab]) cards.appendChild(identityCard(entry));
   layoutIdentityGrid(cards);
-  const empty=document.getElementById('identity-gallery-empty'); empty.hidden=shown.length>0;
-  empty.textContent=!identityCatalog.length ? 'No recurring identities in this dataset yet. Scan to find identities appearing in at least two images.'
-    : assigned ? 'Nothing assigned yet. Drag identities from Unassigned onto a plate.' : 'Every recurring identity is assigned.';
+  const empty=document.getElementById('identity-gallery-empty'); empty.hidden=cards.children.length>0;
+  empty.textContent=identityTab==='group' ? 'No groups yet. Drag a group photo from Unassigned onto the Group plate.'
+    : !identityCatalog.length ? 'No recurring identities in this dataset yet. Scan to find identities appearing in at least two images.'
+    : identityTab==='assigned' ? 'Nothing assigned yet. Drag identities from Unassigned onto a plate.' : 'Nothing left to sort.';
 }
 function identityCard(entry) {
   const name=entry.name || entry.display || entry.id, assigned=identityAssigned(entry);
@@ -13018,7 +13101,16 @@ function buildIdentityRacePlates() {
     sidebar.appendChild(plate);
   };
   addPlate('Burst Shoot',assignIdentityBurstShoot);
+  addPlate('Group',assignIdentityGroup);
   for(const race of state.appearanceSchema?.races || []) addPlate(race,entry=>assignIdentityRace(entry,race));
+}
+async function assignIdentityGroup(entry) {
+  const status=document.getElementById('identity-page-status'); status.textContent='Grouping…';
+  try {
+    await api('/api/identity_group',{image:entry.image,identity_id:entry.id});
+    await loadIdentityGallery();
+    status.textContent='Added to Group. Duplicate entries for this photo have been cleared.';
+  } catch(err) { status.textContent=`Could not add to Group: ${err.message || String(err)}`; }
 }
 async function assignIdentityBurstShoot(entry) {
   const status=document.getElementById('identity-page-status'); status.textContent='Assigning the next Burst Shoot number…';
@@ -13041,6 +13133,7 @@ async function loadIdentityGallery() {
   if(!state.folder) { document.getElementById('identity-gallery-empty').hidden=false; document.getElementById('identity-gallery-empty').textContent='Load a dataset, then scan for identities.'; return; }
   try {
     const result=await api('/api/identity_gallery',{}); identityCatalog=(result.identities || []).filter(identity=>identity.image_count >= 2).sort((a,b)=>b.image_count-a.image_count || String(a.name || a.id).localeCompare(String(b.name || b.id)));
+    identityGroups=result.groups || [];
     buildIdentityRacePlates();
     renderIdentityCards();
     if(identityCatalog.some(item=>['queued','generating'].includes(item.name_status)) && !document.getElementById('identity-library-page').hidden && !document.getElementById('identity-gallery-view').hidden) setTimeout(loadIdentityGallery,4000);
@@ -13048,6 +13141,7 @@ async function loadIdentityGallery() {
 }
 async function openIdentityDetail(entry) {
   identityDetail=entry;
+  document.getElementById('identity-ungroup').hidden=true;
   document.getElementById('identity-gallery-view').hidden=true;
   document.getElementById('identity-detail-view').hidden=false;
   document.getElementById('identity-detail-title').textContent=entry.name || entry.id;
@@ -13216,7 +13310,11 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/identity_scan":
                 self._send_json(WORKSPACE.scan_identities())
             elif self.path == "/api/identity_gallery":
-                self._send_json({'identities': WORKSPACE.identity_gallery()})
+                self._send_json({'identities': WORKSPACE.identity_gallery(), 'groups': WORKSPACE.identity_groups()})
+            elif self.path == "/api/identity_group":
+                self._send_json(WORKSPACE.add_identity_group(body.get('image'), body.get('identity_id')))
+            elif self.path == "/api/identity_ungroup":
+                self._send_json(WORKSPACE.remove_identity_group(body.get('group_id')))
             elif self.path == "/api/identity_occurrences":
                 self._send_json({'faces': WORKSPACE.identity_occurrences(body.get('identity_id'))})
             elif self.path == "/api/identity_name":

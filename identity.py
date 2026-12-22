@@ -65,6 +65,16 @@ class IdentityRegistry:
                 CREATE INDEX IF NOT EXISTS faces_identity ON faces(identity_id);
                 CREATE INDEX IF NOT EXISTS faces_dataset ON faces(dataset);
                 CREATE INDEX IF NOT EXISTS faces_image ON faces(dataset,image_name);
+                CREATE TABLE IF NOT EXISTS photo_groups (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    dataset TEXT NOT NULL,
+                    image_name TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS photo_group_members (
+                    group_id INTEGER NOT NULL REFERENCES photo_groups(id),
+                    identity_id TEXT NOT NULL REFERENCES identities(id),
+                    PRIMARY KEY (group_id, identity_id)
+                );
                 CREATE TABLE IF NOT EXISTS burst_shoots (
                     identity_id TEXT PRIMARY KEY REFERENCES identities(id),
                     sequence INTEGER NOT NULL UNIQUE,
@@ -317,6 +327,52 @@ class IdentityRegistry:
         for image_name, identity_id in rows:
             links.setdefault(image_name, []).append(identity_id)
         return links
+
+    def dataset_faces(self, dataset, image_names):
+        """Return every stored face in these images, ordered by image and face."""
+        dataset = str(Path(dataset).resolve())
+        names = list(image_names)
+        if not names:
+            return []
+        with self.lock, self._connect() as db:
+            self._set_active_images(db, names)
+            rows = db.execute("""SELECT f.identity_id,f.image_name,f.face_index,f.bbox FROM faces f
+                JOIN active_identity_images a ON a.name=f.image_name
+                WHERE f.dataset=? ORDER BY f.image_name,f.face_index""", (dataset,)).fetchall()
+        return [{'identity_id':i,'image':n,'face_index':x,'bbox':json.loads(b) if b else None}
+                for i,n,x,b in rows]
+
+    def groups(self, dataset):
+        """Return saved group photos: [{'id', 'image', 'members'}], oldest first."""
+        dataset = str(Path(dataset).resolve())
+        with self.lock, self._connect() as db:
+            rows = db.execute("""SELECT g.id,g.image_name,m.identity_id FROM photo_groups g
+                JOIN photo_group_members m ON m.group_id=g.id
+                WHERE g.dataset=? ORDER BY g.id,m.identity_id""", (dataset,)).fetchall()
+        groups = {}
+        for group_id, image_name, identity_id in rows:
+            groups.setdefault(group_id, {'id':group_id,'image':image_name,'members':[]})['members'].append(identity_id)
+        return list(groups.values())
+
+    def add_group(self, dataset, image_name, identity_ids):
+        """Save a group photo, joining a group that already has two of its people."""
+        dataset = str(Path(dataset).resolve())
+        members = set(identity_ids)
+        existing = next((g for g in self.groups(dataset)
+                         if g['image'] == image_name or len(members & set(g['members'])) >= 2), None)
+        with self.lock, self._connect() as db:
+            group_id = existing['id'] if existing else db.execute(
+                "INSERT INTO photo_groups(dataset,image_name) VALUES(?,?)", (dataset,image_name)).lastrowid
+            db.executemany("INSERT OR IGNORE INTO photo_group_members(group_id,identity_id) VALUES(?,?)",
+                           ((group_id, i) for i in members))
+        return group_id
+
+    def remove_group(self, dataset, group_id):
+        dataset = str(Path(dataset).resolve())
+        with self.lock, self._connect() as db:
+            if not db.execute("DELETE FROM photo_groups WHERE id=? AND dataset=?", (group_id,dataset)).rowcount:
+                raise ValueError("Group not found")
+            db.execute("DELETE FROM photo_group_members WHERE group_id=?", (group_id,))
 
     def globally_recurring_ids(self):
         with self.lock, self._connect() as db:
