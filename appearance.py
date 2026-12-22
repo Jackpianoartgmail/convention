@@ -187,6 +187,8 @@ GROUPS = [
          "Lowlights": "Darker strands throughout the hair.",
          "Dip-dyed hair": "A more abrupt color change at the ends."}},
 ]
+# Clothing is written on its own CLOTHING line, not under Beauty / Appearance.
+GROUPS.append({"id": "clothing", "title": "Clothing", "options": ["Bust-hugging top"]})
 BY_ID = {group['id']: group for group in GROUPS}
 
 # Persisted display wording overrides preserve stable annotation IDs.
@@ -306,6 +308,7 @@ TABS = [
     {"id": "body", "title": "Body", "groups": ["frame", "build", "skin_details", "skin_quality", "bokeh"]},
     {"id": "lower", "title": "Lower Body", "groups": ["lower_body_quality", "lower_body", "glute_size", "glute_shape", "glute_modifiers", "pubic_hair_amount", "pubic_hair_shape", "pubic_hair_distribution"]},
     {"id": "chest", "title": "Chest", "groups": ["bust", "breasts", "breast_quality", "breast_shape", "breast_modifiers", "nipple_areola"]},
+    {"id": "clothing", "title": "Clothing", "groups": ["clothing"]},
 ]
 
 # Skin tone stays stored under beauty_tags for saved-caption compatibility,
@@ -331,7 +334,7 @@ GROUP_COLORS = {
     "pubic_hair_amount": "rose", "pubic_hair_shape": "slate", "pubic_hair_distribution": "indigo",
     "bust": "teal", "breasts": "violet", "breast_quality": "green", "breast_shape": "blue", "breast_modifiers": "amber",
     "nipple_areola": "rose", "skin_tone": "amber", "skin_undertone": "rose", "skin_details": "green",
-    "hair_pattern": "blue", "hair_texture": "violet", "hair_style": "rose", "hair_length": "teal", "hair_color": "amber",
+    "clothing": "indigo", "hair_pattern": "blue", "hair_texture": "violet", "hair_style": "rose", "hair_length": "teal", "hair_color": "amber",
 }
 
 
@@ -819,7 +822,7 @@ def caption_fields(state):
             caption = pubic_hair_caption(labels)
             if caption: selected.append(caption)
             continue
-        if group['id'] in ('pubic_hair_shape', 'pubic_hair_distribution', 'skin_tone', 'skin_undertone'):
+        if group['id'] in ('pubic_hair_shape', 'pubic_hair_distribution', 'skin_tone', 'skin_undertone', 'clothing'):
             continue
         if group['id'] == 'skin_details':
             chosen = labels.get('skin_details', [])
@@ -871,13 +874,18 @@ def caption_fields(state):
             rendered = re.sub(r"(?<![A-Za-z0-9])[YZ](?![A-Za-z0-9])", lambda m: y.strip() if m.group(0) == "Y" else z.strip(), replacement)
             selected[selected.index(original)] = rendered
     group_race, group_skin = group_race_caption(state)
-    group_appearance, group_skin_details = group_appearance_caption(state)
+    group_appearance, group_skin_details, group_clothing = group_appearance_caption(state)
+    worn = labels.get('clothing')
+    clothing = [wording.get('clothing', {}).get(value, value) for value in BY_ID['clothing']['options']
+                if isinstance(worn, list) and value in worn]
+    if group_clothing: clothing.append(group_clothing[:1].lower() + group_clothing[1:] if clothing else group_clothing)
     if group_appearance: selected.append(group_appearance[:1].lower() + group_appearance[1:] if selected else group_appearance)
     race_parts = [v for v in (image_race, group_race, group_skin, group_skin_details) if v]
     for i in range(1, len(race_parts)):
         race_parts[i] = race_parts[i][0].lower() + race_parts[i][1:]
     return [('RACE / PHENOTYPE', ', '.join(race_parts) or None),
-            ('BEAUTY / APPEARANCE', ', '.join(selected) or None)]
+            ('BEAUTY / APPEARANCE', ', '.join(selected) or None),
+            ('CLOTHING', ', '.join(clothing) or None)]
 
 # Group Race & Skin annotations are independent of the original image-wide
 # labels. Numeric slots in larger groups are anonymous, not positions.
@@ -1016,11 +1024,11 @@ def group_appearance_caption(state):
     state = {**state, "group_race_skin": copy.deepcopy(state.get("group_race_skin"))}
     migrate_podgy_label(state)
     data, macro = state.get('group_race_skin'), group.pair_macro_for_state(state)
-    if not state.get('group_mode') or not isinstance(data, dict) or not isinstance(macro, dict): return None, None
+    if not state.get('group_mode') or not isinstance(data, dict) or not isinstance(macro, dict): return None, None, None
     count = macro.get('count'); slots = group_race_slots(count)
     axis = data.get('axis')
-    if not slots or data.get('count') != count or axis not in GROUP_RACE_AXES or not isinstance(data.get('slots'), dict): return None, None
-    appearance_parts, skin_parts = [], []
+    if not slots or data.get('count') != count or axis not in GROUP_RACE_AXES or not isinstance(data.get('slots'), dict): return None, None, None
+    appearance_parts, skin_parts, clothing_parts = [], [], []
     positions = GROUP_RACE_AXES[axis]
     positions = [positions[0], positions[-1]] if count == 2 else positions
     man = data.get('man')
@@ -1034,6 +1042,7 @@ def group_appearance_caption(state):
         fields = dict(caption_fields({'beauty_tags': tags}))
         if fields.get('BEAUTY / APPEARANCE'):
             appearance_parts.append(f"{subject}: {fields['BEAUTY / APPEARANCE']}")
+        if fields.get('CLOTHING'): clothing_parts.append(f"{subject}: {fields['CLOTHING']}")
         if include_skin and fields.get('RACE / PHENOTYPE'):
             skin_parts.append(f"{subject} has {fields['RACE / PHENOTYPE'].lower()}")
     if count <= 3:
@@ -1051,9 +1060,10 @@ def group_appearance_caption(state):
                 subject = 'one model' if n == 1 else f'{n} models'
                 fields = dict(caption_fields({'beauty_tags': {spec['id']: [label]}}))
                 if fields.get('BEAUTY / APPEARANCE'): appearance_parts.append(f"{subject}: {fields['BEAUTY / APPEARANCE']}")
+                if fields.get('CLOTHING'): clothing_parts.append(f"{subject}: {fields['CLOTHING']}")
                 if fields.get('RACE / PHENOTYPE'): skin_parts.append(f"{subject} {'has' if n == 1 else 'have'} {fields['RACE / PHENOTYPE'].lower()}")
         add_person('the man', data.get('man_labels', {}), False)
     def text(parts):
         value = ', '.join(parts)
         return value[:1].upper() + value[1:] if value else None
-    return text(appearance_parts), text(skin_parts)
+    return text(appearance_parts), text(skin_parts), text(clothing_parts)

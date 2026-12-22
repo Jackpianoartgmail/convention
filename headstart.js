@@ -338,7 +338,7 @@ function hsImageSearch(image) {
           const value=select?select.value:match.title;
           if(state.items[image]?.state?.group_mode) {
             const locks=hsItemLocks(image);
-            const field=match.group==='race' || ['skin_tone','skin_undertone'].includes(match.group) || (match.group==='skin_details' && value!=='Fine body hair') ? 'RACE / PHENOTYPE' : 'BEAUTY / APPEARANCE';
+            const field=match.group==='race' || ['skin_tone','skin_undertone'].includes(match.group) || (match.group==='skin_details' && value!=='Fine body hair') ? 'RACE / PHENOTYPE' : match.group==='clothing' ? 'CLOTHING' : 'BEAUTY / APPEARANCE';
             if((locks[field] || []).length) {
               hsCardFeedback(image,`This group has locked ${field} text. Unlock that field before using the group person picker; its structured edits would otherwise be hidden.`,true);return;
             }
@@ -360,7 +360,7 @@ function hsImageSearch(image) {
 // generated field, but must not make the underlying saved choices disappear.
 function hsRenderImageTags(stickers, image) {
   const item=state.items[image] || {}, data=item.state || {}, locks=hsItemLocks(image);
-  const fieldFor=(group,label)=>group==='race' || ['skin_tone','skin_undertone'].includes(group) || (group==='skin_details' && label!=='Fine body hair') ? 'RACE / PHENOTYPE' : 'BEAUTY / APPEARANCE';
+  const fieldFor=(group,label)=>group==='race' || ['skin_tone','skin_undertone'].includes(group) || (group==='skin_details' && label!=='Fine body hair') ? 'RACE / PHENOTYPE' : group==='clothing' ? 'CLOTHING' : 'BEAUTY / APPEARANCE';
   const tags=[];
   const add=(label, title, remove, options={})=>tags.push({label,title,remove,...options});
   const subject=(group,label,prefix='',remove=null,mismatch=false)=>{
@@ -1227,7 +1227,7 @@ function hsRestoreViewport(snapshot) {
 // Prioritize fields that still need an explicit choice on a selected image.
 // Race and appearance remain available for additional tags afterward.
 function hsFieldPriority(field,captions) {
-  if(['RACE / PHENOTYPE','BEAUTY / APPEARANCE'].includes(field))return 1;
+  if(['RACE / PHENOTYPE','BEAUTY / APPEARANCE','CLOTHING'].includes(field))return 1;
   const complete=captions.every(caption=>{
     if(!caption.fields.includes(field))return false;
     const locked=Array.isArray(caption.locks?.[field]) && caption.locks[field].some(lock=>typeof lock?.text==='string' && lock.text.trim());
@@ -1239,7 +1239,7 @@ function hsFieldPriority(field,captions) {
   return complete?2:0;
 }
 function hsOrderFields(fields,captions) {
-  const extras=['PHOTO HARDWARE','SHOOT TYPE','RACE / PHENOTYPE','BEAUTY / APPEARANCE'];
+  const extras=['PHOTO HARDWARE','SHOOT TYPE','RACE / PHENOTYPE','BEAUTY / APPEARANCE','CLOTHING'];
   const ordered=[...fields.filter(field=>!extras.includes(field)),...extras.filter(field=>fields.includes(field))];
   return ordered.map((field,index)=>({field,index,priority:hsFieldPriority(field,captions)}))
     .sort((a,b)=>a.priority-b.priority || a.index-b.index).map(item=>item.field);
