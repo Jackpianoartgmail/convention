@@ -50,6 +50,24 @@ class LowerAnatomyTests(unittest.TestCase):
             self.assertIn(LINE + ': Two-tone winged outie with darker, engorged outer bulbs',
                           app.trees.compile_all_fields(state)['formatted_text'])
 
+    def test_engorged_and_dark_tiers(self):
+        self.assertEqual(caption('Very dark outer bulbs'), 'Very dark outer bulbs')
+        self.assertEqual(caption('Innie', 'Very engorged outer bulbs', 'Very dark outer bulbs'),
+                         'Innie with very dark, very engorged outer bulbs')
+        with tempfile.TemporaryDirectory() as temp:
+            (Path(temp) / 'a.png').write_bytes(b'x')
+            workspace = app.Workspace()
+            workspace.load_folder(temp)
+            def pick(label):
+                workspace.set_subject_label('beauty', 'lower_anatomy', label, ['a.png'])
+                return sorted(workspace.data['a.png']['state']['beauty_tags']['lower_anatomy'])
+            for label in ('Darker', 'Slightly darker', 'Moderately darker', 'Very dark'):
+                self.assertEqual(pick(label + ' outer bulbs'), [label + ' outer bulbs'])
+            for label in ('Closed', 'Engorged', 'Slightly engorged', 'Parted',
+                          'Moderately engorged', 'Very engorged'):
+                self.assertEqual(pick(label + ' outer bulbs'),
+                                 sorted([label + ' outer bulbs', 'Very dark outer bulbs']))
+
     def test_picking_an_outer_choice_replaces_a_retired_one(self):
         with tempfile.TemporaryDirectory() as temp:
             (Path(temp) / 'a.png').write_bytes(b'x')

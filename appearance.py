@@ -147,8 +147,10 @@ GROUPS = [
      "search_context": "lower anatomy detail vulva labia",
      "note": "Optional. Inner labia and outer bulbs are described separately; pick one of each.",
      "options": ["Innie", "Peeking outie", "Winged outie", "Draped outie", "Knotted outie",
-                 "Closed outer bulbs", "Parted outer bulbs", "Engorged outer bulbs", "Flat outer bulbs",
-                 "Darker outer bulbs", "Two-tone"],
+                 "Closed outer bulbs", "Parted outer bulbs", "Engorged outer bulbs",
+                 "Slightly engorged outer bulbs", "Moderately engorged outer bulbs", "Very engorged outer bulbs",
+                 "Flat outer bulbs", "Darker outer bulbs", "Slightly darker outer bulbs",
+                 "Moderately darker outer bulbs", "Very dark outer bulbs", "Two-tone"],
      # Retired choice: kept so images already tagged with it do not lose it.
      "hidden_options": ["Flat outer bulbs"],
      "segmented": [{"title": "Inner labia", "choices": [
@@ -158,15 +160,26 @@ GROUPS = [
          {"title": "Draped", "label": "Draped outie"},
          {"title": "Knotted", "label": "Knotted outie"}]},
          {"title": "Outer bulbs", "conflicts": {
-             "Closed outer bulbs": ["Parted outer bulbs", "Engorged outer bulbs", "Flat outer bulbs"],
-             "Parted outer bulbs": ["Closed outer bulbs", "Engorged outer bulbs", "Flat outer bulbs"],
-             "Engorged outer bulbs": ["Closed outer bulbs", "Parted outer bulbs", "Flat outer bulbs"]},
+             "Closed outer bulbs": ["Parted outer bulbs", "Engorged outer bulbs", "Slightly engorged outer bulbs", "Moderately engorged outer bulbs", "Very engorged outer bulbs", "Flat outer bulbs"],
+             "Parted outer bulbs": ["Closed outer bulbs", "Engorged outer bulbs", "Slightly engorged outer bulbs", "Moderately engorged outer bulbs", "Very engorged outer bulbs", "Flat outer bulbs"]},
           "choices": [
          {"title": "Closed", "label": "Closed outer bulbs"},
-         {"title": "Parted", "label": "Parted outer bulbs"},
-         {"title": "Engorged", "label": "Engorged outer bulbs"}]},
+         {"title": "Parted", "label": "Parted outer bulbs"}]},
+         {"title": "Engorged", "conflicts": {
+             "Engorged outer bulbs": ["Closed outer bulbs", "Parted outer bulbs", "Slightly engorged outer bulbs", "Moderately engorged outer bulbs", "Very engorged outer bulbs", "Flat outer bulbs"],
+             "Slightly engorged outer bulbs": ["Closed outer bulbs", "Parted outer bulbs", "Engorged outer bulbs", "Moderately engorged outer bulbs", "Very engorged outer bulbs", "Flat outer bulbs"],
+             "Moderately engorged outer bulbs": ["Closed outer bulbs", "Parted outer bulbs", "Engorged outer bulbs", "Slightly engorged outer bulbs", "Very engorged outer bulbs", "Flat outer bulbs"],
+             "Very engorged outer bulbs": ["Closed outer bulbs", "Parted outer bulbs", "Engorged outer bulbs", "Slightly engorged outer bulbs", "Moderately engorged outer bulbs", "Flat outer bulbs"]},
+          "choices": [
+         {"title": "Engorged", "label": "Engorged outer bulbs"},
+         {"title": "Slightly", "label": "Slightly engorged outer bulbs"},
+         {"title": "Moderately", "label": "Moderately engorged outer bulbs"},
+         {"title": "Very", "label": "Very engorged outer bulbs"}]},
          {"title": "Darker outer bulbs", "choices": [
-         {"title": "Darker", "label": "Darker outer bulbs"}]},
+         {"title": "Darker", "label": "Darker outer bulbs"},
+         {"title": "Slightly", "label": "Slightly darker outer bulbs"},
+         {"title": "Moderately", "label": "Moderately darker outer bulbs"},
+         {"title": "Very dark", "label": "Very dark outer bulbs"}]},
          {"title": "Contrast", "choices": [
          {"title": "Two-tone", "label": "Two-tone"}]}]},
     {"id": "pubic_hair_amount", "title": "Pubic Hair — Length / Amount", "single": True,
@@ -863,8 +876,10 @@ def makeup_caption(tags):
 
 LOWER_ANATOMY_FORMS = ('Innie', 'Peeking outie', 'Winged outie', 'Draped outie', 'Knotted outie')
 # Darker is listed first so it leads the outer bulb description.
-LOWER_ANATOMY_BULBS = ('Darker outer bulbs', 'Flat outer bulbs', 'Closed outer bulbs',
-                       'Parted outer bulbs', 'Engorged outer bulbs')
+LOWER_ANATOMY_BULBS = ('Darker outer bulbs', 'Slightly darker outer bulbs', 'Moderately darker outer bulbs',
+                       'Very dark outer bulbs', 'Flat outer bulbs', 'Closed outer bulbs', 'Parted outer bulbs',
+                       'Engorged outer bulbs', 'Slightly engorged outer bulbs',
+                       'Moderately engorged outer bulbs', 'Very engorged outer bulbs')
 
 
 def lower_anatomy_caption(labels, wording):
