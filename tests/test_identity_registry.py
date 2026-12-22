@@ -14,15 +14,6 @@ class IdentityRegistryTests(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
-    def test_identity_services_are_lazy_until_explicit_use(self):
-        registry = identity._LazyRegistry()
-        scanner = identity._LazyScanner()
-        self.assertIsNone(registry._instance)
-        self.assertIsNone(scanner._instance)
-        self.assertFalse(scanner.cancel_requested)
-        scanner.cancel()
-        self.assertIsNone(scanner._instance)
-
     def test_new_identity_is_reused_across_datasets_and_named_globally(self):
         one = self.registry.replace_image_faces("/dataset-a", "a.jpg", "hash-a", [[1.0, 0.0]])[0]
         two = self.registry.replace_image_faces("/dataset-b", "b.jpg", "hash-b", [[0.99, 0.01]])[0]
@@ -63,6 +54,16 @@ class IdentityRegistryTests(unittest.TestCase):
         self.assertEqual(gallery[0]["bbox"], [10.0, 20.0, 40.0, 60.0])
         faces = self.registry.occurrences("/dataset", identity_id, ["a.jpg", "b.jpg"])
         self.assertEqual([face["image"] for face in faces], ["a.jpg", "b.jpg"])
+
+    def test_generated_names_are_reserved_case_insensitively_across_identities(self):
+        one = self.registry.replace_image_faces('/dataset', 'one.jpg', 'unique-one', [[1.0, 0.0]])[0]
+        two = self.registry.replace_image_faces('/dataset', 'two.jpg', 'unique-two', [[0.0, 1.0]])[0]
+        self.registry.assign_race_category(one, 'Western European')
+        self.registry.assign_race_category(two, 'Western European')
+        self.assertEqual(self.registry.commit_generated_name(one, 'Western European', 'Amelia Smith'), 'saved')
+        self.assertEqual(self.registry.commit_generated_name(two, 'Western European', 'amelia smith'), 'duplicate')
+        self.assertEqual(self.registry.commit_generated_name(two, 'Western European', 'Zoë Martin'), 'saved')
+        self.assertEqual(self.registry.names([one,two]), {one:'Amelia Smith',two:'Zoë Martin'})
 
     def test_burst_shoots_get_unique_sequential_names_and_keep_their_numbers(self):
         first = self.registry.replace_image_faces("/dataset", "a.jpg", "burst-a", [[1.0, 0.0]])[0]

@@ -46,6 +46,9 @@ class IdentityRegistry:
                 CREATE TABLE IF NOT EXISTS identities (
                     id TEXT PRIMARY KEY,
                     name TEXT NOT NULL DEFAULT '',
+                    race_category TEXT,
+                    name_status TEXT NOT NULL DEFAULT 'unassigned',
+                    name_error TEXT NOT NULL DEFAULT '',
                     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                 );
                 CREATE TABLE IF NOT EXISTS faces (
@@ -71,7 +74,10 @@ class IdentityRegistry:
             columns = {row[1] for row in db.execute('PRAGMA table_info(faces)')}
             if 'bbox' not in columns:
                 db.execute('ALTER TABLE faces ADD COLUMN bbox TEXT')
-
+            identity_columns = {row[1] for row in db.execute('PRAGMA table_info(identities)')}
+            for column, declaration in (('race_category', 'TEXT'), ('name_status', "TEXT NOT NULL DEFAULT 'unassigned'"), ('name_error', "TEXT NOT NULL DEFAULT ''")):
+                if column not in identity_columns:
+                    db.execute(f'ALTER TABLE identities ADD COLUMN {column} {declaration}')
 
     @staticmethod
     def image_hash(path):
@@ -140,7 +146,7 @@ class IdentityRegistry:
             rows = db.execute("SELECT id,name FROM identities WHERE name<>'' AND id<>?", (identity_id,)).fetchall()
             if name and any(saved.casefold() == name.casefold() for _, saved in rows):
                 raise ValueError("That name is already assigned to another identity")
-            cur = db.execute("UPDATE identities SET name=? WHERE id=?", (name,identity_id))
+            cur = db.execute("UPDATE identities SET name=?,name_status=CASE WHEN ?='' THEN 'unassigned' WHEN name_status='burst' THEN 'burst' ELSE 'manual' END,name_error='' WHERE id=?", (name,name,identity_id))
             if not cur.rowcount:
                 raise ValueError("Identity not found")
         return name
@@ -162,8 +168,67 @@ class IdentityRegistry:
                     sequence += 1
                 db.execute("INSERT INTO burst_shoots(identity_id,sequence) VALUES(?,?)", (identity_id,sequence))
             name = f"Burst Shoot {sequence}"
-            db.execute("UPDATE identities SET name=? WHERE id=?", (name,identity_id))
+            db.execute("UPDATE identities SET name=?,race_category=NULL,name_status='burst',name_error='' WHERE id=?", (name,identity_id))
             return {"identity_id":identity_id,"sequence":sequence,"name":name}
+
+    def assign_race_category(self, identity_id, category):
+        if not isinstance(category, str) or not category.strip():
+            raise ValueError("Choose a race category")
+        with self.lock, self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT name_status FROM identities WHERE id=?", (identity_id,)).fetchone()
+            if not row:
+                raise ValueError("Identity not found")
+            if row[0] == 'burst':
+                raise ValueError("Burst shoots cannot also be assigned a race category")
+            db.execute("UPDATE identities SET race_category=?,name_status=CASE WHEN name<>'' THEN name_status ELSE 'queued' END,name_error='' WHERE id=?",
+                       (category, identity_id))
+
+    def identity_naming(self, identity_id):
+        with self.lock, self._connect() as db:
+            row = db.execute("SELECT race_category,name_status,name_error,name FROM identities WHERE id=?", (identity_id,)).fetchone()
+        if not row:
+            raise ValueError("Identity not found")
+        return {'race_category':row[0] or '', 'name_status':row[1], 'name_error':row[2] or '', 'name':row[3] or ''}
+
+    def queue_generated_name(self, identity_id):
+        with self.lock, self._connect() as db:
+            db.execute("UPDATE identities SET name_status='queued',name_error='' WHERE id=? AND race_category IS NOT NULL AND name_status<>'burst' AND (name='' OR name_status IN ('queued','error'))", (identity_id,))
+            return db.execute("SELECT race_category,name_status,name FROM identities WHERE id=?", (identity_id,)).fetchone()
+
+    def set_name_generation_status(self, identity_id, status, error=''):
+        with self.lock, self._connect() as db:
+            db.execute("UPDATE identities SET name_status=?,name_error=? WHERE id=? AND name_status<>'burst'", (status,error[:500],identity_id))
+
+    def commit_generated_name(self, identity_id, category, name):
+        clean = ' '.join(name.split()) if isinstance(name, str) else ''
+        if not clean or len(clean) > 100 or any(ord(c) < 32 or ord(c) == 127 for c in clean):
+            raise ValueError("Generator returned an invalid name")
+        with self.lock, self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT race_category,name_status,name FROM identities WHERE id=?", (identity_id,)).fetchone()
+            if not row or row[0] != category or row[1] == 'burst':
+                return 'stale'
+            if row[2]:
+                return 'already_named'
+            existing = db.execute("SELECT id,name FROM identities WHERE name<>'' AND id<>?", (identity_id,)).fetchall()
+            folded = clean.casefold()
+            if any(saved.casefold() == folded for _, saved in existing):
+                return 'duplicate'
+            db.execute("UPDATE identities SET name=?,name_status='named',name_error='' WHERE id=?", (clean,identity_id))
+            return 'saved'
+
+    def identity_name_jobs(self, identity_ids):
+        ids=list(dict.fromkeys(identity_ids))
+        if not ids:return {}
+        rows=[]
+        with self.lock, self._connect() as db:
+            for start in range(0,len(ids),500):
+                chunk=ids[start:start+500]
+                marks=','.join('?' for _ in chunk)
+                rows.extend(db.execute(f"SELECT id,race_category,name_status,name_error,name FROM identities WHERE id IN ({marks})",chunk).fetchall())
+        return {i:{'race_category':race or '', 'name_status':status, 'name_error':error or '', 'name':name or ''}
+                for i,race,status,error,name in rows}
 
     def image_identities(self, dataset, image_name):
         dataset = str(Path(dataset).resolve())
@@ -180,7 +245,7 @@ class IdentityRegistry:
             return []
         with self.lock, self._connect() as db:
             self._set_active_images(db, names)
-            rows = db.execute("""SELECT f.identity_id,i.name,f.image_name,f.face_index,f.bbox,c.image_count
+            rows = db.execute("""SELECT f.identity_id,i.name,i.race_category,i.name_status,i.name_error,f.image_name,f.face_index,f.bbox,c.image_count
                 FROM faces f JOIN active_identity_images a ON a.name=f.image_name
                 JOIN identities i ON i.id=f.identity_id
                 JOIN (SELECT f2.identity_id,COUNT(DISTINCT f2.image_name) AS image_count FROM faces f2
@@ -189,12 +254,13 @@ class IdentityRegistry:
                 WHERE f.dataset=?
                 ORDER BY f.identity_id,f.image_name,f.face_index""", (dataset,dataset)).fetchall()
         seen, result = set(), []
-        for identity_id, name, image_name, face_index, bbox, image_count in rows:
+        for identity_id, name, race_category, name_status, name_error, image_name, face_index, bbox, image_count in rows:
             if identity_id in seen:
                 continue
             seen.add(identity_id)
             result.append({'id':identity_id,'name':name or '', 'display':name or identity_id,
-                           'image':image_name,'face_index':face_index,
+                           'image':image_name,'face_index':face_index,'race_category':race_category or '',
+                           'name_status':name_status,'name_error':name_error or '',
                            'bbox':json.loads(bbox) if bbox else None,'image_count':image_count,
                            'recurring':image_count >= 2})
         return result
@@ -376,52 +442,6 @@ class InsightFaceScanner:
                     stream.close()
 
 
-class _LazyRegistry:
-    """Do not open or migrate the identity database during normal app startup."""
-    def __init__(self):
-        self._instance = None
-        self._lock = threading.Lock()
-
-    def __getattr__(self, name):
-        if self._instance is None:
-            with self._lock:
-                if self._instance is None:
-                    self._instance = IdentityRegistry(os.environ.get("CONVENTION_IDENTITY_DB"))
-        return getattr(self._instance, name)
-
-
-class _LazyScanner:
-    """Create the scanner only after an explicit scan request."""
-    def __init__(self):
-        self._instance = None
-        self._lock = threading.Lock()
-
-    def _get(self):
-        if self._instance is None:
-            with self._lock:
-                if self._instance is None:
-                    self._instance = InsightFaceScanner()
-        return self._instance
-
-    @property
-    def cancel_requested(self):
-        return self._instance.cancel_requested if self._instance is not None else False
-
-    def start(self):
-        return self._get().start()
-
-    def embeddings(self, image_path):
-        return self._get().embeddings(image_path)
-
-    def cancel(self):
-        if self._instance is not None:
-            self._instance.cancel()
-
-    def close(self):
-        if self._instance is not None:
-            self._instance.close()
-
-
-REGISTRY = _LazyRegistry()
-SCANNER = _LazyScanner()
+REGISTRY = IdentityRegistry(os.environ.get("CONVENTION_IDENTITY_DB"))
+SCANNER = InsightFaceScanner()
 atexit.register(SCANNER.close)
