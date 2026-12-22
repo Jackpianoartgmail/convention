@@ -16,8 +16,8 @@ class BeautyWordingTests(unittest.TestCase):
         }
         with patch.object(appearance, "custom_wording", return_value=wording):
             fields = dict(appearance.caption_fields(state))
-        self.assertIn("Lightly oiled shoulders", fields["RACE / PHENOTYPE"])
-        self.assertNotIn("Lightly oiled skin", fields["RACE / PHENOTYPE"])
+        self.assertIn("Lightly oiled shoulders", fields["BEAUTY / APPEARANCE"])
+        self.assertNotIn("Lightly oiled skin", fields["BEAUTY / APPEARANCE"])
 
     def test_caption_uses_z_magnitude_for_beauty(self):
         wording = {"skin_details": {"Lightly oiled skin": "Z oiled Y"}}
@@ -28,7 +28,21 @@ class BeautyWordingTests(unittest.TestCase):
         }
         with patch.object(appearance, "custom_wording", return_value=wording):
             fields = dict(appearance.caption_fields(state))
-        self.assertIn("Heavily oiled shoulders", fields["RACE / PHENOTYPE"])
+        self.assertIn("Heavily oiled shoulders", fields["BEAUTY / APPEARANCE"])
+
+    def test_tattoos_and_skin_surface_traits_are_beauty_not_phenotype(self):
+        fields = dict(appearance.caption_fields({
+            "subject_race": "Western European",
+            "beauty_tags": {
+                "skin_tone": ["Fair skin"],
+                "skin_details": ["Tattooed", "Oiled skin"],
+            },
+        }))
+        self.assertIn("fair skin", fields["RACE / PHENOTYPE"])
+        self.assertNotIn("tattooed", fields["RACE / PHENOTYPE"].lower())
+        self.assertNotIn("oiled", fields["RACE / PHENOTYPE"].lower())
+        self.assertIn("tattooed skin", fields["BEAUTY / APPEARANCE"].lower())
+        self.assertIn("oiled skin", fields["BEAUTY / APPEARANCE"].lower())
 
     def test_caption_substitutes_beauty_magnitude_z(self):
         wording = {"frame": {"Lanky": "Z Lanky"}}
@@ -49,13 +63,13 @@ class BeautyWordingTests(unittest.TestCase):
         }
         with patch.object(appearance, "custom_wording", return_value=wording):
             fields = dict(appearance.caption_fields(state))
-        self.assertIn("Heavily oiled shoulders", fields["RACE / PHENOTYPE"])
+        self.assertIn("Heavily oiled shoulders", fields["BEAUTY / APPEARANCE"])
 
     def test_caption_keeps_original_when_no_custom_wording_exists(self):
         state = {"beauty_tags": {"skin_details": ["Lightly oiled skin"]}}
         with patch.object(appearance, "custom_wording", return_value={}):
             fields = dict(appearance.caption_fields(state))
-        self.assertIn("Lightly oiled skin", fields["RACE / PHENOTYPE"])
+        self.assertIn("Lightly oiled skin", fields["BEAUTY / APPEARANCE"])
 
     def test_full_option_editor_persists_y_choices(self):
         with tempfile.TemporaryDirectory() as directory:

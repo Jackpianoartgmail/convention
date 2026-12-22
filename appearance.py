@@ -750,19 +750,10 @@ def caption_fields(state):
     details = details if isinstance(details, list) else []
     undertones = labels.get('skin_undertone', [])
     undertones = undertones if isinstance(undertones, list) else []
-    skin_text = skin_description(tones, details, bool(race), undertones)
+    # Skin tone and undertone belong to phenotype; surface traits such as tattoos
+    # and oil belong to Beauty / Appearance, even though they're stored together.
+    skin_text = skin_description(tones, [], bool(race), undertones)
     wording = custom_wording()
-    y_values = state.get("beauty_y", {}) if isinstance(state.get("beauty_y"), dict) else {}
-    for original, replacement in wording.get("skin_details", {}).items():
-        canonical = SKIN_DETAIL_CAPTIONS.get(original)
-        if not canonical or original not in details or not skin_text or canonical not in skin_text: continue
-        group_y = y_values.get("skin_details", {})
-        y = group_y.get(original, "") if isinstance(group_y, dict) else ""
-        z_values = state.get("beauty_z", {}) if isinstance(state.get("beauty_z"), dict) else {}
-        group_z = z_values.get("skin_details", {})
-        z = group_z.get(original, "") if isinstance(group_z, dict) else ""
-        rendered = re.sub(r"(?<![A-Za-z0-9])[YZ](?![A-Za-z0-9])", lambda m: y.strip() if m.group(0) == "Y" else z.strip(), replacement)
-        skin_text = skin_text.replace(canonical, rendered.lower())
     if race and skin_text:
         image_race = race + ' with ' + skin_text
     elif race:
@@ -798,6 +789,25 @@ def caption_fields(state):
             continue
         if group['id'] in ('pubic_hair_shape', 'pubic_hair_distribution', 'skin_tone', 'skin_undertone'):
             continue
+        if group['id'] == 'skin_details':
+            chosen = labels.get('skin_details', [])
+            if not isinstance(chosen, list): continue
+            y_values = state.get("beauty_y", {}) if isinstance(state.get("beauty_y"), dict) else {}
+            z_values = state.get("beauty_z", {}) if isinstance(state.get("beauty_z"), dict) else {}
+            for value in group['options']:
+                if value not in chosen: continue
+                caption = wording.get('skin_details', {}).get(value)
+                if caption:
+                    group_y = y_values.get('skin_details', {})
+                    group_z = z_values.get('skin_details', {})
+                    y = group_y.get(value, '') if isinstance(group_y, dict) else ''
+                    z = group_z.get(value, '') if isinstance(group_z, dict) else ''
+                    caption = re.sub(r"(?<![A-Za-z0-9])[YZ](?![A-Za-z0-9])", lambda m: y.strip() if m.group(0) == 'Y' else z.strip(), caption)
+                else:
+                    caption = SKIN_DETAIL_CAPTIONS.get(value, value)
+                if not selected: caption = caption[:1].upper() + caption[1:]
+                if caption not in selected: selected.append(caption)
+            continue
         values = labels.get(group['id'], [])
         if not isinstance(values, list): continue
         if group['id'] == 'hair_style':
@@ -820,7 +830,7 @@ def caption_fields(state):
     y_values = state.get("beauty_y", {}) if isinstance(state.get("beauty_y"), dict) else {}
     for group_id, overrides in wording.items():
         for original, replacement in overrides.items():
-            if original not in selected: continue
+            if group_id == 'skin_details' or original not in selected: continue
             group_y = y_values.get(group_id, {})
             y = group_y.get(original, "") if isinstance(group_y, dict) else ""
             z_values = state.get("beauty_z", {}) if isinstance(state.get("beauty_z"), dict) else {}
