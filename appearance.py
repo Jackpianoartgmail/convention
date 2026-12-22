@@ -301,6 +301,37 @@ def _pokies_plate(garment):
 
 
 _CLOTHING_PLATES += [_pokies_plate(garment) for garment in POKIES_GARMENTS]
+
+# How underwear and bottoms sit. "Riding up" is reserved for skirts and dresses.
+UNDERWEAR = ("Panties", "Thong", "G-string", "Bikini bottoms")
+THICK_BOTTOMS = ("Pants", "Jeans", "Leggings", "Shorts", "Tights", "Swimsuit", "Bodysuit")
+FRONT_FITS = {"Wedged": UNDERWEAR, "Cameltoe": THICK_BOTTOMS, "Deep cameltoe": THICK_BOTTOMS}
+REAR_FITS = {"Wedgie": UNDERWEAR, "Buried": UNDERWEAR}
+FIT_SENTENCES = {"Cameltoe": "{} with a cameltoe", "Deep cameltoe": "{} with a deep cameltoe",
+                 "Wedgie": "{} with a wedgie", "Buried": "{} buried between bare cheeks"}
+
+
+def _fit_label(fit, garment):
+    return f"{fit} ({garment if garment == 'G-string' else garment.lower()})"
+
+
+FRONT_FIT_LABELS = [_fit_label(fit, item) for fit, items in FRONT_FITS.items() for item in items]
+# Wedged wording depends on the outer bulb tags, so it is composed per image.
+FIT_CAPTIONS = {_fit_label(fit, item): FIT_SENTENCES[fit].format(item)
+                for fits in (FRONT_FITS, REAR_FITS) for fit, items in fits.items()
+                if fit in FIT_SENTENCES for item in items}
+
+
+def _fit_plate(fit, items, position):
+    # One front fit and one rear fit at a time; front and rear can be combined.
+    labels = [_fit_label(f, item) for f, group_items in position.items() for item in group_items]
+    return {"title": fit,
+            "conflicts": {_fit_label(fit, item): [l for l in labels if l != _fit_label(fit, item)] for item in items},
+            "choices": [{"title": item, "label": _fit_label(fit, item)} for item in items]}
+
+
+_CLOTHING_PLATES += [_fit_plate(fit, items, position)
+                     for position in (FRONT_FITS, REAR_FITS) for fit, items in position.items()]
 GROUPS.append({"id": "clothing", "title": "Clothing",
                "options": ["Bust-hugging top"] + [c["label"] for p in _CLOTHING_PLATES for c in p["choices"]],
                "segmented": _CLOTHING_PLATES})
@@ -921,6 +952,22 @@ LOWER_ANATOMY_BULBS = ('Darker outer bulbs', 'Slightly darker outer bulbs', 'Mod
                        'Moderately engorged outer bulbs', 'Very engorged outer bulbs')
 
 
+def _front_fit(labels):
+    worn = labels.get('clothing', [])
+    return isinstance(worn, list) and any(label in worn for label in FRONT_FIT_LABELS)
+
+
+def wedged_captions(labels, wording):
+    """Fold the outer bulb and darkness tags into each wedged sentence."""
+    chosen = labels.get('lower_anatomy', [])
+    chosen = chosen if isinstance(chosen, list) else []
+    bulbs = lower_anatomy_caption(
+        {'lower_anatomy': [value for value in chosen if value in LOWER_ANATOMY_BULBS]}, wording)
+    bulbs = bulbs[:1].lower() + bulbs[1:]
+    ending = f'wedged between {bulbs}' if bulbs else 'wedged, bare on either side'
+    return {_fit_label('Wedged', item): f'{item} {ending}' for item in UNDERWEAR}
+
+
 def lower_anatomy_caption(labels, wording):
     """Describe inner labia, then outer bulbs, never letting their adjectives mix."""
     chosen = labels.get('lower_anatomy', [])
@@ -1060,7 +1107,8 @@ def caption_fields(state):
     group_race, group_skin = group_race_caption(state)
     group_appearance, group_skin_details, group_clothing = group_appearance_caption(state)
     worn = labels.get('clothing')
-    clothing = [wording.get('clothing', {}).get(value, CLOTHING_CAPTIONS.get(value, value))
+    built_in = {**CLOTHING_CAPTIONS, **FIT_CAPTIONS, **wedged_captions(labels, wording)}
+    clothing = [wording.get('clothing', {}).get(value, built_in.get(value, value))
                 for value in BY_ID['clothing']['options']
                 if isinstance(worn, list) and value in worn]
     clothing[1:] = [item[:1].lower() + item[1:] for item in clothing[1:]]
@@ -1071,7 +1119,8 @@ def caption_fields(state):
         race_parts[i] = race_parts[i][0].lower() + race_parts[i][1:]
     return [('RACE / PHENOTYPE', ', '.join(race_parts) or None),
             ('BEAUTY / APPEARANCE', ', '.join(selected) or None),
-            ('LOWER ANATOMY DETAIL', lower_anatomy_caption(labels, wording) or None),
+            # A front fit means the anatomy is covered, so its own line is withheld.
+            ('LOWER ANATOMY DETAIL', None if _front_fit(labels) else lower_anatomy_caption(labels, wording) or None),
             ('CLOTHING', ', '.join(clothing) or None)]
 
 # Group Race & Skin annotations are independent of the original image-wide
