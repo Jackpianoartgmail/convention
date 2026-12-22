@@ -12823,16 +12823,22 @@ async function openIdentityDetail(entry) {
 }
 document.getElementById('identity-detail-back').addEventListener('click',showIdentityGallery);
 document.getElementById('identity-name-save').addEventListener('click',async()=>{
-  if(!identityDetail || !identityDetailFaces.length) return;
-  const button=document.getElementById('identity-name-save'); button.disabled=true;
+  if(!identityDetail) { document.getElementById('identity-page-status').textContent='Select an identity before saving a name.'; return; }
+  if(!identityDetailFaces.length) { document.getElementById('identity-page-status').textContent='Identity images have not loaded yet; wait for them to finish loading, then try again.'; return; }
+  const button=document.getElementById('identity-name-save'), status=document.getElementById('identity-page-status');
+  const name=document.getElementById('identity-name-input').value.trim();
+  button.disabled=true; button.textContent='Saving…'; status.textContent='Saving name…';
   try {
-    const result=await api('/api/identity_name',{image:identityDetailFaces[0].image,identity_id:identityDetail.id,name:document.getElementById('identity-name-input').value});
-    syncState(result); document.getElementById('identity-page-status').textContent='Name saved across this identity’s records.';
+    const result=await api('/api/identity_name',{image:identityDetailFaces[0].image,identity_id:identityDetail.id,name});
+    syncState(result);
     await loadIdentityGallery();
-    const updated=identityCatalog.find(x=>x.id===identityDetail.id) || identityDetail;
-    await openIdentityDetail(updated);
-  } catch(err) { document.getElementById('identity-page-status').textContent=`Could not save name: ${err.message || String(err)}`; }
-  finally { button.disabled=false; }
+    const updated=identityCatalog.find(x=>x.id===identityDetail.id) || {...identityDetail,name,display:name || identityDetail.id};
+    identityDetail=updated;
+    document.getElementById('identity-detail-title').textContent=name || updated.id;
+    document.getElementById('identity-name-input').value=name;
+    status.textContent=`Saved “${name || 'unnamed identity'}” successfully. The name is applied to ${identityDetailFaces.length} image${identityDetailFaces.length===1?'':'s'} in this dataset.`;
+  } catch(err) { status.textContent=`Name was not saved: ${err.message || String(err)}`; }
+  finally { button.disabled=false; button.textContent='Save name'; }
 });
 document.getElementById('identity-scan-btn').addEventListener('click', async () => {
   const button=document.getElementById('identity-scan-btn'), status=document.getElementById('identity-page-status');
