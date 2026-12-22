@@ -4,6 +4,7 @@ Only updates that build on the installed version are applied, local edits are
 never thrown away, and a version that cannot start is rolled back.
 """
 import os
+import re
 import subprocess
 import sys
 import time
@@ -51,6 +52,20 @@ def _builds_on(directory, older, newer):
     return _git(directory, "merge-base", "--is-ancestor", older, newer)[0]
 
 
+def sources(directory):
+    """Every place an update might be: the project's GitHub page and each remote.
+
+    The standalone updater can be pointed at any of these, and a copy's "origin"
+    is not necessarily where new work is published.
+    """
+    found = {}
+    remotes = [_git(directory, "remote", "get-url", name)[1] for name in _git(directory, "remote")[1].split()]
+    for url in [REPOSITORY, *remotes]:
+        if url:
+            found.setdefault(url.rstrip("/").removesuffix(".git").lower(), url)
+    return list(found.values())
+
+
 def update(directory=HERE, check=starts):
     """Move to the newest safe version, note the outcome in a log and describe it."""
     before = _git(directory, "rev-parse", "--short", "HEAD")[1]
@@ -69,17 +84,24 @@ def _update(directory, check):
     ok, old = _git(directory, "rev-parse", "--verify", "HEAD")
     if not ok:
         return {"status": "unavailable", "message": "Not updated: this folder is not a Git copy."}
-    remotes = _git(directory, "remote")[1].split()
-    source = ("origin" if "origin" in remotes else remotes[0]) if remotes else REPOSITORY
-    for attempt in range(2):  # A single dropped connection should not skip the update.
-        ok, error = _git(directory, "fetch", "--prune", source, "+refs/heads/*:refs/update-source/*", timeout=60)
+    reached, errors, tips = [], {}, []
+    for number, source in enumerate(sources(directory)):
+        space = f"refs/reboot-source/{number}/"
+        for attempt in range(2):  # A single dropped connection should not skip the update.
+            ok, error = _git(directory, "fetch", "--prune", source, f"+refs/heads/*:{space}*", timeout=60)
+            if ok:
+                break
+            time.sleep(2 if attempt == 0 else 0)
         if ok:
-            break
-        time.sleep(2 if attempt == 0 else 0)
-    if not ok:
-        return {"status": "failed", "message": "Not updated: GitHub could not be reached. " + error[-200:]}
+            reached.append(source)
+        else:
+            errors[source] = error
+    if not reached:
+        return {"status": "failed", "message": "Not updated: GitHub could not be reached. "
+                + next(iter(errors.values()))[-200:]}
     ok, listing = _git(directory, "for-each-ref", "--sort=-committerdate",
-                       "--format=%(committerdate:unix) %(objectname) %(refname)", "refs/update-source")
+                       "--format=%(committerdate:unix) %(objectname) %(refname)",
+                       *[f"refs/reboot-source/{n}" for n, source in enumerate(sources(directory)) if source in reached])
     tips = [line.split(" ", 2) for line in listing.splitlines()] if ok else []
     target = next((revision for _, revision, _ in tips
                    if revision != old and _builds_on(directory, old, revision)), None)
@@ -87,10 +109,13 @@ def _update(directory, check):
         current = int(_git(directory, "show", "-s", "--format=%ct", old)[1] or 0)
         for when, revision, ref in tips:
             if int(when) > current and not _builds_on(directory, revision, old):
-                branch = ref.removeprefix("refs/update-source/")
+                branch = ref.split("/", 3)[-1]
                 return {"status": "failed", "message":
                         f"Not installed: the newer change on {branch} does not build on your version."}
-        return {"status": "current", "message": "Already up to date."}
+        if REPOSITORY in errors:
+            return {"status": "failed", "message": "Not updated: GitHub could not be reached. " + errors[REPOSITORY][-200:]}
+        checked = ", ".join(re.sub(r"//[^/@]*@", "//", source) for source in reached)
+        return {"status": "current", "message": f"Already up to date. Checked {checked}"}
     ok, error = _git(directory, "merge", "--ff-only", "--quiet", target)
     if not ok:
         return {"status": "failed", "message": "Not updated: files changed on this PC are in the way. " + error[:300]}

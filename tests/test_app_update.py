@@ -25,6 +25,10 @@ class UpdateOnRebootTests(unittest.TestCase):
         git(self.remote, 'init', '-q', '-b', 'main')
         self.publish('one')
         git(root, 'clone', '-q', str(self.remote), str(self.mine))
+        # Stand in for the GitHub page so tests never touch the network.
+        patcher = mock.patch.object(app_update, 'REPOSITORY', str(self.remote))
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def publish(self, text, name='app.py'):
         (self.remote / name).write_text(text)
@@ -61,6 +65,14 @@ class UpdateOnRebootTests(unittest.TestCase):
                        env={**__import__('os').environ, 'GIT_COMMITTER_DATE': '2090-01-01T00:00:00Z'})
         result = app_update.update(self.mine, lambda directory: True)
         self.assertIn('other', result['message'])
+        self.assertEqual(self.installed(), 'two')
+
+    def test_finds_updates_even_when_origin_is_somewhere_stale(self):
+        stale = self.remote.parent / 'stale'
+        git(self.remote.parent, 'clone', '-q', str(self.remote), str(stale))
+        git(self.mine, 'remote', 'set-url', 'origin', str(stale))
+        self.publish('two')
+        self.assertEqual(self.run_update(), 'updated')
         self.assertEqual(self.installed(), 'two')
 
     def test_each_reboot_is_logged(self):
