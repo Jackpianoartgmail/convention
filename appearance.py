@@ -140,14 +140,12 @@ GROUPS = [
                       "Peach-shaped ass": "Tapers at the waist, full at the bottom.",
                       "Square ass": "Straight vertical sides and a boxy contour.",
                       "Saggy ass": "Low-hanging fold over the hamstrings."},
+     # Size belongs to Glutes — Size; these stay only so tagged images keep them.
+     "hidden_options": ["Small round ass", "Big round ass"],
      "segmented": [{"title": "Bubble butt", "choices": [
          {"title": "Bubble", "label": "Bubble butt"},
          {"title": "Soft", "label": "Soft bubble butt"},
-         {"title": "Hard", "label": "Hard bubble butt"}]},
-         {"title": "Round ass", "choices": [
-         {"title": "Round", "label": "Round ass"},
-         {"title": "Small", "label": "Small round ass"},
-         {"title": "Big", "label": "Big round ass"}]}]},
+         {"title": "Hard", "label": "Hard bubble butt"}]}]},
     {"id": "glute_modifiers", "title": "Glutes — Modifiers", "checkbox": True,
      "note": "For visible glutes; contour and projection tags do not specify camera angle.",
      "options": ["Perky ass", "Fake ass", "Rounded glute contour", "Full glute contour", "Flat glute contour", "Pronounced glute projection"],
