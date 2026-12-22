@@ -61,6 +61,20 @@ class IdentityRaceTagTests(unittest.TestCase):
         self.assign(self.first)
         self.assertEqual(self.race('a.png'), self.first)
 
+    def test_a_one_off_background_face_does_not_block_the_tag(self):
+        (stray,) = self.registry.replace_image_faces(self.folder, 'stray', 'stray', [[0.0, 1.0]])
+        self.workspace.data['a.png']['identity_ids'].append(stray)
+        self.assign(self.first)
+        self.assertEqual(self.race('a.png'), self.first)
+
+    def test_a_second_recurring_person_leaves_the_image_untagged(self):
+        for name in ('c', 'd'):
+            (other,) = self.registry.replace_image_faces(self.folder, name, name, [[0.0, 1.0]])
+        self.workspace.data['a.png']['identity_ids'].append(other)
+        self.assign(self.first)
+        self.assertIsNone(self.race('a.png'))
+        self.assertEqual(self.race('b.png'), self.first)
+
     def test_burst_shoot_takes_the_automatic_tag_back(self):
         self.assign(self.first)
         self.workspace.mark_identity_burst_shoot('a.png', self.who)

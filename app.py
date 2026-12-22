@@ -3339,14 +3339,19 @@ class Workspace:
         removed and a race chosen by hand is never replaced.
         """
         people = identity.REGISTRY.identity_name_jobs(ids)
+        recurring = identity.REGISTRY.globally_recurring_ids()
         for rec in self.data.values():
             state = rec['state']
-            found = set(rec.get('identity_ids', []))
-            if state.get('group_mode') or len(found) != 1:
+            if state.get('group_mode'):
                 continue
-            person = people.get(found.pop())
-            if not person:
+            # A face seen only once (poster, reflection, passer-by) does not make
+            # the image ambiguous; a second assigned or recurring person does.
+            found = [people[i] for i in dict.fromkeys(rec.get('identity_ids', []))
+                     if i in people and (i in recurring or people[i]['race_category']
+                                         or people[i]['name_status'] == 'burst')]
+            if not found or len({(p['race_category'], p['name_status'] == 'burst') for p in found}) != 1:
                 continue
+            person = found[0]
             race, applied, current = person['race_category'], state.get('identity_race'), state.get('subject_race')
             if person['name_status'] == 'burst':
                 # Burst Shoot replaces the race assignment, so take back our own tag.
@@ -7787,8 +7792,8 @@ INDEX_HTML = r"""<!DOCTYPE html>
   .identity-subtabs { display:flex; gap:6px; margin-bottom:10px; }
   .identity-subtabs button { padding:6px 14px; border:1px solid #556276; border-radius:999px; background:#202a39; color:var(--text); cursor:pointer; }
   .identity-subtabs button[aria-pressed="true"] { background:#6338a5; border-color:#b69cff; font-weight:700; }
-  .identity-gallery-layout.assigned { grid-template-columns:minmax(0,1fr); }
-  .identity-gallery-layout.assigned .identity-race-sidebar { display:none; }
+  .identity-gallery-layout.grouped { grid-template-columns:minmax(0,1fr); }
+  .identity-gallery-layout.grouped .identity-race-sidebar, .identity-gallery-layout.assigned .identity-sorting-plate { display:none; }
   .identity-tools { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
   .identity-tools .identity-subtabs { margin:0; }
   .identity-review { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px; padding:9px 12px; border:1px solid #e0a84a; border-radius:8px; background:#33270f; }
@@ -13313,8 +13318,9 @@ function renderIdentityCards() {
     button.textContent=`${label} · ${total}`;
     button.setAttribute('aria-pressed',String(identityTab===tab));
   }
-  // Plates are only needed while there is something left to sort.
-  document.querySelector('.identity-gallery-layout').classList.toggle('assigned',identityTab!=='unassigned');
+  const layout=document.querySelector('.identity-gallery-layout');
+  layout.classList.toggle('assigned',identityTab==='assigned');
+  layout.classList.toggle('grouped',identityTab==='group');
   hideIdentityHover(); cards.replaceChildren(); cards.style.height='';
   if(identityTab==='group') identityGroups.forEach((group,index)=>cards.appendChild(identityGroupTile(group,index+1)));
   else for(const entry of people[identityTab]) cards.appendChild(identityCard(entry));
@@ -13349,6 +13355,7 @@ function buildIdentityRacePlates() {
   };
   addPlate('Burst Shoot',assignIdentityBurstShoot);
   addPlate('Group',assignIdentityGroup);
+  for(const plate of sidebar.querySelectorAll('button')) plate.classList.add('identity-sorting-plate');
   for(const race of state.appearanceSchema?.races || []) addPlate(race,entry=>assignIdentityRace(entry,race));
 }
 async function assignIdentityGroup(entry) {
@@ -13373,7 +13380,7 @@ async function assignIdentityRace(entry,race) {
   try {
     await api('/api/identity_assign_race',{image:entry.image,identity_id:entry.id,race_category:race});
     identityTagsChanged=true;
-    status.textContent=`${race} assigned. A unique female first-and-last name is being generated.`;
+    status.textContent=entry.name ? `${entry.name} is now ${race}.` : `${race} assigned. A unique female first-and-last name is being generated.`;
     await loadIdentityGallery();
   } catch(err) { status.textContent=`Could not assign race or generate name: ${err.message || String(err)}`; }
 }
