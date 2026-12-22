@@ -3332,6 +3332,28 @@ class Workspace:
                 if identity_id in recurring or names.get(identity_id))
         self._apply_identity_races_unlocked(ids)
 
+    def _identity_race_note_unlocked(self, rec):
+        """Say why an image with an identity has no race, or '' when nothing is wrong."""
+        state, ids = rec['state'], list(dict.fromkeys(rec.get('identity_ids', [])))
+        if not ids or state.get('subject_race'):
+            return ''
+        people = identity.REGISTRY.identity_name_jobs(ids)
+        recurring = identity.REGISTRY.globally_recurring_ids()
+        shown = [(people[i]['name'] or i, people[i]['race_category']) for i in ids
+                 if i in people and (i in recurring or people[i]['name'] or people[i]['race_category'])]
+        if not shown:
+            return ''
+        listed = ', '.join(f"{name} ({race or 'no race saved'})" for name, race in shown)
+        if state.get('group_mode'):
+            return f'No race line: this is a Group image, so race is set per model. Here: {listed}.'
+        if not any(race for _, race in shown):
+            return f'No race line: {listed}. Drop this person onto a race plate in Recurring identities.'
+        if len({race for _, race in shown}) > 1:
+            return f'No race line: more than one person was recognised here: {listed}.'
+        if state.get('identity_race') == shown[0][1]:
+            return f'No race line: the tag was removed from this image by hand. Saved: {listed}.'
+        return f'No race line although one is saved: {listed}. Please report this.'
+
     def _apply_identity_races_unlocked(self, ids):
         """Tag each single-person image with the race its identity was dropped on.
 
@@ -5235,7 +5257,11 @@ class Workspace:
             rec = self.data.get(image)
             if not rec:
                 raise ValueError("Image not found")
-            return {"formatted_text": trees.compile_all_fields(_caption_state(rec))["formatted_text"],
+            if rec.get('identity_ids'):
+                # Catch up on assignments made since the folder was opened (or undone).
+                self._apply_identity_races_unlocked(rec['identity_ids'])
+            return {"race_note": self._identity_race_note_unlocked(rec),
+                    "formatted_text": trees.compile_all_fields(_caption_state(rec))["formatted_text"],
                     "choices": {**{tab: ([] if tab == "pose" and rec["state"].get("group_mode") else _choice_path(rec, tab)) for tab in ("camera", "pose")},
                                 "production": [copy.deepcopy(rec.get("choices", {}).get("production", {})[key])
                                                for key in production.ORDER if key in rec.get("choices", {}).get("production", {})]},
@@ -12441,6 +12467,10 @@ async function updateInspector() {
   preview.className = "caption-preview";
   renderFormattedCaption(preview, res.formatted_text);
   fragment.appendChild(preview);
+  if (res.race_note) {
+    const note = document.createElement("div"); note.className = "race-filter-warning"; note.textContent = res.race_note;
+    fragment.appendChild(note);
+  }
   const statusDetails = document.createElement("details"); statusDetails.className = "inspector-collapsible";
   const statusSummary = document.createElement("summary"); statusSummary.textContent = "Workflow status"; statusDetails.appendChild(statusSummary);
   const statusContent = document.createElement("div"); statusContent.className = "inspector-collapsible-content"; statusDetails.appendChild(statusContent);

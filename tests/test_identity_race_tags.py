@@ -75,6 +75,16 @@ class IdentityRaceTagTests(unittest.TestCase):
         self.assertIsNone(self.race('a.png'))
         self.assertEqual(self.race('b.png'), self.first)
 
+    def test_preview_says_why_a_race_is_missing(self):
+        choices = lambda: self.workspace.get_image_choices('a.png')
+        self.assertIn('no race saved', choices()['race_note'])
+        self.registry.assign_race_category(self.who, self.first)
+        result = choices()
+        self.assertEqual(result['race_note'], '')
+        self.assertIn('RACE / PHENOTYPE: ' + self.first, result['formatted_text'])
+        self.workspace.set_subject_label('race', 'race', self.first, ['a.png'], remove=True)
+        self.assertIn('removed', choices()['race_note'])
+
     def test_burst_shoot_takes_the_automatic_tag_back(self):
         self.assign(self.first)
         self.workspace.mark_identity_burst_shoot('a.png', self.who)
