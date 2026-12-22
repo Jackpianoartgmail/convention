@@ -3388,13 +3388,16 @@ class Workspace:
 
     def identity_data(self, image):
         with self.lock:
-            if not self.folder or image not in self.data:
-                raise ValueError('Image not found')
-            ids = self.data[image].get('identity_ids', [])
-            names = identity.REGISTRY.names(ids)
-            recurring = identity.REGISTRY.recurring_ids(self.folder, self.images)
-            return [{'id': i, 'name': names.get(i) or '', 'display': names.get(i) or i,
-                     'recurring': i in recurring} for i in ids]
+            return self._identity_data_unlocked(image)
+
+    def _identity_data_unlocked(self, image):
+        if not self.folder or image not in self.data:
+            raise ValueError('Image not found')
+        ids = self.data[image].get('identity_ids', [])
+        names = identity.REGISTRY.names(ids)
+        recurring = identity.REGISTRY.recurring_ids(self.folder, self.images)
+        return [{'id': i, 'name': names.get(i) or '', 'display': names.get(i) or i,
+                 'recurring': i in recurring} for i in ids]
 
     def identity_gallery(self):
         with self.lock:
@@ -4999,7 +5002,7 @@ class Workspace:
                                 "production": [copy.deepcopy(rec.get("choices", {}).get("production", {})[key])
                                                for key in production.ORDER if key in rec.get("choices", {}).get("production", {})]},
                     "review_pending": [tab for tab in rec.get("reviews", {}) if tab != "pose" or not rec["state"].get("group_mode")],
-                    "identities": self.identity_data(image)}
+                    "identities": self._identity_data_unlocked(image)}
 
     @staticmethod
     def _lexical_cache_key(revision, path, digest, group_mode, locks, model_version):
@@ -13338,18 +13341,23 @@ def main():
         server.serve_forever()
     finally:
         if server.reboot_requested:
-            # A client may still be waiting on an expensive summary or inference
-            # request. Never let ThreadingHTTPServer.join those handlers forever;
-            # the process is being replaced immediately after this cleanup.
-            server.block_on_close = False
-            print('Reboot: HTTP listener stopped; releasing request handlers', flush=True)
-        server.server_close()
+            # server_close() joins every request thread, so one stuck handler
+            # would block the reboot forever (changing block_on_close this late
+            # has no effect). Close only the listening socket; exec replaces
+            # the remaining threads.
+            print('Reboot: HTTP listener stopped', flush=True)
+            server.socket.close()
+        else:
+            server.server_close()
         SUGGESTER.close()
         if server.reboot_requested:
             print('Reboot: worker shutdown complete', flush=True)
     if server.reboot_requested:
-        with WORKSPACE.lock:
-            folder = str(WORKSPACE.folder) if WORKSPACE.folder else ""
+        identity.SCANNER.close()  # atexit handlers do not run across exec.
+        # Let an in-progress save finish, but never hang on a stuck request.
+        if not WORKSPACE.lock.acquire(timeout=30):
+            print('Reboot: workspace still busy after 30s; restarting anyway', flush=True)
+        folder = str(WORKSPACE.folder) if WORKSPACE.folder else ""
         if folder:
             os.environ[_REBOOT_FOLDER_ENV] = folder
         # Preserve the original interpreter, module/script and command-line
