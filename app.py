@@ -3330,6 +3330,32 @@ class Workspace:
             rec['state']['identity_caption'] = ', '.join(
                 names.get(identity_id) or identity_id for identity_id in dict.fromkeys(rec.get('identity_ids', []))
                 if identity_id in recurring or names.get(identity_id))
+        self._apply_identity_races_unlocked(ids)
+
+    def _apply_identity_races_unlocked(self, ids):
+        """Tag each single-person image with the race its identity was dropped on.
+
+        identity_race remembers what was handled, so a tag the user removes stays
+        removed and a race chosen by hand is never replaced.
+        """
+        people = identity.REGISTRY.identity_name_jobs(ids)
+        for rec in self.data.values():
+            state = rec['state']
+            found = set(rec.get('identity_ids', []))
+            if state.get('group_mode') or len(found) != 1:
+                continue
+            person = people.get(found.pop())
+            if not person:
+                continue
+            race, applied, current = person['race_category'], state.get('identity_race'), state.get('subject_race')
+            if person['name_status'] == 'burst':
+                # Burst Shoot replaces the race assignment, so take back our own tag.
+                if applied:
+                    if current == applied: state.pop('subject_race', None)
+                    state.pop('identity_race', None)
+            elif race in appearance.RACES:
+                if current == race or (not current and applied != race) or (current and current == applied):
+                    state['subject_race'] = state['identity_race'] = race
 
     def scan_identities(self):
         with self.lock:
@@ -3419,6 +3445,12 @@ class Workspace:
             if identity_id not in identity.REGISTRY.globally_recurring_ids():
                 raise ValueError('Only identities appearing in at least two images can be assigned here')
             identity.REGISTRY.assign_race_category(identity_id, race_category)
+            # Dropping onto a plate again restores a tag that was removed earlier.
+            for rec in self.data.values():
+                if identity_id in rec.get('identity_ids', []) and not rec['state'].get('subject_race'):
+                    rec['state'].pop('identity_race', None)
+            self._refresh_identity_captions_unlocked()
+            self._save_unlocked()
             row = identity.REGISTRY.queue_generated_name(identity_id)
             queued = NAME_GENERATION_QUEUE.submit(identity_id) if row and not row[2] else False
             return {'ok':True,'identity_id':identity_id,'race_category':race_category,
@@ -13100,7 +13132,15 @@ function openIdentityLibrary() {
   document.getElementById('identity-page-status').textContent = '';
   loadIdentityGallery();
 }
-function closeIdentityLibrary() { hideIdentityHover(); document.getElementById('identity-library-page').hidden = true; updateInspector(); }
+// Race plates tag images on the server, so the grid is reloaded on the way out.
+let identityTagsChanged = false;
+function closeIdentityLibrary() {
+  hideIdentityHover(); document.getElementById('identity-library-page').hidden = true; updateInspector();
+  if(!identityTagsChanged) return;
+  identityTagsChanged = false;
+  const folder=state.folder, token=imageCacheToken;
+  api('/api/state',{}).then(data=>{ if(state.folder===folder && imageCacheToken===token) syncState(data,{preserveFolderInput:true}); }).catch(()=>{});
+}
 // Back and Escape step one level: identity or group photos, then all identities, then the app.
 function identityBack() {
   if(document.getElementById('identity-detail-view').hidden) closeIdentityLibrary(); else showIdentityGallery();
@@ -13324,6 +13364,7 @@ async function assignIdentityBurstShoot(entry) {
   try {
     const result=await api('/api/identity_burst_shoot',{image:entry.image,identity_id:entry.id});
     await loadIdentityGallery();
+    identityTagsChanged=true;
     status.textContent=`Tagged and named ${result.name}.`;
   } catch(err) { status.textContent=`Could not tag as a Burst Shoot: ${err.message || String(err)}`; }
 }
@@ -13331,6 +13372,7 @@ async function assignIdentityRace(entry,race) {
   const status=document.getElementById('identity-page-status'); status.textContent=`Assigning ${race} and generating a name…`;
   try {
     await api('/api/identity_assign_race',{image:entry.image,identity_id:entry.id,race_category:race});
+    identityTagsChanged=true;
     status.textContent=`${race} assigned. A unique female first-and-last name is being generated.`;
     await loadIdentityGallery();
   } catch(err) { status.textContent=`Could not assign race or generate name: ${err.message || String(err)}`; }
