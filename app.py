@@ -3651,6 +3651,7 @@ class Workspace:
                     appearance.migrate_skin_undertones(data[img]['state'])
                     appearance.migrate_lower_body_labels(data[img]['state'])
                     appearance.migrate_podgy_label(data[img]['state'])
+                    appearance.migrate_darker_label(data[img]['state'])
                 else:
                     data[img] = _default_image_record()
             self.folder, self.images, self.data = p, images, data

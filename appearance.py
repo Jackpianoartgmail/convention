@@ -147,7 +147,7 @@ GROUPS = [
      "search_context": "lower anatomy detail vulva labia",
      "note": "Optional. Pick at most one of each. For clearly visible anatomy only.",
      "options": ["Innie", "Peeking outie", "Winged outie", "Draped outie", "Knotted outie",
-                 "Flat", "Parted", "Engorged outer bulbs", "Darker", "Two-tone"],
+                 "Flat", "Parted", "Engorged outer bulbs", "Darker outer bulbs", "Two-tone"],
      "segmented": [{"title": "Form", "choices": [
          {"title": "Innie", "label": "Innie"},
          {"title": "Peeking", "label": "Peeking outie"},
@@ -159,7 +159,7 @@ GROUPS = [
          {"title": "Parted", "label": "Parted"},
          {"title": "Engorged", "label": "Engorged outer bulbs"}]},
          {"title": "Tone", "choices": [
-         {"title": "Darker", "label": "Darker"},
+         {"title": "Darker outer bulbs", "label": "Darker outer bulbs"},
          {"title": "Two-tone", "label": "Two-tone"}]}]},
     {"id": "pubic_hair_amount", "title": "Pubic Hair — Length / Amount", "single": True,
      "search_context": "pubic hair length amount grooming",
@@ -525,6 +525,30 @@ def migrate_podgy_label(state):
             builds['Pudgy'] = max(old, builds['Pudgy'])
 
 
+def migrate_darker_label(state):
+    """Rename the old "Darker" tag, including per-model and group count tags."""
+    if not isinstance(state, dict): return
+    old, new = 'Darker', 'Darker outer bulbs'
+
+    def rename(tags):
+        values = tags.get('lower_anatomy') if isinstance(tags, dict) else None
+        if isinstance(values, list) and old in values:
+            tags['lower_anatomy'] = [new if value == old else value for value in values]
+
+    rename(state.get('beauty_tags'))
+    group_data = state.get('group_race_skin')
+    if not isinstance(group_data, dict): return
+    slots = group_data.get('slots')
+    people = list(slots.values()) if isinstance(slots, dict) else []
+    people.append(group_data.get('man_labels'))
+    for person in people:
+        if isinstance(person, dict): rename(person.get('beauty_tags'))
+    counts = group_data.get('beauty_counts')
+    chosen = counts.get('lower_anatomy') if isinstance(counts, dict) else None
+    if isinstance(chosen, dict) and old in chosen:
+        chosen[new] = chosen.pop(old)
+
+
 def migrate_lower_body_labels(state):
     """Rename the old manual plate without losing other saved selections."""
     if not isinstance(state, dict): return
@@ -829,7 +853,7 @@ def makeup_caption(tags):
 
 # Spoken order of the lower anatomy phrase, whatever order it was tagged in.
 LOWER_ANATOMY_ORDER = (
-    'Darker', 'Two-tone', 'Flat', 'Parted', 'Engorged outer bulbs',
+    'Darker outer bulbs', 'Two-tone', 'Flat', 'Parted', 'Engorged outer bulbs',
     'Innie', 'Peeking outie', 'Winged outie', 'Draped outie', 'Knotted outie',
 )
 
@@ -840,6 +864,9 @@ def lower_anatomy_caption(labels, wording):
     if not isinstance(chosen, list): return ''
     custom = wording.get('lower_anatomy', {})
     words = [custom.get(value) or value for value in LOWER_ANATOMY_ORDER if value in chosen]
+    # Say "outer bulbs" once when both describe them.
+    if {'Darker outer bulbs', 'Engorged outer bulbs'} <= set(chosen) and not custom:
+        words[0] = 'Darker'
     return ', '.join(words[:1] + [word[:1].lower() + word[1:] for word in words[1:]])
 
 
@@ -852,6 +879,7 @@ def caption_fields(state):
     migrate_skin_undertones(state)
     migrate_lower_body_labels(state)
     migrate_podgy_label(state)
+    migrate_darker_label(state)
     race = state.get('subject_race')
     race = race if race in RACES else None
     labels = state.get('beauty_tags')
@@ -1108,6 +1136,7 @@ def group_appearance_caption(state):
     """Compile only explicitly assigned per-model appearance; counts stay anonymous."""
     state = {**state, "group_race_skin": copy.deepcopy(state.get("group_race_skin"))}
     migrate_podgy_label(state)
+    migrate_darker_label(state)
     data, macro = state.get('group_race_skin'), group.pair_macro_for_state(state)
     if not state.get('group_mode') or not isinstance(data, dict) or not isinstance(macro, dict): return None, None, None
     count = macro.get('count'); slots = group_race_slots(count)
