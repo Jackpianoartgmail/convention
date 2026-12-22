@@ -175,7 +175,7 @@ GROUPS = [
     {"id": "hair_length", "title": "Hair — Length", "single": True,
      "options": ["Buzzcut", "Cropped hair", "Short hair", "Bob cut", "Medium length hair", "Shoulder-length hair", "Long hair", "Waist-length hair"]},
     {"id": "hair_color", "title": "Hair — Color", "options": [
-        "Platinum blonde", "Blonde", "Golden blonde", "Straw blonde hair", "Yellow blonde hair", "Rustic blonde", "Dirty blonde", "Light brown hair", "Brunette", "Black hair", "Auburn", "Red hair", "Grey hair", "Dyed hair",
+        "Platinum blonde", "Blonde", "Golden blonde", "Honey blonde", "Straw blonde hair", "Yellow blonde hair", "Rustic blonde", "Dirty blonde", "Light brown hair", "Brunette", "Black hair", "Ginger", "Auburn", "Red hair", "Grey hair", "Dyed hair",
         "Ombré hair", "Sombré hair", "Shadow roots", "Root smudge", "Balayage", "Highlights", "Lowlights", "Dip-dyed hair"],
      "descriptions": {
          "Ombré hair": "A noticeable gradient, usually darker at the roots and lighter at the ends.",
