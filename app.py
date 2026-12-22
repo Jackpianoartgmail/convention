@@ -8049,7 +8049,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
 
 <section id="identity-library-page" hidden aria-label="Identity library">
   <header class="identity-library-header">
-    <button type="button" onclick="closeIdentityLibrary()">← Back to app</button>
+    <button type="button" id="identity-back" onclick="identityBack()">← Back to app</button>
     <div><h1>Identity Library</h1><p id="identity-page-count">0 recurring · 0 detected in this dataset</p></div>
     <button type="button" id="identity-scan-btn">Scan loaded dataset</button>
     <button type="button" onclick="openImageViewer()">Open image viewer</button>
@@ -8071,7 +8071,6 @@ INDEX_HTML = r"""<!DOCTYPE html>
     </div>
   </div>
   <section id="identity-detail-view" hidden>
-    <button type="button" id="identity-detail-back">← All identities</button>
     <h2 id="identity-detail-title"></h2>
     <p id="identity-detail-label" class="choice-hint"></p>
     <button type="button" id="identity-burst-shoot">Mark as Burst Shoot</button>
@@ -12925,7 +12924,14 @@ function openIdentityLibrary() {
   loadIdentityGallery();
 }
 function closeIdentityLibrary() { hideIdentityHover(); document.getElementById('identity-library-page').hidden = true; updateInspector(); }
-window.addEventListener('keydown',event=>{ if(event.key==='Escape' && !document.getElementById('identity-library-page').hidden) closeIdentityLibrary(); });
+// Back and Escape step one level: identity or group photos, then all identities, then the app.
+function identityBack() {
+  if(document.getElementById('identity-detail-view').hidden) closeIdentityLibrary(); else showIdentityGallery();
+}
+window.addEventListener('keydown',event=>{ if(event.key==='Escape' && !document.getElementById('identity-library-page').hidden) identityBack(); });
+new MutationObserver(()=>{
+  document.getElementById('identity-back').textContent=document.getElementById('identity-detail-view').hidden ? '← Back to app' : '← All identities';
+}).observe(document.getElementById('identity-detail-view'),{attributes:true,attributeFilter:['hidden']});
 function showIdentityGallery() {
   identityDetail = null; identityDetailFaces = [];
   document.getElementById('identity-detail-view').hidden = true;
@@ -13179,7 +13185,6 @@ async function watchIdentityName(identityId) {
     } catch(err) { document.getElementById('identity-page-status').textContent=`Waiting for name-generation status: ${err.message || String(err)}`; }
   }
 }
-document.getElementById('identity-detail-back').addEventListener('click',showIdentityGallery);
 document.getElementById('identity-burst-shoot').addEventListener('click', async()=>{
   if(!identityDetail || !identityDetailFaces.length) { document.getElementById('identity-page-status').textContent='Wait for this identity’s images to load before tagging it.'; return; }
   const button=document.getElementById('identity-burst-shoot'), status=document.getElementById('identity-page-status');
