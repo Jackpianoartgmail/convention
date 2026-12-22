@@ -318,6 +318,7 @@ class InsightFaceScanner:
         self.worker = Path(worker) if worker else Path(__file__).resolve().with_name('identity_worker.py')
         self._process = None
         self._lock = threading.Lock()
+        self._cancel_requested = threading.Event()
 
     def _python_path(self):
         if self.python:
@@ -344,7 +345,28 @@ class InsightFaceScanner:
             raise RuntimeError('InsightFace worker returned an invalid response')
         return result
 
+    @property
+    def cancel_requested(self):
+        return self._cancel_requested.is_set()
+
+    def cancel(self):
+        """Interrupt an active inference request so server reboot can drain."""
+        self._cancel_requested.set()
+        process = self._process
+        if process and process.poll() is None:
+            try:
+                process.terminate()
+                process.wait(timeout=2)
+            except (OSError, subprocess.TimeoutExpired):
+                try:
+                    process.kill()
+                    process.wait(timeout=2)
+                except (OSError, subprocess.TimeoutExpired):
+                    pass
+
     def _start(self):
+        if self.cancel_requested:
+            raise RuntimeError('Identity scan cancelled for application reboot')
         if self._process is not None and self._process.poll() is None:
             return
         python = self._python_path()

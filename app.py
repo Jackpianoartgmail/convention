@@ -3340,12 +3340,16 @@ class Workspace:
         identity.SCANNER.start()
         assignments, scan_errors = {}, []
         for image_name in images:
+            if identity.SCANNER.cancel_requested:
+                raise RuntimeError('Identity scan cancelled for application reboot')
             try:
                 path = folder / image_name
                 digest = identity.REGISTRY.image_hash(path)
                 vectors = identity.SCANNER.embeddings(path)
                 assignments[image_name] = identity.REGISTRY.replace_image_faces(folder, image_name, digest, vectors)
             except Exception as exc:
+                if identity.SCANNER.cancel_requested:
+                    raise RuntimeError('Identity scan cancelled for application reboot') from exc
                 assignments[image_name] = previous.get(image_name, [])
                 scan_errors.append({'image': image_name, 'error': str(exc)})
         with self.lock:
@@ -13065,10 +13069,12 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("Reboot requires an application/json request.")
                 if not isinstance(self.server, RestartableHTTPServer):
                     raise ValueError("Reboot is unavailable when the app is embedded in another server.")
-                with WORKSPACE.lock:
-                    WORKSPACE._save_unlocked()
                 if not self.server.prepare_reboot():
                     raise ValueError("A reboot is already in progress.")
+                # Workspace mutations are persisted as they occur; do not perform
+                # a second full JSON rewrite here. Stop a potentially long InsightFace
+                # request so ThreadingHTTPServer can drain and relaunch promptly.
+                identity.SCANNER.cancel()
                 try:
                     self._send_json({"instance_id": INSTANCE_ID})
                 finally:
