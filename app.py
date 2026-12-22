@@ -3363,10 +3363,28 @@ class Workspace:
             return {**self._get_summary_unlocked(), 'identity_scan': 'complete', 'identity_status': status,
                     'identity_scan_skipped': len(scan_errors), 'identity_scan_errors': scan_errors[:20]}
 
+    def _restore_identity_links_unlocked(self):
+        """Copy image/identity links the scan stored but the workspace lacks.
+
+        The registry is written image by image, the workspace only when a whole
+        scan finishes, so an interrupted scan or an Undo can leave them apart.
+        """
+        changed = False
+        for image_name, found in identity.REGISTRY.dataset_links(self.folder, self.images).items():
+            current = self.data[image_name].get('identity_ids', [])
+            if set(found) - set(current):
+                self.data[image_name]['identity_ids'] = list(dict.fromkeys([*found, *current]))
+                changed = True
+        if changed:
+            self._refresh_identity_captions_unlocked()
+            self._save_unlocked()
+
     def set_identity_name(self, image, identity_id, name):
         with self.lock:
             if not self.folder or image not in self.data:
                 raise ValueError('The selected image or dataset changed')
+            if identity_id not in self.data[image].get('identity_ids', []):
+                self._restore_identity_links_unlocked()
             if identity_id not in self.data[image].get('identity_ids', []):
                 raise ValueError('That identity is not assigned to the selected image')
             identity.REGISTRY.set_name(identity_id, name)
@@ -3380,6 +3398,8 @@ class Workspace:
             if not self.folder or image not in self.data:
                 raise ValueError('The selected image or dataset changed')
             if identity_id not in self.data[image].get('identity_ids', []):
+                self._restore_identity_links_unlocked()
+            if identity_id not in self.data[image].get('identity_ids', []):
                 raise ValueError('That identity is not assigned to the selected image')
             result = identity.REGISTRY.mark_burst_shoot(identity_id)
             # The name is durable in the identity registry. Refresh in-memory captions
@@ -3391,6 +3411,8 @@ class Workspace:
         if race_category not in appearance.RACES:
             raise ValueError('Choose a valid race category')
         with self.lock:
+            if self.folder and image in self.data and identity_id not in self.data[image].get('identity_ids', []):
+                self._restore_identity_links_unlocked()
             if not self.folder or image not in self.data or identity_id not in self.data[image].get('identity_ids', []):
                 raise ValueError('That identity is not present in the selected image')
             if identity_id not in identity.REGISTRY.recurring_ids(self.folder, self.images):
@@ -3418,6 +3440,7 @@ class Workspace:
         with self.lock:
             if not self.folder:
                 return []
+            self._restore_identity_links_unlocked()
             entries = identity.REGISTRY.gallery(self.folder, self.images)
             if any(entry.get('name_status') == 'named' for entry in entries):
                 self._refresh_identity_captions_unlocked()

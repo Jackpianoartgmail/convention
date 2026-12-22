@@ -302,6 +302,22 @@ class IdentityRegistry:
                 WHERE f.dataset=? GROUP BY f.identity_id HAVING COUNT(DISTINCT f.image_name)>=2""", (dataset,)).fetchall()
         return {identity_id for identity_id, _ in rows}
 
+    def dataset_links(self, dataset, image_names):
+        """Return {image name: identity IDs in face order} from stored faces."""
+        dataset = str(Path(dataset).resolve())
+        names = list(image_names)
+        if not names:
+            return {}
+        with self.lock, self._connect() as db:
+            self._set_active_images(db, names)
+            rows = db.execute("""SELECT f.image_name,f.identity_id FROM faces f
+                JOIN active_identity_images a ON a.name=f.image_name
+                WHERE f.dataset=? ORDER BY f.image_name,f.face_index""", (dataset,)).fetchall()
+        links = {}
+        for image_name, identity_id in rows:
+            links.setdefault(image_name, []).append(identity_id)
+        return links
+
     def globally_recurring_ids(self):
         with self.lock, self._connect() as db:
             rows = db.execute("""SELECT identity_id,COUNT(DISTINCT image_hash) FROM faces
