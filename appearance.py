@@ -53,7 +53,10 @@ GROUPS = [
     {"id": "build", "title": "Build / Flesh", "options": ["Bone-thin", "Skinny", "Slender", "Soft", "Toned", "Ripped", "Athletic", "Muscular", "Thick", "Voluptuous", "Plump", "Pudgy"],
      "search_aliases": {"Pudgy": "podgy"}},
     {"id": "bust", "title": "Chest — Clothed Silhouette (Bust)", "single": True,
-     "options": ["Flat-chested", "Small bust", "Full bust", "Large bust"]},
+     "options": ["Flat-chested", "Small bust", "Medium bust", "Full bust", "Large bust"]},
+    # Separate from size, so "Nice bust" can be combined with any of them.
+    {"id": "bust_quality", "title": "Chest — Clothed Silhouette (Quality)", "single": True,
+     "options": ["Nice bust"]},
     {"id": "breasts", "title": "Chest — Bare / Topless (Breasts)", "single": True,
      "options": ["Flat-chested", "Small breasts", "Medium breasts", "Full breasts", "Large breasts"]},
     {"id": "breast_quality", "title": "Bare Chest — Breast Quality", "single": True, "baseline_index": 2,
@@ -307,7 +310,7 @@ TABS = [
     {"id": "makeup", "title": "Makeup", "groups": ["makeup_base", "makeup_style", "makeup_eyes", "makeup_lips", "makeup_complexion"]},
     {"id": "body", "title": "Body", "groups": ["frame", "build", "skin_details", "skin_quality", "bokeh"]},
     {"id": "lower", "title": "Lower Body", "groups": ["lower_body_quality", "lower_body", "glute_size", "glute_shape", "glute_modifiers", "pubic_hair_amount", "pubic_hair_shape", "pubic_hair_distribution"]},
-    {"id": "chest", "title": "Chest", "groups": ["bust", "breasts", "breast_quality", "breast_shape", "breast_modifiers", "nipple_areola"]},
+    {"id": "chest", "title": "Chest", "groups": ["bust", "bust_quality", "breasts", "breast_quality", "breast_shape", "breast_modifiers", "nipple_areola"]},
     {"id": "clothing", "title": "Clothing", "groups": ["clothing"]},
 ]
 
@@ -332,7 +335,7 @@ GROUP_COLORS = {
     "race": "blue", "beauty": "green", "appearance_impression": "indigo", "skin_quality": "rose", "age": "slate", "face": "blue", "frame": "teal", "build": "blue", "lower_body": "amber",
     "lower_body_quality": "green", "glute_size": "violet", "glute_shape": "blue", "glute_modifiers": "teal",
     "pubic_hair_amount": "rose", "pubic_hair_shape": "slate", "pubic_hair_distribution": "indigo",
-    "bust": "teal", "breasts": "violet", "breast_quality": "green", "breast_shape": "blue", "breast_modifiers": "amber",
+    "bust": "teal", "bust_quality": "green", "breasts": "violet", "breast_quality": "green", "breast_shape": "blue", "breast_modifiers": "amber",
     "nipple_areola": "rose", "skin_tone": "amber", "skin_undertone": "rose", "skin_details": "green",
     "clothing": "indigo", "hair_pattern": "blue", "hair_texture": "violet", "hair_style": "rose", "hair_length": "teal", "hair_color": "amber",
 }
@@ -862,6 +865,11 @@ def caption_fields(state):
             if group['id'] == 'hair_pattern' and value.startswith('Afro'): value = append_hair_sides(value, afro_sides)
             if value not in selected: selected.append(value)
     wording = custom_wording()
+    # "Nice bust" plus a size reads as one phrase, e.g. "Nice medium bust".
+    size = next((v for v in ('Small bust', 'Medium bust', 'Full bust', 'Large bust') if v in selected), None)
+    if size and 'Nice bust' in selected and not wording.get('bust', {}).get(size) and not wording.get('bust_quality'):
+        selected[selected.index(size)] = 'Nice ' + size.lower()
+        selected.remove('Nice bust')
     y_values = state.get("beauty_y", {}) if isinstance(state.get("beauty_y"), dict) else {}
     for group_id, overrides in wording.items():
         for original, replacement in overrides.items():

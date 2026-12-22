@@ -143,6 +143,11 @@ def exclusive_choices(field, text):
                 term = normalize_value(option)
                 if any(clause == term or clause.startswith(term + ' with ') for clause in clauses):
                     hits.add(term)
+            if group['id'] == 'bust':
+                # "Nice medium bust" still states a size.
+                hits.update(clause.removeprefix('nice ') for clause in clauses
+                            if clause.startswith('nice ') and clause.removeprefix('nice ') in
+                            {normalize_value(option) for option in group['options']})
             if group['id'] == 'breasts':
                 # The compiler joins size, quality, shape and modifiers into
                 # e.g. "full teardrop-shaped upturned breasts". Restrict the
