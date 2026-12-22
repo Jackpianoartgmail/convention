@@ -7878,6 +7878,8 @@ INDEX_HTML = r"""<!DOCTYPE html>
   .beauty-search-row { display: flex; align-items: stretch; gap: 3px; min-width: 0; }
   .beauty-search-result { flex: 1; min-width: 0; border: 1px solid #64748b; border-radius: 4px; padding: 5px; text-align: left; color: #f8fafc; background: #263548; cursor: pointer; font: 12px system-ui, sans-serif; overflow-wrap: anywhere; }
   .beauty-search-result:hover, .beauty-search-result:focus-visible { border-color: #93c5fd; background: #355270; }
+  .beauty-search-result.stacked, .beauty-search-result.stacked:hover { border-color: #facc15; background: #6b5510; box-shadow: 0 0 0 1px #facc15; }
+  .beauty-search-stack { margin: 3px 0; padding: 4px 6px; border: 1px solid #facc15; border-radius: 4px; color: #fef9c3; background: #3f3410; font-size: 11px; }
   .beauty-search-result small { display: block; color: #cbd5e1; font-size: 10px; }
   .beauty-search-select { width: 68px; min-width: 0; border: 1px solid #64748b; border-radius: 4px; color: #fff; background: #1f2937; font-size: 11px; }
   .beauty-search-empty { color: #cbd5e1; font-size: 11px; padding: 4px; }
@@ -10305,6 +10307,52 @@ function searchDistance(a, b) {
   return previous[b.length];
 }
 
+// Shift+click in a search box queues results; a normal click then adds them all.
+function searchStack(wrap, input) {
+  const queue = new Map(); let running = false;
+  const bar = document.createElement("div"); bar.className = "beauty-search-stack"; bar.hidden = true;
+  bar.setAttribute("aria-live", "polite");
+  wrap.insertBefore(bar, input.nextSibling);
+  const show = text => { bar.textContent = text; bar.hidden = !text; };
+  const mark = () => {
+    for (const b of wrap.querySelectorAll(".beauty-search-result")) b.classList.toggle("stacked", queue.has(b.dataset.stackKey));
+    show(queue.size ? `Queued: ${[...queue.values()].map(q => q.name).join(" + ")}. Click a result to add them all. Esc cancels.` : "");
+  };
+  const clear = () => { queue.clear(); mark(); };
+  input.addEventListener("keydown", e => { if (e.key === "Escape") clear(); });
+  wrap.addEventListener("focusout", () => setTimeout(() => { if (!wrap.contains(document.activeElement)) clear(); }, 0));
+  // choose() returns {name, run, single}; run() returns false or throws if nothing changed.
+  return (button, key, choose) => {
+    button.dataset.stackKey = key;
+    button.classList.toggle("stacked", queue.has(key));
+    button.onmousedown = e => { if (e.shiftKey) e.preventDefault(); };
+    button.onclick = async e => {
+      const chosen = choose();
+      if (e.shiftKey) {
+        if (chosen.single) { show("Group images take one tag at a time: click without Shift."); return; }
+        // Shift+click again removes it; a different dropdown choice replaces it.
+        if (queue.get(key)?.name === chosen.name) queue.delete(key); else queue.set(key, chosen);
+        mark(); input.focus(); input.select(); return;
+      }
+      if (running) return;
+      const batch = [...queue].filter(([other]) => other !== key).map(([, q]) => q.run);
+      batch.push(chosen.run); clear(); running = true; button.disabled = true;
+      try { for (const run of batch) if (await run() === false) break; }
+      catch (_) { /* API errors have already been shown. */ }
+      finally { running = false; button.disabled = false; }
+    };
+  };
+}
+
+// The dropdown choice named in the search. A strength such as "very" wins over
+// the plate's own word, so "very engorged" does not pick plain "Engorged".
+function mentionedChoice(choices, query, plateTitle = "") {
+  const generic = choice => ` ${searchText(plateTitle)} `.includes(` ${searchText(choice.title)} `) ? 1 : 0;
+  const typed = ` ${searchText(query)} `;
+  return choices.filter(choice => typed.includes(` ${searchText(choice.title)} `))
+    .sort((a, b) => generic(a) - generic(b) || b.title.length - a.title.length)[0];
+}
+
 function searchBeautyOptions(catalog, query, limit = 7) {
   const q = searchText(query);
   if (!q) return [];
@@ -10428,6 +10476,7 @@ function beautySearchControl(img, catalog, index, includeRaceSkin = false, inclu
     wrap.insertBefore(hint, results);
   }
   let draggingResult = false;
+  const stack = searchStack(wrap, input);
   function update() {
     results.replaceChildren();
     const query = input.value.trim();
@@ -10465,8 +10514,7 @@ function beautySearchControl(img, catalog, index, includeRaceSkin = false, inclu
           const option = document.createElement("option"); option.value = choice.label; option.textContent = choice.title;
           select.appendChild(option);
         }
-        const words = new Set(searchText(query).split(" "));
-        const mentioned = availableChoices.find(choice => words.has(searchText(choice.title)));
+        const mentioned = mentionedChoice(availableChoices, query, match.plate.title);
         const fallback = match.plate.title === "Ponytail" ? "Back" : match.plate.title === "Pierced" ? "Both" : "";
         select.value = (mentioned || availableChoices.find(choice => choice.title === fallback) || availableChoices[0]).label;
       }
@@ -10481,16 +10529,19 @@ function beautySearchControl(img, catalog, index, includeRaceSkin = false, inclu
         };
         button.ondragend = () => { draggingResult = false; };
       }
-      button.onclick = async () => {
-        button.disabled = true; if (select) select.disabled = true;
-        try {
-          if (match.cameraShotId) await setCameraShot([img], match.cameraShotId, true);
-          else if (match.actionId) await setPoseActionTags([img], match.actionId);
-          else if (state.items[img]?.state?.group_mode) chooseGroupSearchTarget(img, match.group, select ? select.value : (match.canonical_title || match.title), match.tab || "beauty");
-          else await setSubjectLabel(match.group, select ? select.value : (match.canonical_title || match.title), [img], false, match.tab || "beauty");
-        } catch (_) { /* API errors have already been shown. */ }
-        finally { button.disabled = false; if (select) select.disabled = false; }
-      };
+      const fixed = match.cameraShotId || match.actionId;
+      const key = fixed || `${match.group}|${match.canonical_title || match.title}`;
+      stack(button, key, () => {
+        const value = select ? select.value : (match.canonical_title || match.title);
+        return {name: select ? value : match.title,
+          single: !fixed && !!state.items[img]?.state?.group_mode,
+          run: async () => {
+            if (match.cameraShotId) await setCameraShot([img], match.cameraShotId, true);
+            else if (match.actionId) await setPoseActionTags([img], match.actionId);
+            else if (state.items[img]?.state?.group_mode) chooseGroupSearchTarget(img, match.group, value, match.tab || "beauty");
+            else await setSubjectLabel(match.group, value, [img], false, match.tab || "beauty");
+          }};
+      });
       row.appendChild(button); if (select) row.appendChild(select); results.appendChild(row);
     }
   }

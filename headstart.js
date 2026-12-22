@@ -275,11 +275,11 @@ async function hsSearchSubject(image,group,label,tab,folder,token) {
   try {
     const preview=await hsApi('/api/subject_label',{...request,search_preview:true});
     if(state.folder!==folder || imageCacheToken!==token || !state.items[image])throw new Error('The folder or image changed.');
-    if(preview.conflicts.length && !confirm(`Replace these locked phrases with "${preview.text}"?\n\n${preview.conflicts.join('\n')}\n\nEach listed phrase is replaced in full. You can undo.`))return;
+    if(preview.conflicts.length && !confirm(`Replace these locked phrases with "${preview.text}"?\n\n${preview.conflicts.join('\n')}\n\nEach listed phrase is replaced in full. You can undo.`))return false;
     request.search_expected={folder,field:preview.field,text:preview.text,locks:preview.locks,replace:preview.conflicts};
     const data=await hsApi('/api/subject_label',request);
     if(state.folder===folder && imageCacheToken===token){syncState(data);hsCardFeedback(image,`Applied: ${preview.text}. Undo restores the previous caption.`);}
-  } catch(error) {if(state.folder===folder)hsCardFeedback(image,`Not changed: ${error.message}`,true);}
+  } catch(error) {if(state.folder===folder)hsCardFeedback(image,`Not changed: ${error.message}`,true);return false;}
 }
 function hsImageSearch(image) {
   const wrap=document.createElement('div');wrap.className='beauty-search hs-image-search';
@@ -288,6 +288,7 @@ function hsImageSearch(image) {
   input.setAttribute('aria-label',`Search choices for ${image}`);
   const results=document.createElement('div');results.className='beauty-search-results';results.setAttribute('aria-live','polite');
   wrap.append(input,results);let generation=0,timer;
+  const stack=searchStack(wrap,input);
   async function update() {
     const query=input.value.trim(), folder=state.folder, token=imageCacheToken, gen=++generation;
     results.replaceChildren();if(!query)return;
@@ -317,8 +318,10 @@ function hsImageSearch(image) {
       if(match.plate){
         select=document.createElement('select');select.className='beauty-search-select';select.setAttribute('aria-label',`${match.title} choice for ${image}`);
         for(const choice of piercingChoices(match.plate,[image])){const option=document.createElement('option');option.value=choice.label;option.textContent=choice.title;select.appendChild(option);}
-        if(match.plate.title==='Ponytail')select.value=[...select.options].find(o=>o.textContent==='Back')?.value || select.value;
-        if(match.plate.title==='Pierced')select.value=[...select.options].find(o=>o.textContent==='Both')?.value || select.value;
+        const mentioned=mentionedChoice([...select.options].map(o=>({title:o.textContent,value:o.value})),query,match.plate.title);
+        if(mentioned)select.value=mentioned.value;
+        else if(match.plate.title==='Ponytail')select.value=[...select.options].find(o=>o.textContent==='Back')?.value || select.value;
+        else if(match.plate.title==='Pierced')select.value=[...select.options].find(o=>o.textContent==='Both')?.value || select.value;
       }
       const supported=match.actionId || match.group || ['dutch_angle','side_sway','pose_workflow','production','composition_choice','pose_archetype'].includes(match.kind);
       if(!supported || ((match.actionId || match.kind==='pose_workflow') && item.group_mode)){
@@ -326,16 +329,15 @@ function hsImageSearch(image) {
         section.textContent+=' · browse only';
       } else {
         button.title='Apply to this image';
-        button.onclick=async()=>{
-          if(hsBusy){hsCardFeedback(image,'Wait for the current operation to finish, then try again.',true);return;}
-          if(state.folder!==folder || imageCacheToken!==token || !state.items[image])return;
+        const apply=async value=>{
+          if(hsBusy){hsCardFeedback(image,'Wait for the current operation to finish, then try again.',true);return false;}
+          if(state.folder!==folder || imageCacheToken!==token || !state.items[image])return false;
           if(match.kind==='pose_archetype'){await hsSearchArchetype(image,match.applyNode,match.applyId,folder,token);return;}
           if(match.kind==='composition_choice'){await hsSearchComposition(image,match.nodeSection,match.nodeId,folder,token);return;}
           if(match.kind==='production'){await hsSearchProduction(image,match.nodeSection,match.nodeId,folder,token);return;}
           if(match.kind==='pose_workflow'){await setPoseActionTags([image],match.nodeId,'add',false,true);return;}
           if(match.nodeId){await hsApplyLibraryNode(image,{id:match.nodeId,folder,cacheToken:token});return;}
           if(match.actionId){await setPoseActionTags([image],match.actionId,'add',true,true);return;}
-          const value=select?select.value:match.title;
           if(state.items[image]?.state?.group_mode) {
             const locks=hsItemLocks(image);
             const field=match.group==='race' || ['skin_tone','skin_undertone'].includes(match.group) || (match.group==='skin_details' && value!=='Fine body hair') ? 'RACE / PHENOTYPE' : match.group==='clothing' ? 'CLOTHING' : 'BEAUTY / APPEARANCE';
@@ -343,8 +345,12 @@ function hsImageSearch(image) {
               hsCardFeedback(image,`This group has locked ${field} text. Unlock that field before using the group person picker; its structured edits would otherwise be hidden.`,true);return;
             }
             chooseGroupSearchTarget(image,match.group,value,match.tab || 'beauty');
-          } else await hsSearchSubject(image,match.group,value,match.tab || 'beauty',folder,token);
+          } else return await hsSearchSubject(image,match.group,value,match.tab || 'beauty',folder,token);
         };
+        stack(button,match.nodeId || match.actionId || `${match.group}|${match.title}`,()=>{
+          const value=select?select.value:match.title;
+          return {name:select?value:match.title, single:!match.nodeId && !match.actionId && !!state.items[image]?.state?.group_mode, run:()=>apply(value)};
+        });
       }
       row.appendChild(button);if(select)row.appendChild(select);results.appendChild(row);
     }
