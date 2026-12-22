@@ -75,6 +75,18 @@ class IdentityRegistry:
                     identity_id TEXT NOT NULL REFERENCES identities(id),
                     PRIMARY KEY (group_id, identity_id)
                 );
+                CREATE TABLE IF NOT EXISTS photo_sorting (
+                    identity_id TEXT NOT NULL REFERENCES identities(id),
+                    image_hash TEXT NOT NULL,
+                    shoot INTEGER,
+                    burst INTEGER,
+                    PRIMARY KEY (identity_id, image_hash)
+                );
+                CREATE TABLE IF NOT EXISTS burst_known (
+                    identity_id TEXT NOT NULL REFERENCES identities(id),
+                    image_hash TEXT NOT NULL,
+                    PRIMARY KEY (identity_id, image_hash)
+                );
                 CREATE TABLE IF NOT EXISTS burst_shoots (
                     identity_id TEXT PRIMARY KEY REFERENCES identities(id),
                     sequence INTEGER NOT NULL UNIQUE,
@@ -84,6 +96,10 @@ class IdentityRegistry:
             columns = {row[1] for row in db.execute('PRAGMA table_info(faces)')}
             if 'bbox' not in columns:
                 db.execute('ALTER TABLE faces ADD COLUMN bbox TEXT')
+            # Burst shoots tagged before photos were remembered start from what they have now.
+            db.execute("""INSERT OR IGNORE INTO burst_known SELECT b.identity_id,f.image_hash
+                FROM burst_shoots b JOIN faces f ON f.identity_id=b.identity_id
+                WHERE NOT EXISTS (SELECT 1 FROM burst_known k WHERE k.identity_id=b.identity_id)""")
             identity_columns = {row[1] for row in db.execute('PRAGMA table_info(identities)')}
             for column, declaration in (('race_category', 'TEXT'), ('name_status', "TEXT NOT NULL DEFAULT 'unassigned'"), ('name_error', "TEXT NOT NULL DEFAULT ''")):
                 if column not in identity_columns:
@@ -179,6 +195,8 @@ class IdentityRegistry:
                 db.execute("INSERT INTO burst_shoots(identity_id,sequence) VALUES(?,?)", (identity_id,sequence))
             name = f"Burst Shoot {sequence}"
             db.execute("UPDATE identities SET name=?,race_category=NULL,name_status='burst',name_error='' WHERE id=?", (name,identity_id))
+            db.execute("""INSERT OR IGNORE INTO burst_known SELECT identity_id,image_hash
+                FROM faces WHERE identity_id=?""", (identity_id,))
             return {"identity_id":identity_id,"sequence":sequence,"name":name}
 
     def assign_race_category(self, identity_id, category):
@@ -255,6 +273,7 @@ class IdentityRegistry:
             return []
         with self.lock, self._connect() as db:
             self._set_active_images(db, names)
+            totals = dict(db.execute("SELECT identity_id,COUNT(DISTINCT image_hash) FROM faces GROUP BY identity_id"))
             rows = db.execute("""SELECT f.identity_id,i.name,i.race_category,i.name_status,i.name_error,f.image_name,f.face_index,f.bbox,c.image_count
                 FROM faces f JOIN active_identity_images a ON a.name=f.image_name
                 JOIN identities i ON i.id=f.identity_id
@@ -272,7 +291,7 @@ class IdentityRegistry:
                            'image':image_name,'face_index':face_index,'race_category':race_category or '',
                            'name_status':name_status,'name_error':name_error or '',
                            'bbox':json.loads(bbox) if bbox else None,'image_count':image_count,
-                           'recurring':image_count >= 2})
+                           'recurring':totals[identity_id] >= 2,'total_count':totals[identity_id]})
         return result
 
     def occurrences(self, dataset, identity_id, image_names):
@@ -282,11 +301,11 @@ class IdentityRegistry:
             return []
         with self.lock, self._connect() as db:
             self._set_active_images(db, names)
-            rows = db.execute("""SELECT f.image_name,f.face_index,f.bbox FROM faces f
+            rows = db.execute("""SELECT f.image_name,f.face_index,f.bbox,f.image_hash FROM faces f
                 JOIN active_identity_images a ON a.name=f.image_name
                 WHERE f.dataset=? AND f.identity_id=? ORDER BY f.image_name,f.face_index""", (dataset,identity_id)).fetchall()
-        return [{'image':image_name,'face_index':index,'bbox':json.loads(box) if box else None}
-                for image_name,index,box in rows]
+        return [{'image':image_name,'face_index':index,'bbox':json.loads(box) if box else None,'hash':image_hash}
+                for image_name,index,box,image_hash in rows]
 
     def names(self, identity_ids):
         ids = list(dict.fromkeys(i for i in identity_ids if isinstance(i, str)))
@@ -374,6 +393,91 @@ class IdentityRegistry:
                 raise ValueError("Group not found")
             db.execute("DELETE FROM photo_group_members WHERE group_id=?", (group_id,))
 
+    def burst_reviews(self, dataset, image_names):
+        """Burst shoots in this dataset that have since matched photos they did not have."""
+        dataset = str(Path(dataset).resolve())
+        names = list(image_names)
+        if not names:
+            return []
+        with self.lock, self._connect() as db:
+            self._set_active_images(db, names)
+            rows = db.execute("""SELECT b.identity_id,i.name,COUNT(DISTINCT f.image_hash)
+                FROM burst_shoots b JOIN identities i ON i.id=b.identity_id
+                JOIN faces f ON f.identity_id=b.identity_id
+                LEFT JOIN burst_known k ON k.identity_id=f.identity_id AND k.image_hash=f.image_hash
+                WHERE k.image_hash IS NULL AND b.identity_id IN
+                    (SELECT f2.identity_id FROM faces f2
+                     JOIN active_identity_images a ON a.name=f2.image_name WHERE f2.dataset=?)
+                GROUP BY b.identity_id ORDER BY b.sequence""", (dataset,)).fetchall()
+        return [{'identity_id':i,'name':n,'new_images':c} for i,n,c in rows]
+
+    def resolve_burst_review(self, identity_id, promote):
+        """Keep a burst shoot, or make it an identity with the old photos kept together."""
+        with self.lock, self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if not db.execute("SELECT 1 FROM burst_shoots WHERE identity_id=?", (identity_id,)).fetchone():
+                raise ValueError("That identity is not a burst shoot")
+            if not promote:
+                db.execute("""INSERT OR IGNORE INTO burst_known SELECT identity_id,image_hash
+                    FROM faces WHERE identity_id=?""", (identity_id,))
+                return
+            number = db.execute("SELECT COALESCE(MAX(burst),0)+1 FROM photo_sorting WHERE identity_id=?",
+                                (identity_id,)).fetchone()[0]
+            db.execute("""INSERT OR IGNORE INTO photo_sorting(identity_id,image_hash,burst)
+                SELECT identity_id,image_hash,? FROM burst_known WHERE identity_id=?""", (number,identity_id))
+            db.execute("DELETE FROM burst_shoots WHERE identity_id=?", (identity_id,))
+            db.execute("DELETE FROM burst_known WHERE identity_id=?", (identity_id,))
+            db.execute("UPDATE identities SET name='',name_status='unassigned',name_error='' WHERE id=?",
+                       (identity_id,))
+
+    def sorting(self, identity_id):
+        """Return {image hash: (same shoot number, burst shoot number)}."""
+        with self.lock, self._connect() as db:
+            rows = db.execute("SELECT image_hash,shoot,burst FROM photo_sorting WHERE identity_id=?",
+                              (identity_id,)).fetchall()
+        return {h: (shoot, burst) for h, shoot, burst in rows}
+
+    def sort_images(self, identity_id, hashes, target, number=None):
+        """File photos under a same shoot or a burst shoot. A burst sits inside one shoot."""
+        hashes = list(dict.fromkeys(hashes))
+        if not hashes:
+            raise ValueError("Select at least one image")
+        current = self.sorting(identity_id)
+        shoots = {shoot for shoot, _ in current.values() if shoot}
+        bursts = {burst for _, burst in current.values() if burst}
+        values = {h: list(current.get(h, (None, None))) for h in hashes}
+        if target in ('new_shoot', 'shoot'):
+            if target == 'new_shoot':
+                number = max(shoots, default=0) + 1
+            elif number not in shoots:
+                raise ValueError("Same shoot not found")
+            # A burst moved whole stays a burst; part of one leaves it.
+            whole = {b for b in bursts if all(h in values for h, (_, x) in current.items() if x == b)}
+            for value in values.values():
+                if value[0] != number and value[1] not in whole:
+                    value[1] = None
+                value[0] = number
+        elif target == 'new_burst':
+            parents = {shoot for shoot, _ in values.values() if shoot}
+            if len(parents) > 1:
+                raise ValueError("A burst shoot has to come from a single same shoot")
+            number = max(bursts, default=0) + 1
+            values = {h: [next(iter(parents), None), number] for h in values}
+        elif target == 'burst':
+            if number not in bursts:
+                raise ValueError("Burst shoot not found")
+            parent = next(shoot for shoot, burst in current.values() if burst == number)
+            values = {h: [parent, number] for h in values}
+        elif target == 'none':
+            values = {h: [None, None] for h in values}
+        else:
+            raise ValueError("Unknown sorting choice")
+        with self.lock, self._connect() as db:
+            for image_hash, (shoot, burst) in values.items():
+                db.execute("DELETE FROM photo_sorting WHERE identity_id=? AND image_hash=?", (identity_id,image_hash))
+                if shoot or burst:
+                    db.execute("INSERT INTO photo_sorting VALUES(?,?,?,?)", (identity_id,image_hash,shoot,burst))
+
     def globally_recurring_ids(self):
         with self.lock, self._connect() as db:
             rows = db.execute("""SELECT identity_id,COUNT(DISTINCT image_hash) FROM faces
@@ -387,9 +491,10 @@ class IdentityRegistry:
             return {"recurring": 0, "identities": 0}
         with self.lock, self._connect() as db:
             self._set_active_images(db, names)
-            rows = db.execute("""SELECT f.identity_id,COUNT(DISTINCT f.image_name) FROM faces f
-                JOIN active_identity_images a ON a.name=f.image_name
-                WHERE f.dataset=? GROUP BY f.identity_id""", (dataset,)).fetchall()
+            rows = db.execute("""SELECT t.identity_id,COUNT(DISTINCT t.image_hash) FROM faces t
+                WHERE t.identity_id IN (SELECT f.identity_id FROM faces f
+                    JOIN active_identity_images a ON a.name=f.image_name WHERE f.dataset=?)
+                GROUP BY t.identity_id""", (dataset,)).fetchall()
         counts = [n for _,n in rows]
         return {"recurring": sum(n >= 2 for n in counts), "identities": len(counts)}
 

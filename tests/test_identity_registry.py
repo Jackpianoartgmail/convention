@@ -35,7 +35,7 @@ class IdentityRegistryTests(unittest.TestCase):
         later = self.registry.replace_image_faces("/dataset-b", "c.jpg", "g-c", [[0.0, 1.0]])[0]
         self.assertEqual(later, identity_id)
         self.assertIn(identity_id, self.registry.globally_recurring_ids())
-        self.assertEqual(self.registry.dataset_status("/dataset-b", ["c.jpg"])["recurring"], 0)
+        self.assertEqual(self.registry.dataset_status("/dataset-b", ["c.jpg"])["recurring"], 1)
 
     def test_large_active_image_lists_do_not_exceed_sqlite_parameter_limit(self):
         image_names = [f"image-{index}.jpg" for index in range(1500)]
