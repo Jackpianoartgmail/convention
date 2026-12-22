@@ -19,7 +19,6 @@ import color_coding
 import limb_counts
 import appearance
 import identity
-import name_generator
 import production
 import group
 import caption_schema
@@ -3387,20 +3386,6 @@ class Workspace:
             self._refresh_identity_captions_unlocked()
             return {'ok': True, **result}
 
-    def assign_identity_race(self, image, identity_id, race_category):
-        if race_category not in appearance.RACES:
-            raise ValueError('Choose a valid race category')
-        with self.lock:
-            if not self.folder or image not in self.data or identity_id not in self.data[image].get('identity_ids', []):
-                raise ValueError('That identity is not present in the selected image')
-            if identity_id not in identity.REGISTRY.recurring_ids(self.folder, self.images):
-                raise ValueError('Only identities appearing in at least two images can be assigned here')
-            identity.REGISTRY.assign_race_category(identity_id, race_category)
-            row = identity.REGISTRY.queue_generated_name(identity_id)
-            queued = NAME_GENERATION_QUEUE.submit(identity_id) if row and not row[2] else False
-            return {'ok':True,'identity_id':identity_id,'race_category':race_category,
-                    'name_status':'queued' if queued or (row and row[1]=='queued') else (row[1] if row else 'unassigned')}
-
     def identity_data(self, image):
         with self.lock:
             if not self.folder or image not in self.data:
@@ -3415,13 +3400,7 @@ class Workspace:
         with self.lock:
             if not self.folder:
                 return []
-            entries = identity.REGISTRY.gallery(self.folder, self.images)
-            if any(entry.get('name_status') == 'named' for entry in entries):
-                self._refresh_identity_captions_unlocked()
-            for entry in entries:
-                if entry.get('race_category') and not entry.get('name'):
-                    NAME_GENERATION_QUEUE.submit(entry['id'])
-            return entries
+            return identity.REGISTRY.gallery(self.folder, self.images)
 
     def identity_occurrences(self, identity_id):
         with self.lock:
@@ -3486,7 +3465,7 @@ class Workspace:
                     data[img] = _default_image_record()
             self.folder, self.images, self.data = p, images, data
             self.history.clear()
-            self._refresh_identity_captions_unlocked()
+            # Identity registry and scanner are deliberately untouched on load.
             # Loading and migrations are in-memory only; the next actual edit
             # snapshots and persists them. Avoid rewriting/backing up a possibly
             # multi-gigabyte workspace just to open or reboot the app.
@@ -7007,7 +6986,7 @@ class Workspace:
             "folder": str(self.folder) if self.folder else "",
             "images": self.images,
             "items": items,
-            "identity_status": identity.REGISTRY.dataset_status(self.folder, self.images) if self.folder else {"recurring": 0, "identities": 0},
+            "identity_status": {"recurring": 0, "identities": 0},
             "can_undo": len(self.history) > 0,
             "group_simple_interaction_captions": group.SIMPLE_INTERACTION_CAPTIONS,
             "group_macro_options": {stage: {str(n): group.macro_options(stage, n) for n in range(2, 13)}
@@ -7077,7 +7056,6 @@ class Workspace:
 
 
 WORKSPACE = Workspace(archetype_frequencies=ARCHETYPE_FREQUENCY_SETTINGS)
-NAME_GENERATION_QUEUE = name_generator.NameGenerationQueue(identity.REGISTRY)
 # A fresh identifier lets the browser distinguish the restarted server from
 # the old one even if the listening port comes back immediately.
 INSTANCE_ID = uuid.uuid4().hex
@@ -7957,15 +7935,8 @@ INDEX_HTML = r"""<!DOCTYPE html>
   </header>
   <p id="identity-page-status" role="status" aria-live="polite"></p>
   <div id="identity-gallery-view">
-    <div class="identity-gallery-layout">
-      <aside class="identity-race-sidebar" id="identity-race-plates" aria-label="Race categories">
-        <h2>Assign race</h2><p>Drag a recurring identity card onto a plate to assign its category and generate a name.</p>
-      </aside>
-      <div>
-        <div id="identity-gallery-cards" class="identity-gallery-grid"></div>
-        <p id="identity-gallery-empty" class="choice-hint" hidden>No recurring identities in this dataset yet. Scan to find identities appearing in at least two images.</p>
-      </div>
-    </div>
+    <div id="identity-gallery-cards" class="identity-gallery-grid"></div>
+    <p id="identity-gallery-empty" class="choice-hint" hidden>No recurring identities in this dataset yet. Scan to find identities appearing in at least two images.</p>
   </div>
   <section id="identity-detail-view" hidden>
     <button type="button" id="identity-detail-back">← All identities</button>
@@ -12852,30 +12823,8 @@ function identityCard(entry, onClick) {
   card.addEventListener('dragstart',event=>{ event.dataTransfer.setData('text/identity-id',entry.id); event.dataTransfer.effectAllowed='move'; });
   card.appendChild(makeIdentityFaceCrop(entry));
   const title=document.createElement('span'); title.className='identity-card-name'; title.textContent=entry.name || entry.display || entry.id; card.appendChild(title);
-  const category=entry.race_category ? entry.race_category : 'Race unassigned';
-  const status=entry.name ? 'named' : ['generating','queued'].includes(entry.name_status) ? 'name pending' : entry.name_status==='error' ? 'name failed' : 'needs name';
-  const meta=document.createElement('span'); meta.className='identity-card-meta'; meta.textContent=`${entry.image_count} images · ${category} · ${status}`; card.appendChild(meta);
+  const meta=document.createElement('span'); meta.className='identity-card-meta'; meta.textContent=`${entry.image_count} images · recurring`; card.appendChild(meta);
   card.onclick=onClick; return card;
-}
-function buildIdentityRacePlates() {
-  const sidebar=document.getElementById('identity-race-plates');
-  if(sidebar.dataset.ready) return;
-  sidebar.dataset.ready='1';
-  for(const race of state.appearanceSchema?.races || []) {
-    const plate=document.createElement('button'); plate.type='button'; plate.className='identity-race-plate'; plate.textContent=race;
-    plate.addEventListener('dragover',event=>{ event.preventDefault(); plate.classList.add('drag-over'); });
-    plate.addEventListener('dragleave',()=>plate.classList.remove('drag-over'));
-    plate.addEventListener('drop',event=>{ event.preventDefault(); plate.classList.remove('drag-over'); const id=event.dataTransfer.getData('text/identity-id'); const entry=identityCatalog.find(item=>item.id===id); if(entry) assignIdentityRace(entry,race); });
-    sidebar.appendChild(plate);
-  }
-}
-async function assignIdentityRace(entry,race) {
-  const status=document.getElementById('identity-page-status'); status.textContent=`Assigning ${race} and generating a name…`;
-  try {
-    await api('/api/identity_assign_race',{image:entry.image,identity_id:entry.id,race_category:race});
-    status.textContent=`${race} assigned. A unique female first-and-last name is being generated.`;
-    await loadIdentityGallery();
-  } catch(err) { status.textContent=`Could not assign race or generate name: ${err.message || String(err)}`; }
 }
 async function loadIdentityGallery() {
   const cards=document.getElementById('identity-gallery-cards');
@@ -12884,10 +12833,10 @@ async function loadIdentityGallery() {
     const result=await api('/api/identity_gallery',{}); identityCatalog=(result.identities || []).filter(identity=>identity.image_count >= 2).sort((a,b)=>b.image_count-a.image_count || String(a.name || a.id).localeCompare(String(b.name || b.id)));
     cards.replaceChildren();
     for(const entry of identityCatalog) cards.appendChild(identityCard(entry,()=>openIdentityDetail(entry)));
-    buildIdentityRacePlates();
+    const identityTab=document.getElementById('identity-library-tab');
+    if(identityTab) identityTab.textContent=`Recurring identities · ${identityCatalog.length}`;
     const empty=document.getElementById('identity-gallery-empty'); empty.hidden=identityCatalog.length>0;
     if(!identityCatalog.length) empty.textContent='No recurring identities in this dataset yet. Scan to find identities appearing in at least two images.';
-    if(identityCatalog.some(item=>['queued','generating'].includes(item.name_status)) && !document.getElementById('identity-library-page').hidden && !document.getElementById('identity-gallery-view').hidden) setTimeout(loadIdentityGallery,4000);
   } catch(err) { document.getElementById('identity-page-status').textContent=`Could not refresh identities; previous results are still shown. ${err.message || String(err)}`; }
 }
 async function openIdentityDetail(entry) {
@@ -12895,8 +12844,8 @@ async function openIdentityDetail(entry) {
   document.getElementById('identity-gallery-view').hidden=true;
   document.getElementById('identity-detail-view').hidden=false;
   document.getElementById('identity-detail-title').textContent=entry.name || entry.id;
-  document.getElementById('identity-detail-label').textContent=`${entry.race_category || 'Race unassigned'} · ${entry.name_status || 'unnamed'}`;
-  document.getElementById('identity-burst-shoot').hidden=entry.name_status==='burst';
+  document.getElementById('identity-detail-label').textContent=`${entry.image_count || 0} appearances in this dataset`;
+  document.getElementById('identity-burst-shoot').hidden=/^Burst Shoot \d+$/.test(entry.name || '');
   const grid=document.getElementById('identity-occurrence-grid'); grid.replaceChildren();
   document.getElementById('identity-page-status').textContent='Loading images…';
   try {
@@ -12906,28 +12855,7 @@ async function openIdentityDetail(entry) {
       card.title=face.image; grid.appendChild(card);
     }
     document.getElementById('identity-page-status').textContent=`${identityDetailFaces.length} detected image${identityDetailFaces.length===1?'':'s'} in this dataset`;
-    if(['queued','generating'].includes(entry.name_status)) watchIdentityName(entry.id);
   } catch(err) { document.getElementById('identity-page-status').textContent=`Could not load identity images: ${err.message || String(err)}`; }
-}
-async function watchIdentityName(identityId) {
-  while(identityDetail?.id===identityId && !document.getElementById('identity-detail-view').hidden) {
-    await new Promise(resolve=>setTimeout(resolve,3000));
-    if(identityDetail?.id!==identityId || document.getElementById('identity-detail-view').hidden) return;
-    try {
-      const response=await api('/api/identity_name_status',{identity_id:identityId}), naming=response.identity;
-      identityDetail={...identityDetail,...naming,display:naming.name || identityDetail.id};
-      document.getElementById('identity-detail-label').textContent=`${naming.race_category || 'Race unassigned'} · ${naming.name_status}`;
-      if(naming.name_status==='named' && naming.name) {
-        document.getElementById('identity-detail-title').textContent=naming.name;
-        document.getElementById('identity-page-status').textContent=`Generated name assigned: ${naming.name}`;
-        await loadIdentityGallery(); return;
-      }
-      if(naming.name_status==='error') {
-        document.getElementById('identity-page-status').textContent=`Name generation failed: ${naming.name_error || 'Unknown error'}. Drop the identity onto its race plate to retry.`; return;
-      }
-      document.getElementById('identity-page-status').textContent='Generating a unique female first-and-last name…';
-    } catch(err) { document.getElementById('identity-page-status').textContent=`Waiting for name-generation status: ${err.message || String(err)}`; }
-  }
 }
 document.getElementById('identity-detail-back').addEventListener('click',showIdentityGallery);
 document.getElementById('identity-burst-shoot').addEventListener('click', async()=>{
@@ -13067,14 +12995,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(WORKSPACE.set_identity_name(body.get('image'), body.get('identity_id'), body.get('name', '')))
             elif self.path == "/api/identity_burst_shoot":
                 self._send_json(WORKSPACE.mark_identity_burst_shoot(body.get('image'), body.get('identity_id')))
-            elif self.path == "/api/identity_assign_race":
-                self._send_json(WORKSPACE.assign_identity_race(body.get('image'), body.get('identity_id'), body.get('race_category')))
-            elif self.path == "/api/identity_name_status":
-                naming = identity.REGISTRY.identity_naming(body.get('identity_id'))
-                if naming.get('name_status') == 'named':
-                    with WORKSPACE.lock:
-                        WORKSPACE._refresh_identity_captions_unlocked()
-                self._send_json({'identity': naming})
+
             elif self.path == "/api/reboot":
                 if self.headers.get_content_type() != "application/json":
                     raise ValueError("Reboot requires an application/json request.")
