@@ -11,6 +11,13 @@ class PoseActionSubjectDedupTests(unittest.TestCase):
         ]}
         self.assertEqual(trees._compile_pose_action(state), "She's doing XYZ, ABC")
 
+    def test_she_leadin_is_detected_without_the_word_doing(self):
+        state = {"pose_actions": [
+            {"id": "a", "label": "", "caption": "She's waving"},
+            {"id": "b", "label": "", "caption": "she's smiling"},
+        ]}
+        self.assertEqual(trees._compile_pose_action(state), "She's waving, smiling")
+
     def test_does_not_remove_leadin_when_first_action_does_not_have_it(self):
         state = {"pose_actions": [
             {"id": "a", "label": "", "caption": "Waving"},
