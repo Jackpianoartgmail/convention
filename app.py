@@ -3454,6 +3454,7 @@ class Workspace:
                     _migrate_splay_amount_pending_to_foot_width(data[img])
                     _migrate_pending_seat_height(data[img])
                     _migrate_pending_crossed_module(data[img])
+                    appearance.migrate_black_race_label(data[img]['state'])
                     appearance.migrate_skin_undertones(data[img]['state'])
                     appearance.migrate_lower_body_labels(data[img]['state'])
                     appearance.migrate_podgy_label(data[img]['state'])

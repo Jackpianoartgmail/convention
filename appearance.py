@@ -12,7 +12,7 @@ from pathlib import Path
 
 import group
 
-RACES = ["Western European", "Eastern European", "Mediterranean", "Nordic", "Black",
+RACES = ["Western European", "Eastern European", "Mediterranean", "Nordic", "Black — African", "Afro-American",
          "Latina", "Afro-Latina", "Afro-Middle Eastern", "East Asian", "Southeast Asian", "South Asian", "Middle Eastern", "African mixed race", "Middle Eastern mixed race", "Asian mixed race", "European mixed race", "Mixed-race"]
 
 # Single-choice groups replace their previous value. Other groups accumulate
@@ -315,7 +315,8 @@ RACE_SKIN_GROUPS = ("skin_tone", "skin_undertone")
 # User-defined tagging shortcuts, not biological rules. Do not silently
 # rewrite previously saved combinations that fall outside these filters.
 SKIN_TONE_RESTRICTIONS = {
-    "Black": ("Pale skin", "Fair skin"),
+    "Black — African": ("Pale skin", "Fair skin"),
+    "Afro-American": ("Pale skin", "Fair skin"),
     "Western European": ("Black skin",),
     "Eastern European": ("Black skin",),
     "Nordic": ("Black skin",),
@@ -402,6 +403,30 @@ def join_descriptions(parts):
     if len(parts) <= 1: return ''.join(parts)
     if len(parts) == 2: return ' and '.join(parts)
     return ', '.join(parts[:-1]) + ' and ' + parts[-1]
+
+
+def migrate_black_race_label(state):
+    """Rename the legacy Black race label to Black — African, preserving assignments."""
+    if not isinstance(state, dict):
+        return
+    if state.get('subject_race') == 'Black':
+        state['subject_race'] = 'Black — African'
+    data = state.get('group_race_skin')
+    if not isinstance(data, dict):
+        return
+    people = list(data.get('slots', {}).values()) if isinstance(data.get('slots'), dict) else []
+    people.append(data.get('man_labels'))
+    for person in people:
+        if isinstance(person, dict) and person.get('race') == 'Black':
+            person['race'] = 'Black — African'
+    counts = data.get('counts')
+    races = counts.get('race') if isinstance(counts, dict) else None
+    if isinstance(races, dict) and 'Black' in races:
+        old = races.pop('Black')
+        if 'Black — African' not in races:
+            races['Black — African'] = old
+        elif isinstance(old, int) and not isinstance(old, bool) and isinstance(races['Black — African'], int) and not isinstance(races['Black — African'], bool):
+            races['Black — African'] = max(old, races['Black — African'])
 
 
 def migrate_podgy_label(state):
