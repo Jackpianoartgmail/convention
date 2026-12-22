@@ -3933,6 +3933,80 @@ class Workspace:
                 self._save_unlocked()
             return self._get_summary_unlocked()
 
+    def copy_image_tags(self, folder, source, images):
+        """Give other images the Pose Actions tags of one image, as a single undo step.
+
+        Each kind of tag the source has replaces that kind on the target. Kinds the
+        source does not have are left alone, so copying never just wipes a tag.
+        """
+        if not isinstance(source, str) or not isinstance(images, list) or not images or any(not isinstance(i, str) for i in images):
+            raise ValueError('Drag one image onto another to copy its tags')
+        with self.lock:
+            targets = [i for i in dict.fromkeys(images) if i != source]
+            if not self.folder or str(self.folder) != folder or any(i not in self.data for i in [source, *targets]):
+                raise ValueError('The loaded folder or images changed.')
+            origin = self.data[source]
+            if not targets or any(self.data[i]['state'].get('group_mode') for i in [source, *targets]):
+                raise ValueError('Tags can only be copied between single-person images')
+            state = origin['state']
+            actions = _pose_action_display(origin)
+            shot = state.get('camera_shot_modifier')
+            race = state.get('subject_race')
+            tags = {key: value for key, value in (state.get('beauty_tags') or {}).items()
+                    if key in appearance.BY_ID and isinstance(value, list) and value}
+            if not (actions or shot or race or tags):
+                raise ValueError(f'{source} has no tags to copy. Drag the tagged image onto the untagged one.')
+            if actions and any(rec.get('reviews') and not (rec['pose_node_id'] == 'pose_action' and set(rec['reviews']) == {'pose'})
+                               for rec in (self.data[i] for i in targets)):
+                raise ValueError('Finish the pending review on the target image before copying actions to it')
+            skipped, changes = set(), {}
+            for name in targets:
+                rec = copy.deepcopy(self.data[name])
+                target = rec['state']
+                if race: target['subject_race'] = race
+                if shot: target['camera_shot_modifier'] = shot
+                if tags:
+                    merged = target.setdefault('beauty_tags', {})
+                    for group_id, values in tags.items():
+                        if group_id == 'nipple_areola':
+                            allowed = piercing_labels_for_state(target)
+                            wrong = {v for v in values if v in appearance.PIERCING_SIDE_LABELS and v not in allowed}
+                            if wrong:
+                                skipped.update(wrong)
+                                values = [v for v in values if v not in wrong]
+                                if not values: continue
+                        for value in values: appearance.apply_makeup_exclusions(merged, group_id, value)
+                        merged[group_id] = list(values)
+                        for extra in ('beauty_y', 'beauty_z'):
+                            saved = {k: v for k, v in (state.get(extra) or {}).get(group_id, {}).items() if k in values}
+                            if saved: target.setdefault(extra, {})[group_id] = saved
+                            elif isinstance(target.get(extra), dict): target[extra].pop(group_id, None)
+                    # A hairless amount and a hair shape cannot both survive.
+                    hairless = 'Shaved / hairless' in merged.get('pubic_hair_amount', [])
+                    details = ('pubic_hair_shape', 'pubic_hair_distribution')
+                    if hairless and 'pubic_hair_amount' in tags:
+                        for key in details: merged.pop(key, None)
+                    elif hairless and any(key in tags for key in details):
+                        merged.pop('pubic_hair_amount', None)
+                    if not merged: target.pop('beauty_tags', None)
+                if actions and actions != _pose_action_display(rec):
+                    target['pose_actions'] = copy.deepcopy(actions)
+                    target.pop('pose_action_id', None); target.pop('pose_action_text', None)
+                    if rec['pose_node_id'] != 'pose_action':
+                        rec.setdefault('choices', {}).setdefault('pose', {})['pose_action'] = {
+                            'node_id': 'pose_action', 'title': 'Action Detail (optional)', 'option_id': 'continue_actions',
+                            'label': ', '.join(x.get('label', x['caption']) for x in actions),
+                            'updates': {'pose_actions': copy.deepcopy(actions)}}
+                if rec != self.data[name]: changes[name] = rec
+            if changes:
+                history = list(self.history); self._push_history_unlocked()
+                try:
+                    self.data.update(changes)
+                    self._save_unlocked()
+                except Exception:
+                    self.data = self.history[-1]; self.history = history; raise
+            return {'state': self._get_summary_unlocked(), 'changed': len(changes), 'skipped': sorted(skipped)}
+
     def set_pose_action_batch(self, images, option_id):
         # Retain the earlier API while adopting additive modifier semantics.
         return self.set_pose_action_tags(images, option_id, 'clear' if option_id == 'none' else 'add')
@@ -7751,6 +7825,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
   .subject-sticker button { flex: none; min-width: 14px; border: 0; border-radius: 0; background: transparent; color: white; cursor: pointer; padding: 0; font-size: 14px; line-height: 1; }
   .subject-sticker button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
   .card.subject-drop { outline: 3px solid #a78bfa; outline-offset: 1px; }
+  .card.tag-copy-drop { outline: 3px solid #6ee7b7; outline-offset: 1px; }
   .card img.group-race-image { pointer-events: auto; }
   .card img.group-race-image.subject-drop { outline: 3px solid #a78bfa; outline-offset: -3px; }
   .model-action-indicator { display: inline-block; font-size: 10px; font-weight: 600; margin-left: 8px; padding: 1px 5px; border: 1px solid currentColor; border-radius: 8px; opacity: .9; }
@@ -11093,6 +11168,30 @@ async function setCameraShot(images, shot, requireVisible = false) {
   } catch (_) { /* api reports the failure */ }
   finally { cameraShotPending=false; }
 }
+// Dropping one Pose Actions image on another copies its tags. Dropping on a
+// selected image copies them to the whole selection.
+function tagCopyTarget(drag, x, y) {
+  if (state.tab !== 'pose-actions' || !drag.cardImg) return null;
+  const card = document.elementFromPoint(x, y)?.closest('#grid .card');
+  const over = card?.dataset.img;
+  if (!over || over === drag.cardImg) return null;
+  const many = drag.baseSelection.has(over) ? [...drag.baseSelection].filter(img => img !== drag.cardImg && isImageVisible(img)) : [over];
+  return {card, images: many};
+}
+let tagCopyPending = false;
+async function copyImageTags(source, images) {
+  if (tagCopyPending || !images.length) return;
+  const folder=state.folder, token=imageCacheToken;
+  tagCopyPending=true;
+  try {
+    const data=await api('/api/copy_tags', {folder, source, images});
+    if(state.folder===folder && imageCacheToken===token){
+      syncState(data.state);
+      if(data.skipped.length)alert(`Copied, except ${data.skipped.join(', ')}: it does not match the camera/pose details of every image.`);
+    }
+  } catch (_) { /* api reports the failure */ }
+  finally { tagCopyPending=false; }
+}
 function renderCameraShotModifiers() {
   const host=document.getElementById('camera-shot-modifiers');
   host.hidden=state.tab!=='camera' || !!editMode;
@@ -12856,6 +12955,12 @@ window.addEventListener("mousemove", (e) => {
     ghost.textContent = `Assign ${state.selected.size} image(s)`;
 
     const atPoint = document.elementFromPoint(e.clientX, e.clientY);
+    const copyTo = tagCopyTarget(dragState, e.clientX, e.clientY);
+    document.querySelectorAll('.card.tag-copy-drop').forEach(c => c.classList.remove('tag-copy-drop'));
+    if (copyTo) {
+      copyTo.card.classList.add('tag-copy-drop');
+      ghost.textContent = `Copy tags to ${copyTo.images.length} image(s)`;
+    }
     document.getElementById("tab-group").classList.toggle("group-drop", state.tab === "pose" && !!atPoint?.closest("#tab-group"));
     const target = atPoint?.closest(".bucket-target");
     document.querySelectorAll(".bucket-target").forEach(b => {
@@ -12927,6 +13032,14 @@ window.addEventListener("mouseup", (e) => {
   }
 
   if (ds.mode === "bucket") {
+    document.querySelectorAll('.card.tag-copy-drop').forEach(c => c.classList.remove('tag-copy-drop'));
+    const copyTo = tagCopyTarget(ds, e.clientX, e.clientY);
+    if (copyTo) {
+      state.selected = new Set(ds.baseSelection);
+      updateSelectionDOM();
+      copyImageTags(ds.cardImg, copyTo.images);
+      return;
+    }
     if (state.tab === "pose" && document.elementFromPoint(e.clientX, e.clientY)?.closest("#tab-group")) {
       routeSelectedGroup(true); return;
     }
@@ -13689,6 +13802,8 @@ class Handler(BaseHTTPRequestHandler):
                         body.get("target_node"),
                     )
                 )
+            elif self.path == "/api/copy_tags":
+                self._send_json(WORKSPACE.copy_image_tags(body.get("folder", ""), body.get("source", ""), body.get("images", [])))
             elif self.path == "/api/undo":
                 self._send_json(WORKSPACE.undo())
             elif self.path == "/api/head_tilt":
