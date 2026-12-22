@@ -13,7 +13,7 @@ from pathlib import Path
 import group
 
 RACES = ["Western European", "Eastern European", "Mediterranean", "Nordic", "Black",
-         "Latina", "Afro-Latina", "East Asian", "Southeast Asian", "South Asian", "Middle Eastern", "Mixed-race"]
+         "Latina", "Afro-Latina", "Afro-Middle Eastern", "East Asian", "Southeast Asian", "South Asian", "Middle Eastern", "Mixed-race"]
 
 # Single-choice groups replace their previous value. Other groups accumulate
 # independent labels; all sections start empty and stay optional.
