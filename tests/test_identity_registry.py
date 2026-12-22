@@ -37,6 +37,12 @@ class IdentityRegistryTests(unittest.TestCase):
         self.assertIn(identity_id, self.registry.globally_recurring_ids())
         self.assertEqual(self.registry.dataset_status("/dataset-b", ["c.jpg"])["recurring"], 0)
 
+    def test_large_active_image_lists_do_not_exceed_sqlite_parameter_limit(self):
+        image_names = [f"image-{index}.jpg" for index in range(1500)]
+        self.assertEqual(self.registry.dataset_status('/dataset', image_names), {"recurring": 0, "identities": 0})
+        self.assertEqual(self.registry.gallery('/dataset', image_names), [])
+        self.assertEqual(self.registry.occurrences('/dataset', 'identity-missing', image_names), [])
+
     def test_gallery_returns_one_face_crop_per_identity_and_occurrence_faces(self):
         face = {"embedding": [0.0, 1.0], "bbox": [10, 20, 40, 60]}
         identity_id = self.registry.replace_image_faces("/dataset", "a.jpg", "crop-a", [face])[0]

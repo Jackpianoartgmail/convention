@@ -3434,7 +3434,7 @@ class Workspace:
                 face['display'] = name or identity_id
             return faces
 
-    def load_folder(self, folder_path: str) -> dict:
+    def load_folder(self, folder_path: str, *, build_summary: bool = True) -> dict | None:
         p = Path(folder_path).expanduser().resolve()
         if not p.is_dir():
             raise ValueError(f"Directory not found: {folder_path}")
@@ -3457,8 +3457,7 @@ class Workspace:
             _require_not_missing(ws_file, p, 'workspace', 'Workspace JSON')
             loaded = {}
             if ws_file.exists():
-                raw, loaded = _read_valid_json(ws_file, _workspace_valid, 'Workspace JSON', p, 'workspace')
-                _snapshot_json(p, 'workspace', raw, _workspace_valid)
+                _raw, loaded = _read_valid_json(ws_file, _workspace_valid, 'Workspace JSON', p, 'workspace')
             # Also protect and snapshot the app-wide module library in this dataset.
             GROUP_MODULE_SETTINGS.backup_to(p)
             data = {}
@@ -3488,8 +3487,10 @@ class Workspace:
             self.folder, self.images, self.data = p, images, data
             self.history.clear()
             self._refresh_identity_captions_unlocked()
-            self._save_unlocked()
-            return self._get_summary_unlocked()
+            # Loading and migrations are in-memory only; the next actual edit
+            # snapshots and persists them. Avoid rewriting/backing up a possibly
+            # multi-gigabyte workspace just to open or reboot the app.
+            return self._get_summary_unlocked() if build_summary else None
 
     def _save_unlocked(self):
         if not self.folder:
@@ -9468,18 +9469,25 @@ async function api(path, body) {
   return res.json();
 }
 
+let workspaceRequestGeneration = 0;
 async function loadFolder() {
   if (state.tab === "group" && !confirmGroupDiscard()) return;
   const folder = document.getElementById("folder-input").value.trim();
   if (!folder) return;
-  await initialWorkspaceReady;
-  const data = await api("/api/load", {folder});
-  imageCacheToken = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  groupDirty = false; groupDraft = null;
-  syncState(data);
+  const generation = ++workspaceRequestGeneration;
+  try {
+    const data = await api("/api/load", {folder});
+    if (generation !== workspaceRequestGeneration) return;
+    imageCacheToken = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    groupDirty = false; groupDraft = null;
+    syncState(data);
+  } catch (error) {
+    document.getElementById("reboot-status").textContent = `Could not load folder: ${error.message || String(error)}`;
+  }
 }
 
 async function initializeWorkspace() {
+  const generation = workspaceRequestGeneration;
   try {
     const response = await fetch("/api/health", {cache: "no-store"});
     if (!response.ok) throw new Error("Unable to check the application status.");
@@ -9490,6 +9498,7 @@ async function initializeWorkspace() {
     const res = await fetch("/api/state", {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}", cache: "no-store"});
     if (!res.ok) throw new Error("Unable to restore the workspace.");
     const data = await res.json();
+    if (generation !== workspaceRequestGeneration) return;
     if (data.folder) syncState(data, {preserveFolderInput: true});
   } catch (error) {
     document.getElementById("reboot-status").textContent = "Could not reconnect to the app. Refresh to retry.";
@@ -9505,7 +9514,7 @@ async function rebootApp() {
   button.disabled = true;
   status.textContent = "Rebooting…";
   try {
-    await initialWorkspaceReady;
+    // Reboot must remain usable even if initial workspace restoration is slow.
     const response = await fetch("/api/reboot", {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}", cache: "no-store"});
     if (!response.ok) throw new Error(await response.text());
     const {instance_id: oldInstance} = await response.json();
@@ -13398,7 +13407,7 @@ def main():
     folder = os.environ.pop(_REBOOT_FOLDER_ENV, "")
     if folder:
         try:
-            WORKSPACE.load_folder(folder)
+            WORKSPACE.load_folder(folder, build_summary=False)
         except Exception as exc:
             STARTUP_ERROR = f"Could not reopen {folder}: {exc}"
             print(STARTUP_ERROR, file=sys.stderr, flush=True)

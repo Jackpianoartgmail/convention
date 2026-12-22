@@ -33,6 +33,13 @@ class IdentityRegistry:
         db.execute("PRAGMA journal_mode=WAL")
         return db
 
+    @staticmethod
+    def _set_active_images(db, image_names):
+        db.execute("CREATE TEMP TABLE IF NOT EXISTS active_identity_images (name TEXT PRIMARY KEY)")
+        db.execute("DELETE FROM active_identity_images")
+        db.executemany("INSERT OR IGNORE INTO active_identity_images(name) VALUES (?)",
+                       ((name,) for name in image_names if isinstance(name, str)))
+
     def _init_db(self):
         with self.lock, self._connect() as db:
             db.executescript("""
@@ -214,9 +221,12 @@ class IdentityRegistry:
     def identity_name_jobs(self, identity_ids):
         ids=list(dict.fromkeys(identity_ids))
         if not ids:return {}
-        marks=','.join('?' for _ in ids)
+        rows=[]
         with self.lock, self._connect() as db:
-            rows=db.execute(f"SELECT id,race_category,name_status,name_error,name FROM identities WHERE id IN ({marks})",ids).fetchall()
+            for start in range(0,len(ids),500):
+                chunk=ids[start:start+500]
+                marks=','.join('?' for _ in chunk)
+                rows.extend(db.execute(f"SELECT id,race_category,name_status,name_error,name FROM identities WHERE id IN ({marks})",chunk).fetchall())
         return {i:{'race_category':race or '', 'name_status':status, 'name_error':error or '', 'name':name or ''}
                 for i,race,status,error,name in rows}
 
@@ -233,15 +243,16 @@ class IdentityRegistry:
         names = list(image_names)
         if not names:
             return []
-        marks = ",".join("?" for _ in names)
         with self.lock, self._connect() as db:
-            rows = db.execute(f"""SELECT f.identity_id,i.name,i.race_category,i.name_status,i.name_error,f.image_name,f.face_index,f.bbox,c.image_count
-                FROM faces f JOIN identities i ON i.id=f.identity_id
-                JOIN (SELECT identity_id,COUNT(DISTINCT image_name) AS image_count FROM faces
-                      WHERE dataset=? AND image_name IN ({marks}) GROUP BY identity_id) c
-                  ON c.identity_id=f.identity_id
-                WHERE f.dataset=? AND f.image_name IN ({marks})
-                ORDER BY f.identity_id,f.image_name,f.face_index""", (dataset,*names,dataset,*names)).fetchall()
+            self._set_active_images(db, names)
+            rows = db.execute("""SELECT f.identity_id,i.name,i.race_category,i.name_status,i.name_error,f.image_name,f.face_index,f.bbox,c.image_count
+                FROM faces f JOIN active_identity_images a ON a.name=f.image_name
+                JOIN identities i ON i.id=f.identity_id
+                JOIN (SELECT f2.identity_id,COUNT(DISTINCT f2.image_name) AS image_count FROM faces f2
+                      JOIN active_identity_images a2 ON a2.name=f2.image_name
+                      WHERE f2.dataset=? GROUP BY f2.identity_id) c ON c.identity_id=f.identity_id
+                WHERE f.dataset=?
+                ORDER BY f.identity_id,f.image_name,f.face_index""", (dataset,dataset)).fetchall()
         seen, result = set(), []
         for identity_id, name, race_category, name_status, name_error, image_name, face_index, bbox, image_count in rows:
             if identity_id in seen:
@@ -259,11 +270,11 @@ class IdentityRegistry:
         names = list(image_names)
         if not names:
             return []
-        marks = ",".join("?" for _ in names)
         with self.lock, self._connect() as db:
-            rows = db.execute(f"""SELECT image_name,face_index,bbox FROM faces
-                WHERE dataset=? AND identity_id=? AND image_name IN ({marks})
-                ORDER BY image_name,face_index""", (dataset,identity_id,*names)).fetchall()
+            self._set_active_images(db, names)
+            rows = db.execute("""SELECT f.image_name,f.face_index,f.bbox FROM faces f
+                JOIN active_identity_images a ON a.name=f.image_name
+                WHERE f.dataset=? AND f.identity_id=? ORDER BY f.image_name,f.face_index""", (dataset,identity_id)).fetchall()
         return [{'image':image_name,'face_index':index,'bbox':json.loads(box) if box else None}
                 for image_name,index,box in rows]
 
@@ -271,9 +282,12 @@ class IdentityRegistry:
         ids = list(dict.fromkeys(i for i in identity_ids if isinstance(i, str)))
         if not ids:
             return {}
-        marks = ",".join("?" for _ in ids)
+        rows=[]
         with self.lock, self._connect() as db:
-            rows = db.execute(f"SELECT id,name FROM identities WHERE id IN ({marks})", ids).fetchall()
+            for start in range(0,len(ids),500):
+                chunk=ids[start:start+500]
+                marks=','.join('?' for _ in chunk)
+                rows.extend(db.execute(f"SELECT id,name FROM identities WHERE id IN ({marks})",chunk).fetchall())
         return {identity_id: name for identity_id, name in rows}
 
     def recurring_ids(self, dataset, image_names):
@@ -281,10 +295,11 @@ class IdentityRegistry:
         names = list(image_names)
         if not names:
             return set()
-        marks = ",".join("?" for _ in names)
         with self.lock, self._connect() as db:
-            rows = db.execute(f"""SELECT identity_id,COUNT(DISTINCT image_name) FROM faces
-                WHERE dataset=? AND image_name IN ({marks}) GROUP BY identity_id HAVING COUNT(DISTINCT image_name)>=2""", (dataset,*names)).fetchall()
+            self._set_active_images(db, names)
+            rows = db.execute("""SELECT f.identity_id,COUNT(DISTINCT f.image_name) FROM faces f
+                JOIN active_identity_images a ON a.name=f.image_name
+                WHERE f.dataset=? GROUP BY f.identity_id HAVING COUNT(DISTINCT f.image_name)>=2""", (dataset,)).fetchall()
         return {identity_id for identity_id, _ in rows}
 
     def globally_recurring_ids(self):
@@ -298,10 +313,11 @@ class IdentityRegistry:
         names = list(image_names)
         if not names:
             return {"recurring": 0, "identities": 0}
-        marks = ",".join("?" for _ in names)
         with self.lock, self._connect() as db:
-            rows = db.execute(f"""SELECT identity_id,COUNT(DISTINCT image_name) FROM faces
-                WHERE dataset=? AND image_name IN ({marks}) GROUP BY identity_id""", (dataset,*names)).fetchall()
+            self._set_active_images(db, names)
+            rows = db.execute("""SELECT f.identity_id,COUNT(DISTINCT f.image_name) FROM faces f
+                JOIN active_identity_images a ON a.name=f.image_name
+                WHERE f.dataset=? GROUP BY f.identity_id""", (dataset,)).fetchall()
         counts = [n for _,n in rows]
         return {"recurring": sum(n >= 2 for n in counts), "identities": len(counts)}
 
