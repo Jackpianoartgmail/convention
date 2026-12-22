@@ -3,7 +3,9 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
+import app
 import app_update
 
 
@@ -61,11 +63,27 @@ class UpdateOnRebootTests(unittest.TestCase):
         self.assertIn('other', result['message'])
         self.assertEqual(self.installed(), 'two')
 
+    def test_each_reboot_is_logged(self):
+        self.publish('two')
+        self.run_update()
+        self.run_update()
+        log = (self.mine / app_update.LOG).read_text().splitlines()
+        self.assertEqual([line.split(': ')[0].split()[-1] for line in log], ['updated', 'current'])
+
     def test_local_edits_are_never_overwritten(self):
         (self.mine / 'app.py').write_text('my edit')
         self.publish('two')
         self.assertEqual(self.run_update(), 'failed')
         self.assertEqual((self.mine / 'app.py').read_text(), 'my edit')
+
+
+class SinglePortTests(unittest.TestCase):
+    def test_a_second_copy_on_windows_is_refused(self):
+        with mock.patch.object(app.RestartableHTTPServer, 'allow_reuse_address', False):
+            first = app._start_server(('127.0.0.1', 0))
+            self.addCleanup(first.server_close)
+            with self.assertRaisesRegex(SystemExit, 'already in use'):
+                app._start_server(first.server_address, attempts=2, delay=0)
 
 
 if __name__ == '__main__':

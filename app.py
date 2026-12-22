@@ -9,6 +9,7 @@ import os
 import re
 import sys
 import threading
+import time
 import uuid
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -14002,6 +14003,9 @@ class Handler(BaseHTTPRequestHandler):
 class RestartableHTTPServer(ThreadingHTTPServer):
     # Wait for in-flight requests to finish and save before replacing Python.
     daemon_threads = False
+    # On Windows, "reuse address" lets a second copy share a port without any
+    # error, and the browser may then keep talking to the older one.
+    allow_reuse_address = os.name != 'nt'
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -14018,6 +14022,20 @@ class RestartableHTTPServer(ThreadingHTTPServer):
     def begin_reboot(self):
         # shutdown must run in a different thread from serve_forever.
         threading.Thread(target=self.shutdown, daemon=True).start()
+
+
+def _start_server(address, attempts=20, delay=0.5):
+    """Bind the port, allowing a moment for a restarting copy to let go of it."""
+    for attempt in range(attempts):
+        try:
+            return RestartableHTTPServer(address, Handler)
+        except OSError:
+            if attempt == attempts - 1:
+                raise SystemExit(
+                    f"CaptionX could not start: port {address[1]} is already in use. Another copy is "
+                    "probably still running. Close all of its windows (or end python in Task Manager), "
+                    "then start it again.")
+            time.sleep(delay)
 
 
 def main():
@@ -14039,7 +14057,7 @@ def main():
         except Exception as exc:
             STARTUP_ERROR = f"Could not reopen {folder}: {exc}"
             print(STARTUP_ERROR, file=sys.stderr, flush=True)
-    server = RestartableHTTPServer((args.host, args.port), Handler)
+    server = _start_server((args.host, args.port))
     print(f"CaptionX running at http://127.0.0.1:{args.port}", flush=True)
     try:
         server.serve_forever()

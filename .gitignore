@@ -2,3 +2,4 @@
 .convention_identities.sqlite3
 .convention_identities.sqlite3-shm
 .convention_identities.sqlite3-wal
+_reboot_log.txt

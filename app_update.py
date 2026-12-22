@@ -6,10 +6,12 @@ never thrown away, and a version that cannot start is rolled back.
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPOSITORY = "https://github.com/Jackpianoartgmail/convention.git"
+LOG = "_reboot_log.txt"
 
 
 def _git(directory, *args, timeout=30):
@@ -50,13 +52,30 @@ def _builds_on(directory, older, newer):
 
 
 def update(directory=HERE, check=starts):
-    """Move to the newest safe version and describe what happened."""
+    """Move to the newest safe version, note the outcome in a log and describe it."""
+    before = _git(directory, "rev-parse", "--short", "HEAD")[1]
+    result = _update(directory, check)
+    after = _git(directory, "rev-parse", "--short", "HEAD")[1]
+    try:
+        with open(Path(directory) / LOG, "a", encoding="utf-8") as log:
+            log.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {before} -> {after} "
+                      f"{result['status']}: {' '.join(result['message'].split())}\n")
+    except OSError:
+        pass
+    return result
+
+
+def _update(directory, check):
     ok, old = _git(directory, "rev-parse", "--verify", "HEAD")
     if not ok:
         return {"status": "unavailable", "message": "Not updated: this folder is not a Git copy."}
     remotes = _git(directory, "remote")[1].split()
     source = ("origin" if "origin" in remotes else remotes[0]) if remotes else REPOSITORY
-    ok, error = _git(directory, "fetch", "--prune", source, "+refs/heads/*:refs/update-source/*", timeout=60)
+    for attempt in range(2):  # A single dropped connection should not skip the update.
+        ok, error = _git(directory, "fetch", "--prune", source, "+refs/heads/*:refs/update-source/*", timeout=60)
+        if ok:
+            break
+        time.sleep(2 if attempt == 0 else 0)
     if not ok:
         return {"status": "failed", "message": "Not updated: GitHub could not be reached. " + error[-200:]}
     ok, listing = _git(directory, "for-each-ref", "--sort=-committerdate",
