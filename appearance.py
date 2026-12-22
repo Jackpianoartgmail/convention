@@ -158,7 +158,7 @@ GROUPS = [
     {"id": "hair_texture", "title": "Hair — Texture / Weight", "options": ["Thick hair", "Heavy hair", "Voluminous hair", "Wispy hair", "Silky hair", "Shiny hair", "Coarse hair", "Frizzy hair", "Tousled hair", "Damp hair", "Wet hair"]},
     {"id": "hair_style", "title": "Hair — Style", "options": [
         "Permed hair", "Permed wavy", "Permed curly", "Permed coily", "Braids", "Box braids", "Cornrows", "Locs", "Twists", "Bun", "Single top bun", "Double top buns", "Afro puffs",
-        "Half-up hair", "Bangs", "Plaits", "Pigtails", "Tied up hair", "Middle parting", "Side parting", "Scraped back hair", "Side ponytail", "Back ponytail", "Top ponytail",
+        "Half-up hair", "Bangs", "Plaits", "Pigtails", "Tied up hair", "Middle parting", "Side parting", "Scraped back hair", "Side ponytail", "Back ponytail", "Top ponytail", "Fountain ponytail",
         "Pompadour", "Pixie cut", "Slicked back pixie", "Side swept pixie", "Tendrils", "Side fade", "Shaven sides", "Halo frizz"],
      "search_aliases": {"Side fade": "fade faded sides", "Shaven sides": "shaved sides shaved side",
                         "Slicked back pixie": "slicked-back pixie cut", "Side swept pixie": "side-swept pixie cut"},
