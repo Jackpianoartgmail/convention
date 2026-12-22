@@ -279,6 +279,28 @@ def _transparent_plate(title, items):
 
 _CLOTHING_PLATES = [_transparent_plate("Transparent tops and full body", TRANSPARENT_TOPS),
                     _transparent_plate("Transparent bottoms", TRANSPARENT_BOTTOMS)]
+# Full caption sentences. "Nipples" is deliberately never written: it pulls
+# image models towards topless output.
+POKIES_GARMENTS = ("Top", "Dress", "Shirt", "Bra", "Bodysuit")
+POKIES_STRENGTHS = {"Faint": "slightly raised in two small points",
+                    "Visible": "raised into two small points",
+                    "Prominent": "sharply raised into two points"}
+CLOTHING_CAPTIONS = {
+    f"{strength} pokies ({garment.lower()})":
+        f"Her {garment.lower()} has {strength.lower()} pokies, the fabric {shape}"
+    for garment in POKIES_GARMENTS for strength, shape in POKIES_STRENGTHS.items()
+}
+
+
+def _pokies_plate(garment):
+    # Picking any pokies tag replaces the previous one, whatever the garment.
+    mine = [f"{strength} pokies ({garment.lower()})" for strength in POKIES_STRENGTHS]
+    return {"title": f"{garment} pokies",
+            "conflicts": {label: [other for other in CLOTHING_CAPTIONS if other != label] for label in mine},
+            "choices": [{"title": strength, "label": label} for strength, label in zip(POKIES_STRENGTHS, mine)]}
+
+
+_CLOTHING_PLATES += [_pokies_plate(garment) for garment in POKIES_GARMENTS]
 GROUPS.append({"id": "clothing", "title": "Clothing",
                "options": ["Bust-hugging top"] + [c["label"] for p in _CLOTHING_PLATES for c in p["choices"]],
                "segmented": _CLOTHING_PLATES})
@@ -1038,7 +1060,8 @@ def caption_fields(state):
     group_race, group_skin = group_race_caption(state)
     group_appearance, group_skin_details, group_clothing = group_appearance_caption(state)
     worn = labels.get('clothing')
-    clothing = [wording.get('clothing', {}).get(value, value) for value in BY_ID['clothing']['options']
+    clothing = [wording.get('clothing', {}).get(value, CLOTHING_CAPTIONS.get(value, value))
+                for value in BY_ID['clothing']['options']
                 if isinstance(worn, list) and value in worn]
     clothing[1:] = [item[:1].lower() + item[1:] for item in clothing[1:]]
     if group_clothing: clothing.append(group_clothing[:1].lower() + group_clothing[1:] if clothing else group_clothing)
