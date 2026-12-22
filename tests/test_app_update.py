@@ -1,0 +1,72 @@
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+import app_update
+
+
+def git(directory, *args):
+    return subprocess.run(['git', '-C', str(directory), '-c', 'user.name=t', '-c', 'user.email=t@t', *args],
+                          check=True, capture_output=True, text=True).stdout.strip()
+
+
+@unittest.skipUnless(shutil.which('git'), 'Git is not installed')
+class UpdateOnRebootTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+        self.remote, self.mine = root / 'remote', root / 'mine'
+        self.remote.mkdir()
+        git(self.remote, 'init', '-q', '-b', 'main')
+        self.publish('one')
+        git(root, 'clone', '-q', str(self.remote), str(self.mine))
+
+    def publish(self, text, name='app.py'):
+        (self.remote / name).write_text(text)
+        git(self.remote, 'add', name)
+        git(self.remote, 'commit', '-q', '-m', text)
+
+    def run_update(self, check=lambda directory: True):
+        return app_update.update(self.mine, check)['status']
+
+    def installed(self):
+        return app_update.installed_version(self.mine)['subject']
+
+    def test_installs_newer_work_from_any_branch_and_then_reports_current(self):
+        git(self.remote, 'checkout', '-q', '-b', 'next')
+        self.publish('two')
+        self.assertEqual(self.run_update(), 'updated')
+        self.assertEqual(self.installed(), 'two')
+        self.assertEqual(self.run_update(), 'current')
+
+    def test_a_version_that_cannot_start_is_rolled_back(self):
+        self.publish('broken')
+        self.assertEqual(self.run_update(check=lambda directory: False), 'failed')
+        self.assertEqual(self.installed(), 'one')
+        self.assertEqual((self.mine / 'app.py').read_text(), 'one')
+
+    def test_unrelated_newer_work_is_not_installed(self):
+        self.publish('two')
+        self.run_update()
+        git(self.remote, 'checkout', '-q', '-b', 'other', 'HEAD~1')
+        (self.remote / 'app.py').write_text('elsewhere')
+        git(self.remote, 'add', 'app.py')
+        subprocess.run(['git', '-C', str(self.remote), '-c', 'user.name=t', '-c', 'user.email=t@t',
+                        'commit', '-q', '-m', 'elsewhere'], check=True,
+                       env={**__import__('os').environ, 'GIT_COMMITTER_DATE': '2090-01-01T00:00:00Z'})
+        result = app_update.update(self.mine, lambda directory: True)
+        self.assertIn('other', result['message'])
+        self.assertEqual(self.installed(), 'two')
+
+    def test_local_edits_are_never_overwritten(self):
+        (self.mine / 'app.py').write_text('my edit')
+        self.publish('two')
+        self.assertEqual(self.run_update(), 'failed')
+        self.assertEqual((self.mine / 'app.py').read_text(), 'my edit')
+
+
+if __name__ == '__main__':
+    unittest.main()

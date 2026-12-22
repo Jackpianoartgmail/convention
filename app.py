@@ -19,6 +19,7 @@ import color_coding
 import limb_counts
 import appearance
 import identity
+import app_update
 import name_generator
 import production
 import group
@@ -7266,6 +7267,8 @@ NAME_GENERATION_QUEUE = name_generator.NameGenerationQueue(identity.REGISTRY)
 INSTANCE_ID = uuid.uuid4().hex
 STARTUP_ERROR = ""
 _REBOOT_FOLDER_ENV = "CAPTIONX_REBOOT_FOLDER"
+_REBOOT_UPDATE_ENV = "CAPTIONX_REBOOT_UPDATE"
+UPDATE_INFO = None  # Installed version and the outcome of the last reboot's update.
 
 
 SUGGESTER = suggester_client.SuggesterClient()
@@ -7825,6 +7828,9 @@ INDEX_HTML = r"""<!DOCTYPE html>
   .subject-sticker button { flex: none; min-width: 14px; border: 0; border-radius: 0; background: transparent; color: white; cursor: pointer; padding: 0; font-size: 14px; line-height: 1; }
   .subject-sticker button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
   .card.subject-drop { outline: 3px solid #a78bfa; outline-offset: 1px; }
+  #update-info { font-size:11px; color:var(--muted); align-self:center; margin-left:14px; }
+  #update-info.update-new { color:#6ee7b7; }
+  #update-info.update-failed { color:#fbbf24; }
   .card.tag-copy-drop { outline: 3px solid #6ee7b7; outline-offset: 1px; }
   .card img.group-race-image { pointer-events: auto; }
   .card img.group-race-image.subject-drop { outline: 3px solid #a78bfa; outline-offset: -3px; }
@@ -8060,7 +8066,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
 
 <div class="node-bar" id="node-bar"></div>
   <div class="filter-bar" id="filter-bar"></div>
-  <div class="identity-launcher-row"><button type="button" id="identity-library-tab" class="identity-library-tab" onclick="openIdentityLibrary()">Recurring identities · 0</button></div>
+  <div class="identity-launcher-row"><span id="update-info" role="status" hidden></span><button type="button" id="identity-library-tab" class="identity-library-tab" onclick="openIdentityLibrary()">Recurring identities · 0</button></div>
 
   <div class="workspace">
   <div class="sidebar">
@@ -9720,6 +9726,7 @@ async function initializeWorkspace() {
     if (health.startup_error) {
       document.getElementById("reboot-status").textContent = health.startup_error;
     }
+    showUpdateInfo(health.update);
     const res = await fetch("/api/state", {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}", cache: "no-store"});
     if (!res.ok) throw new Error("Unable to restore the workspace.");
     const data = await res.json();
@@ -9730,20 +9737,32 @@ async function initializeWorkspace() {
   }
 }
 
+function showUpdateInfo(update) {
+  const info = document.getElementById('update-info');
+  info.hidden = !update;
+  if (!update) return;
+  const when = new Date(update.timestamp * 1000).toLocaleString([], {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'});
+  info.className = update.status === 'failed' ? 'update-failed' : update.status === 'updated' ? 'update-new' : '';
+  // A problem is shown in full; otherwise show which version is running.
+  info.textContent = update.status === 'failed' ? update.message
+    : `${update.status === 'updated' ? 'Updated' : update.status === 'current' ? 'Up to date' : 'Version'}: ${update.subject} (${when})`;
+  info.title = [update.message, `Running: ${update.subject} (${when})`].filter(Boolean).join('\n');
+}
+
 async function rebootApp() {
   if (rebooting) return;
-  if (!confirm("Reboot CaptionX? Your saved work and loaded folder will be restored, but the undo history will be cleared.")) return;
+  if (!confirm("Reboot CaptionX and install the latest update? Your saved work and loaded folder will be restored, but the undo history will be cleared.")) return;
   rebooting = true;
   const button = document.getElementById("reboot-btn");
   const status = document.getElementById("reboot-status");
   button.disabled = true;
-  status.textContent = "Rebooting…";
+  status.textContent = "Updating and rebooting…";
   try {
     // Reboot must remain usable even if initial workspace restoration is slow.
     const response = await fetch("/api/reboot", {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}", cache: "no-store"});
     if (!response.ok) throw new Error(await response.text());
     const {instance_id: oldInstance} = await response.json();
-    const deadline = Date.now() + 60000;
+    const deadline = Date.now() + 240000;
     while (Date.now() < deadline) {
       await new Promise(resolve => setTimeout(resolve, 500));
       const controller = new AbortController();
@@ -9757,7 +9776,7 @@ async function rebootApp() {
       } catch (_) { /* The server is restarting. */ }
       finally { clearTimeout(timeout); }
     }
-    throw new Error("The app did not come back within a minute. Check the console and refresh this page.");
+    throw new Error("The app did not come back within four minutes. Check the console and refresh this page.");
   } catch (error) {
     status.textContent = error.message || "Reboot failed. Check the console and refresh this page.";
     button.disabled = false;
@@ -13493,7 +13512,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
         if parsed.path == "/api/health":
-            self._send_json({"instance_id": INSTANCE_ID, "startup_error": STARTUP_ERROR})
+            self._send_json({"instance_id": INSTANCE_ID, "startup_error": STARTUP_ERROR, "update": UPDATE_INFO})
             return
         if parsed.path == "/suggestion-tiers.js":
             import suggestion_tiers
@@ -13923,12 +13942,18 @@ class RestartableHTTPServer(ThreadingHTTPServer):
 
 
 def main():
-    global STARTUP_ERROR
+    global STARTUP_ERROR, UPDATE_INFO
     parser = argparse.ArgumentParser(description="CaptionX dataset captioning app")
     parser.add_argument("--host", default="0.0.0.0")
     parser.add_argument("--port", type=int, default=PORT)
     args = parser.parse_args()
     folder = os.environ.pop(_REBOOT_FOLDER_ENV, "")
+    try:
+        outcome = json.loads(os.environ.pop(_REBOOT_UPDATE_ENV, "") or "{}")
+    except ValueError:
+        outcome = {}
+    version = app_update.installed_version()
+    UPDATE_INFO = {**version, **outcome} if version else None
     if folder:
         try:
             WORKSPACE.load_folder(folder, build_summary=False)
@@ -13960,6 +13985,13 @@ def main():
         folder = str(WORKSPACE.folder) if WORKSPACE.folder else ""
         if folder:
             os.environ[_REBOOT_FOLDER_ENV] = folder
+        print('Reboot: checking for updates', flush=True)
+        try:
+            outcome = app_update.update()
+        except Exception as exc:  # An update problem must never stop the restart.
+            outcome = {"status": "failed", "message": f"Not updated: {exc}"}
+        print(f"Reboot: {outcome['message']}", flush=True)
+        os.environ[_REBOOT_UPDATE_ENV] = json.dumps(outcome)
         # Preserve the original interpreter, module/script and command-line
         # flags; exec keeps the same console and process on POSIX systems.
         original = getattr(sys, "orig_argv", None)
