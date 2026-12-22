@@ -228,6 +228,10 @@ class InsightFaceScanner:
             self.close()
             raise
 
+    def start(self):
+        with self._lock:
+            self._start()
+
     def embeddings(self, image_path):
         with self._lock:
             self._start()

@@ -2,5 +2,6 @@
 insightface>=0.7.3
 onnx>=1.16,<2
 protobuf>=4.25.1,<5
-onnxruntime>=1.17
+onnxruntime-gpu>=1.17; platform_system == "Windows"
+onnxruntime>=1.17; platform_system != "Windows"
 opencv-python-headless>=4.9

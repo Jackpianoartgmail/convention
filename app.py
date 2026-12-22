@@ -3334,12 +3334,19 @@ class Workspace:
             if not self.folder:
                 raise ValueError('Load a folder before scanning for identities')
             folder, images = self.folder, list(self.images)
-        assignments = {}
+            previous = {name: list(self.data[name].get('identity_ids', [])) for name in images}
+        # Fail fast for unavailable runtime/model; per-image decode failures are skipped below.
+        identity.SCANNER.start()
+        assignments, scan_errors = {}, []
         for image_name in images:
-            path = folder / image_name
-            digest = identity.REGISTRY.image_hash(path)
-            vectors = identity.SCANNER.embeddings(path)
-            assignments[image_name] = identity.REGISTRY.replace_image_faces(folder, image_name, digest, vectors)
+            try:
+                path = folder / image_name
+                digest = identity.REGISTRY.image_hash(path)
+                vectors = identity.SCANNER.embeddings(path)
+                assignments[image_name] = identity.REGISTRY.replace_image_faces(folder, image_name, digest, vectors)
+            except Exception as exc:
+                assignments[image_name] = previous.get(image_name, [])
+                scan_errors.append({'image': image_name, 'error': str(exc)})
         with self.lock:
             if self.folder != folder or self.images != images:
                 raise ValueError('The loaded dataset changed during identity scanning; scan it again')
@@ -3348,7 +3355,8 @@ class Workspace:
             self._refresh_identity_captions_unlocked()
             self._save_unlocked()
             status = identity.REGISTRY.dataset_status(folder, images)
-            return {**self._get_summary_unlocked(), 'identity_scan': 'complete', 'identity_status': status}
+            return {**self._get_summary_unlocked(), 'identity_scan': 'complete', 'identity_status': status,
+                    'identity_scan_skipped': len(scan_errors), 'identity_scan_errors': scan_errors[:20]}
 
     def set_identity_name(self, image, identity_id, name):
         with self.lock:
@@ -12708,7 +12716,8 @@ document.getElementById('identity-scan-btn').addEventListener('click', async () 
   button.disabled = true; button.textContent = 'Scanning faces…'; status.textContent = 'Scanning this dataset locally with InsightFace…';
   try {
     const data = await api('/api/identity_scan', {}); syncState(data);
-    status.textContent = `${data.identity_status?.recurring || 0} recurring identities · ${data.identity_status?.identities || 0} total identities`;
+    const skipped = data.identity_scan_skipped || 0;
+    status.textContent = `${data.identity_status?.recurring || 0} recurring identities · ${data.identity_status?.identities || 0} total identities` + (skipped ? ` · skipped ${skipped} unreadable image(s): ${data.identity_scan_errors?.[0]?.image || 'see scan errors'}` : '');
     await updateInspector();
   } catch (err) { status.textContent = `Identity scan failed: ${err.message || String(err)}`; }
   finally { button.disabled = false; button.textContent = 'Scan identities'; }
