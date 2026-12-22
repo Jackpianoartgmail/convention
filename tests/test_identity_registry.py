@@ -49,6 +49,16 @@ class IdentityRegistryTests(unittest.TestCase):
         faces = self.registry.occurrences("/dataset", identity_id, ["a.jpg", "b.jpg"])
         self.assertEqual([face["image"] for face in faces], ["a.jpg", "b.jpg"])
 
+    def test_burst_shoots_get_unique_sequential_names_and_keep_their_numbers(self):
+        first = self.registry.replace_image_faces("/dataset", "a.jpg", "burst-a", [[1.0, 0.0]])[0]
+        second = self.registry.replace_image_faces("/dataset", "b.jpg", "burst-b", [[0.0, 1.0]])[0]
+        self.assertEqual(self.registry.mark_burst_shoot(first), {
+            "identity_id": first, "sequence": 1, "name": "Burst Shoot 1"})
+        self.assertEqual(self.registry.mark_burst_shoot(first)["sequence"], 1)
+        self.assertEqual(self.registry.mark_burst_shoot(second)["name"], "Burst Shoot 2")
+        self.registry.set_name(first, "Temporary label")
+        self.assertEqual(self.registry.mark_burst_shoot(first)["name"], "Burst Shoot 1")
+
     def test_rescan_keeps_identity_id(self):
         first = self.registry.replace_image_faces("/dataset", "a.jpg", "same-hash", [[1.0, 0.0]])[0]
         second = self.registry.replace_image_faces("/dataset", "a.jpg", "same-hash", [[1.0, 0.0]])[0]

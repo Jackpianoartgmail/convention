@@ -55,6 +55,11 @@ class IdentityRegistry:
                 CREATE INDEX IF NOT EXISTS faces_identity ON faces(identity_id);
                 CREATE INDEX IF NOT EXISTS faces_dataset ON faces(dataset);
                 CREATE INDEX IF NOT EXISTS faces_image ON faces(dataset,image_name);
+                CREATE TABLE IF NOT EXISTS burst_shoots (
+                    identity_id TEXT PRIMARY KEY REFERENCES identities(id),
+                    sequence INTEGER NOT NULL UNIQUE,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
             """)
             columns = {row[1] for row in db.execute('PRAGMA table_info(faces)')}
             if 'bbox' not in columns:
@@ -127,6 +132,24 @@ class IdentityRegistry:
             if not cur.rowcount:
                 raise ValueError("Identity not found")
         return name
+
+    def mark_burst_shoot(self, identity_id):
+        """Tag an identity as a burst shoot and assign its permanent sequence number."""
+        if not isinstance(identity_id, str) or not identity_id:
+            raise ValueError("Select a valid identity")
+        with self.lock, self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if not db.execute("SELECT 1 FROM identities WHERE id=?", (identity_id,)).fetchone():
+                raise ValueError("Identity not found")
+            existing = db.execute("SELECT sequence FROM burst_shoots WHERE identity_id=?", (identity_id,)).fetchone()
+            if existing:
+                sequence = existing[0]
+            else:
+                sequence = db.execute("SELECT COALESCE(MAX(sequence),0)+1 FROM burst_shoots").fetchone()[0]
+                db.execute("INSERT INTO burst_shoots(identity_id,sequence) VALUES(?,?)", (identity_id,sequence))
+            name = f"Burst Shoot {sequence}"
+            db.execute("UPDATE identities SET name=? WHERE id=?", (name,identity_id))
+            return {"identity_id":identity_id,"sequence":sequence,"name":name}
 
     def image_identities(self, dataset, image_name):
         dataset = str(Path(dataset).resolve())

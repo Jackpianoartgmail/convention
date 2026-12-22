@@ -3370,6 +3370,18 @@ class Workspace:
             return {'ok': True, 'image': image, 'identity_id': identity_id,
                     'name': identity.REGISTRY.names([identity_id]).get(identity_id) or ''}
 
+    def mark_identity_burst_shoot(self, image, identity_id):
+        with self.lock:
+            if not self.folder or image not in self.data:
+                raise ValueError('The selected image or dataset changed')
+            if identity_id not in self.data[image].get('identity_ids', []):
+                raise ValueError('That identity is not assigned to the selected image')
+            result = identity.REGISTRY.mark_burst_shoot(identity_id)
+            # The name is durable in the identity registry. Refresh in-memory captions
+            # without rewriting the potentially very large workspace JSON on this click.
+            self._refresh_identity_captions_unlocked()
+            return {'ok': True, **result}
+
     def identity_data(self, image):
         with self.lock:
             if not self.folder or image not in self.data:
@@ -7920,6 +7932,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
       <label for="identity-name-input">Name this identity</label>
       <input id="identity-name-input" type="text" maxlength="100" placeholder="Enter a name">
       <button type="button" id="identity-name-save">Save name</button>
+      <button type="button" id="identity-burst-shoot">Mark as Burst Shoot</button>
     </div>
     <div id="identity-occurrence-grid" class="identity-gallery-grid"></div>
   </section>
@@ -12840,6 +12853,20 @@ document.getElementById('identity-name-save').addEventListener('click',async()=>
   } catch(err) { status.textContent=`Name was not saved: ${err.message || String(err)}`; }
   finally { button.disabled=false; button.textContent='Save name'; }
 });
+document.getElementById('identity-burst-shoot').addEventListener('click', async()=>{
+  if(!identityDetail || !identityDetailFaces.length) { document.getElementById('identity-page-status').textContent='Wait for this identity’s images to load before tagging it.'; return; }
+  const button=document.getElementById('identity-burst-shoot'), status=document.getElementById('identity-page-status');
+  button.disabled=true; button.textContent='Assigning…'; status.textContent='Assigning the next Burst Shoot number…';
+  try {
+    const result=await api('/api/identity_burst_shoot',{image:identityDetailFaces[0].image,identity_id:identityDetail.id});
+    const updated={...identityDetail,name:result.name,display:result.name}; identityDetail=updated;
+    const input=document.getElementById('identity-name-input'); input.value=result.name;
+    document.getElementById('identity-detail-title').textContent=result.name;
+    await loadIdentityGallery();
+    status.textContent=`Tagged and named ${result.name}. This sequence number is reserved for this identity.`;
+  } catch(err) { status.textContent=`Could not tag as a Burst Shoot: ${err.message || String(err)}`; }
+  finally { button.disabled=false; button.textContent='Mark as Burst Shoot'; }
+});
 document.getElementById('identity-scan-btn').addEventListener('click', async () => {
   const button=document.getElementById('identity-scan-btn'), status=document.getElementById('identity-page-status');
   if(!state.folder) { status.textContent='Load a dataset before scanning identities'; return; }
@@ -12960,6 +12987,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json({'faces': WORKSPACE.identity_occurrences(body.get('identity_id'))})
             elif self.path == "/api/identity_name":
                 self._send_json(WORKSPACE.set_identity_name(body.get('image'), body.get('identity_id'), body.get('name', '')))
+            elif self.path == "/api/identity_burst_shoot":
+                self._send_json(WORKSPACE.mark_identity_burst_shoot(body.get('image'), body.get('identity_id')))
             elif self.path == "/api/reboot":
                 if self.headers.get_content_type() != "application/json":
                     raise ValueError("Reboot requires an application/json request.")
