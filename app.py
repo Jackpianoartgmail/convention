@@ -980,6 +980,7 @@ CAMERA_FLOW = {
     "hip_up_leg_visibility",
     "upper_body_extent",
     "foreshortened_extent",
+    "framing_occlusion",
     "secondary_crop",
     "camera_azimuth_bracket",
     "camera_azimuth_detail",
@@ -2574,7 +2575,7 @@ def _inline_branch(tab: str, node_id: str) -> tuple[str, str]:
     if tab == "camera":
         if origin.startswith("secondary_"):
             return "Camera — Crop and occlusion", "torso cropping occlusion hidden visibility"
-        if origin in ("primary_framing", "hip_up_leg_visibility", "upper_body_extent", "foreshortened_extent"):
+        if origin in ("primary_framing", "hip_up_leg_visibility", "upper_body_extent", "foreshortened_extent", "framing_occlusion"):
             return "Camera — Framing and visibility", "crop hip legs visible"
         if "azimuth" in origin or "elevation" in origin or "perspective" in origin or origin == "camera_longitudinal_side":
             return "Camera — View and angle", "camera direction angle anterior posterior side"
@@ -4267,7 +4268,8 @@ class Workspace:
                 if tab == "pose" and cur_node == "sitting_archetype":
                     rec["state"].pop("sitting_quarantined", None)
                 rec["state"].update(copy.deepcopy(opt.get("updates", {})))
-                if tab == "camera" and "primary_framing" in opt.get("updates", {}):
+                if tab == "camera" and cur_node != "framing_occlusion" and "primary_framing" in opt.get("updates", {}):
+                    rec["state"].pop("framing_occluded", None)
                     if self.framing_wording.enabled:
                         rec["state"]["framing_cropped"] = True
                     else:

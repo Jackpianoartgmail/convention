@@ -26,6 +26,10 @@ class ForeshortenedFramingTests(unittest.TestCase):
                 self.assertEqual(workspace.data['a.png']['camera_node_id'], 'foreshortened_extent')
                 workspace.apply_option('camera', 'foreshortened_extent', 'foreshortened_' + ident, ['a.png'])
                 record = workspace.data['a.png']
+                if ident in ('ankle', 'thigh'):
+                    self.assertEqual(record['camera_node_id'], 'framing_occlusion')
+                    workspace.apply_option('camera', 'framing_occlusion', 'framing_cut_cropped', ['a.png'])
+                    record = workspace.data['a.png']
                 self.assertEqual(record['camera_node_id'], following)
                 self.assertEqual(app.trees.compile_all_fields(record['state'])['COMPOSITION'],
                                  f'Foreshortened {name} framing with the model centered.')

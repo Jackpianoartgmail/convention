@@ -848,6 +848,26 @@ def _build_foreshortened_extent_node(state: Dict[str, Any]) -> Dict[str, Any]:
             "prompt": "Choose what the picture takes in.", "options": options}
 
 
+# Thigh and ankle framings also occur when a surface or the pose hides the rest.
+_OCCLUDABLE_FRAMINGS = frozenset((
+    "Thigh-up framing", "Thigh-cropped framing", "Foreshortened thigh-cropped framing",
+    "Ankle-up framing", "Ankle-cropped framing", "Foreshortened ankle-cropped framing"))
+
+
+def _build_framing_occlusion_node(state: Dict[str, Any]) -> Dict[str, Any]:
+    occluded = _upper_body_updates(state.get("primary_framing", ""))
+    occluded["framing_occluded"] = True
+    part = "ankle" if "Ankle" in state.get("primary_framing", "") else "thigh"
+    return {"id": "framing_occlusion", "title": "Cropped or occluded?",
+            "prompt": f"What ends the view at the {part}?",
+            "options": [
+                {"id": "framing_cut_cropped", "label": "Cropped — the picture's edge cuts it off",
+                 "updates": {"framing_occluded": False, "framing_cropped": True}},
+                {"id": "framing_cut_occluded", "label": "Occluded — hidden by the pose or an object",
+                 "updates": occluded},
+            ]}
+
+
 def _build_framing_node(state: Dict[str, Any]) -> Dict[str, Any]:
     root = state.get("root_posture", "standing")
     posture_group = state.get("posture_group", "upright")
@@ -16682,6 +16702,7 @@ NODE_BUILDERS = {
     "hip_up_leg_visibility": _build_hip_up_leg_visibility_node,
     "upper_body_extent": _build_upper_body_extent_node,
     "foreshortened_extent": _build_foreshortened_extent_node,
+    "framing_occlusion": _build_framing_occlusion_node,
     "secondary_crop": _build_secondary_crop_and_occlusion_node,
     "camera_azimuth_bracket": _build_camera_azimuth_bracket_node,
     "camera_azimuth_detail": _build_camera_azimuth_detail_node,
@@ -17288,6 +17309,10 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
     # ------------------------------------------------------------------------
     # PHASE 1: UPSTREAM GATEKEEPERS
     # ------------------------------------------------------------------------
+    if current_node_id in ("primary_framing", "foreshortened_extent") and state.get("primary_framing") in _OCCLUDABLE_FRAMINGS:
+        return "framing_occlusion"
+    if current_node_id == "framing_occlusion":
+        return "camera_azimuth_bracket" if state.get("framing_occluded") else "secondary_crop"
     if current_node_id == "primary_framing":
         if state.get("primary_framing") == "Upper body framing":
             return "upper_body_extent"
@@ -18946,6 +18971,8 @@ def _format_composition(state: dict) -> Optional[str]:
     # Recorded per image when the framing is picked with "cropped" wording on.
     # The saved framing keeps its "-up" name, which routing depends on.
     if state.get("framing_cropped"): framing = framing.replace("-up framing", "-cropped framing")
+    if state.get("framing_occluded") and state.get("primary_framing") in _OCCLUDABLE_FRAMINGS:
+        framing = framing.replace("-cropped framing", "-occluded framing").replace("-up framing", "-occluded framing")
     slot = state.get("off_center_slot", "")
     placement = ""
     if not state.get("_silenced_comp_placement", False):
