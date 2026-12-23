@@ -1085,6 +1085,7 @@ _SUPPORT_SURFACES = {
     "window_ledge": ("Window ledge", "window ledge"), "ledge": ("Ledge", "ledge"),
     "step": ("Step / stair", "step"), "kerb": ("Kerb", "kerb"),
     "low_wall": ("Low wall", "low wall"), "railing": ("Railing", "railing"),
+    "pool_edge": ("Pool edge / rim", "pool edge"),
     "block": ("Block", "block"), "platform": ("Platform / plinth", "platform"),
     "armrest": ("Armrest", "armrest"), "rock": ("Rock / boulder", "rock"),
     "car_hood": ("Car bonnet / hood", "car bonnet"),
