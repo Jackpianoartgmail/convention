@@ -7648,9 +7648,8 @@ INDEX_HTML = r"""<!DOCTYPE html>
   .torso-sideways-drop-target { border-style: dashed !important; border-width: 2px !important; }
   .torso-sideways-drop-target.torso-sideways-drop-active { border-color: #2563eb !important; background: #eff6ff !important; box-shadow: 0 0 0 2px #93c5fd; }
   .torso-sideways-drag-source { cursor: grab; }
-  .ledge-sit-group-toggle::after { content: " \25B8"; }
-  .ledge-sit-group-toggle[aria-expanded="true"]::after { content: " \25BE"; }
-  .ledge-sit-group-panel { grid-column: 1 / -1; flex-basis: 100%; display: flex; flex-direction: column; gap: 6px; margin-left: 14px; }
+  :has(> .ledge-sit-group-panel:not([hidden])) > :not(.ledge-sit-group-panel) { display: none !important; }
+  .ledge-sit-group-panel { grid-column: 1 / -1; flex-basis: 100%; display: flex; flex-direction: column; gap: 6px; }
   .ledge-sit-group-panel[hidden] { display: none; }
   .ledge-sit-source { cursor: grab; }
   .ledge-sit-glute-drop { border: 2px dashed #94a3b8 !important; }
@@ -12292,22 +12291,28 @@ function buildChoiceControls({nodeDef, nodeId, tab, editMode, updateFootLiftButt
   // Ledge-sit holds the lap-dance pose too; either one drags onto Glute shelf to combine.
   const ledgeGroup = nodeDef.ledge_sit_group;
   let ledgeGroupDrawn = false;
+  if (!ledgeGroup) ledgeSitGroupOpen = false;
   function drawLedgeGroup(options) {
     const combos = ledgeGroup.glute_shelf;
     const members = options.filter(o => o.id in combos);
     const editingHere = !!editMode && [...Object.keys(combos), ...Object.values(combos)].includes(editMode.optionId);
+    // The first Ledge-sit only opens its page; nothing is tagged until a plate there is used.
     const head = document.createElement("button");
-    head.type = "button"; head.className = "bucket ledge-sit-group-toggle";
+    head.type = "button"; head.className = "bucket ledge-sit-group-open";
+    const first = members.find(o => o.id === "sit_ledge_sit");
+    if (first.pose_class) head.dataset.poseClass = first.pose_class;
+    if (first.color_slot !== undefined) { head.dataset.colorSlot = String(first.color_slot); head.dataset.colorFamily = first.color_family; }
     head.textContent = ledgeGroup.label;
     const panel = document.createElement("div");
     panel.className = "ledge-sit-group-panel";
     panel.hidden = !(ledgeSitGroupOpen || editingHere);
-    head.setAttribute("aria-expanded", String(!panel.hidden));
-    head.onclick = () => {
-      panel.hidden = !panel.hidden;
-      ledgeSitGroupOpen = !panel.hidden;
-      head.setAttribute("aria-expanded", String(!panel.hidden));
-    };
+    head.onclick = () => { ledgeSitGroupOpen = true; panel.hidden = false; };
+    const back = document.createElement("button");
+    back.type = "button"; back.className = "grab-plate-config ledge-sit-group-back";
+    back.textContent = "\u2190 Back to Sitting \u2014 Pose";
+    back.onclick = () => { ledgeSitGroupOpen = false; panel.hidden = true; };
+    panel.appendChild(back);
+    const choose = id => { ledgeSitGroupOpen = false; onOption(id); };
     for (const opt of members) {
       const b = document.createElement("button");
       b.type = "button"; b.className = "bucket bucket-target ledge-sit-source";
@@ -12317,7 +12322,7 @@ function buildChoiceControls({nodeDef, nodeId, tab, editMode, updateFootLiftButt
       setPlateLabel(b, opt);
       b.disabled = !!nodeDef.mixed_side_controls;
       if (editMode && opt.id === editMode.optionId) b.classList.add("current-choice");
-      b.onclick = () => onOption(opt.id);
+      b.onclick = () => choose(opt.id);
       b.draggable = !b.disabled;
       b.addEventListener("dragstart", event => {
         event.dataTransfer.setData("application/x-glute-shelf-pair", opt.id);
@@ -12342,7 +12347,7 @@ function buildChoiceControls({nodeDef, nodeId, tab, editMode, updateFootLiftButt
       if (!combined) return;
       event.preventDefault(); event.stopPropagation();
       shelf.classList.remove("ledge-sit-drop-active");
-      onOption(combined);
+      choose(combined);
     });
     panel.appendChild(shelf);
     fragment.append(head, panel);
