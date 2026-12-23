@@ -2566,6 +2566,8 @@ def _choice_path(rec, tab):
                     inferred = matches[0] if len(matches) == 1 else None
                 if inferred is None and node_id == "sitting_knee_rotation" and "sitting_knee_rot_inward" not in st and "sitting_knee_rot_outward" not in st:
                     inferred = next((o for o in node.get("options", []) if o.get("id") == "__silent_default__"), None)
+                if inferred is None and node_id == "kneeling_feet_cross" and "kneeling_feet_crossed" not in st:
+                    inferred = next((o for o in node.get("options", []) if o.get("id") == "kn_feet_not_crossed"), None)
                 if inferred is None and node_id == "sitting_stagger" and "sitting_stagger_tier" not in st:
                     inferred = next((o for o in node.get("options", []) if o.get("id") == "__silent_default__"), None)
                 if inferred is None and node_id == "sitting_lower_cross_tier" and "sitting_lower_cross_tier" not in st:
@@ -3094,7 +3096,7 @@ _HEADSTART_LEG_NODES = frozenset({
     'standing_generic_bend', 'standing_generic_side', 'standing_stagger',
     'standing_stagger_side', 'standing_foot_stance', 'standing_distal_orientation',
     'standing_distal_angle_tier', 'standing_lift_height', 'crouching_leg_details',
-    'crouching_foot_stance', 'kneeling_leg_details', 'kneeling_shin_details',
+    'crouching_foot_stance', 'kneeling_leg_details', 'kneeling_feet_cross', 'kneeling_shin_details',
     'sitting_recline', 'sitting_rear_brace', 'sitting_rear_braced_module',
     'sitting_surface', 'sitting_seat_height',
     'sitting_lift_count', 'sitting_lift_side', 'sitting_thigh_lift_detail', 'sitting_leg_lift_detail',

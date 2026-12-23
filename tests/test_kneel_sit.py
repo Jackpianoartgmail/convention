@@ -91,6 +91,26 @@ class KneelingGroupTests(unittest.TestCase):
             self.assertEqual(app.trees.compile_all_fields(record['state'])['POSE DESCRIPTION'],
                              'Kneeling on one knee on a chair')
 
+    def test_heel_sit_asks_about_crossed_ankles_when_feet_show(self):
+        for azimuth, asked in (('Direct rear view', True), ('Side view', True), ('Front view', False)):
+            with tempfile.TemporaryDirectory() as temp:
+                workspace = self.workspace(temp)
+                workspace.data['a.png']['state'].update(camera_azimuth=azimuth, primary_framing='Full-body framing')
+                for node, option in (('kneeling_archetype', 'kn_upright_menu'),
+                                     ('kneeling_upright_menu', 'kn_kneel_sit'), ('kneeling_sit_type', 'kn_heel_sit')):
+                    workspace.apply_option('pose', node, option, ['a.png'])
+                legs = workspace.get_node_options('pose', 'kneeling_leg_details', 'a.png', ['a.png'])
+                together = next(o for o in legs['options'] if 'held together' in o['label'])
+                workspace.apply_option('pose', 'kneeling_leg_details', together['id'], ['a.png'])
+                record = workspace.data['a.png']
+                self.assertEqual(record['pose_node_id'] == 'kneeling_feet_cross', asked, azimuth)
+                if asked:
+                    workspace.apply_option('pose', 'kneeling_feet_cross', 'kn_feet_crossed', ['a.png'])
+                    record = workspace.data['a.png']
+                    self.assertNotEqual(record['pose_node_id'], 'kneeling_shin_details')
+                    self.assertEqual(app.trees.compile_all_fields(record['state'])['LEG CONFIGURATION'].rstrip('.'),
+                                     'The legs are held together, crossed at the ankles')
+
     def test_previously_tagged_choices_move_down_a_level(self):
         for old, page, new in (('kn_w_sit', 'kneeling_sit_type', 'kn_w_sit'),
                                ('kn_low_glute_arch_elbows', 'kneeling_glute_arch_type', 'kn_low_glute_arch'),

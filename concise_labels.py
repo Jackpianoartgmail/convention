@@ -97,6 +97,7 @@ _NODE_HEADERS: dict[str, tuple[str, str | None]] = {
     "kneeling_upright_menu": ("Kneeling — Upright", "Which upright kneel?"),
     "kneeling_dog_menu": ("Kneeling — Dog Pose", "Which dog pose?"),
     "kneeling_prop_menu": ("Kneeling — Prop Variations", "Which prop variation?"),
+    "kneeling_feet_cross": ("Kneeling — Feet", "Are the feet crossed?"),
     "kneeling_leg_details": ("Kneeling — Thighs & Knees", "Leg spacing, knee bend, and thigh pitch:"),
     "kneeling_shin_details": ("Kneeling — Shins & Ankles", "Shin elevation, toe prop, or ankle/foot state:"),
     "pelvis_leg_regime": ("Pelvis Stack — Leg Naming", "Left/right vs. upper/lower leg naming:"),

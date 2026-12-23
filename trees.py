@@ -5762,6 +5762,33 @@ def _assumptive_standing_leg_clause(state: Dict[str, Any], clause: str, trailing
     return (result, trailing) if result is not None else (clause, trailing)
 
 
+def _heel_sit_feet_asked(state: Dict[str, Any]) -> bool:
+    """Only ask about crossed ankles when a heel-sit's feet can be seen."""
+    return (state.get("pose_archetype") in ("kneeling_heel_sit", "kneeling_birds_eye_heel_sit")
+            and compute_visibility_flags(state)["shins_visible"]
+            and "front" not in str(state.get("camera_azimuth", "")).lower()
+            and " leg is " not in str(state.get("kneeling_leg_clause", "")))
+
+
+def _with_crossed_ankles(state: Dict[str, Any], clause: str) -> str:
+    if not (state.get("kneeling_feet_crossed") and _heel_sit_feet_asked(state)):
+        return clause
+    text = clause.rstrip(".")
+    return f"{text}, crossed at the ankles" if text else "The legs are crossed at the ankles"
+
+
+def _build_kneeling_feet_cross_node(state: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "id": "kneeling_feet_cross",
+        "title": "Kneeling — Feet",
+        "prompt": "Are the feet crossed?",
+        "options": [
+            {"id": "kn_feet_not_crossed", "label": "Not crossed", "updates": {"kneeling_feet_crossed": False}},
+            {"id": "kn_feet_crossed", "label": "Crossed at the ankles", "updates": {"kneeling_feet_crossed": True}},
+        ],
+    }
+
+
 def _assumptive_kneeling_leg_clause(state: Dict[str, Any], clause: str) -> str:
     """Keep spacing and non-default shin/foot placement for named floor folds."""
     if state.get("root_posture") != "kneeling":
@@ -16920,6 +16947,7 @@ NODE_BUILDERS = {
     "crouching_foot_stance": _build_crouching_foot_stance_node,
     "kneeling_archetype": _build_kneeling_archetype_node,
     "kneeling_sit_type": _build_kneeling_sit_type_node,
+    "kneeling_feet_cross": _build_kneeling_feet_cross_node,
     "kneeling_upright_menu": _build_kneeling_upright_menu_node,
     "kneeling_dog_menu": _build_kneeling_dog_menu_node,
     "kneeling_prop_menu": _build_kneeling_prop_menu_node,
@@ -17772,7 +17800,10 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
             return _resolve_post_leg_phase3_entry(state)
         return "kneeling_leg_details"
 
-    if current_node_id == "kneeling_leg_details":
+    if current_node_id == "kneeling_leg_details" and _heel_sit_feet_asked(state):
+        return "kneeling_feet_cross"
+
+    if current_node_id in ("kneeling_leg_details", "kneeling_feet_cross"):
         if vis["shins_visible"] and not state.get("kneeling_skip_shins", False):
             return "kneeling_shin_details"
         return _resolve_post_leg_phase3_entry(state)
@@ -18905,7 +18936,7 @@ def _compile_leg_configuration(state: dict) -> Optional[str]:
             "kneeling_leg_clause",
             "The legs are held together and bent at the knees, with the thighs vertical.",
         ))
-        clause = _assumptive_kneeling_leg_clause(state, clause)
+        clause = _with_crossed_ankles(state, _assumptive_kneeling_leg_clause(state, clause))
         if vis["shins_visible"] and not state.get("kneeling_skip_shins", False):
             shin_clause = state.get("kneeling_shin_clause", "")
             if shin_clause:
