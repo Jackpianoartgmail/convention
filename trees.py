@@ -13774,6 +13774,7 @@ def _append_sitting_knee_rotation(state: dict, clause: str) -> str:
 
 
 _SITTING_FOOT_STANCE_SIMPLE_CLAUSES = {
+    "crossed_feet": ", with the feet crossed",
     "none": "",
     "together": ", with the feet together",
     "close": ", with the feet close together",
@@ -14110,6 +14111,11 @@ def _build_sitting_foot_stance_node(state: dict) -> dict:
             "label": "Crossed at the shins (', [tier] crossed at the shins' — leg description only; choose cross tier and over-shin)",
             "updates": {"sitting_foot_stance": "crossed_shins", "sitting_lower_cross_tier": ""},
         })
+    options.append({
+        "id": "sit_feet_crossed_feet",
+        "label": "Feet crossed (', with the feet crossed')",
+        "updates": {"sitting_foot_stance": "crossed_feet", **reset_cross},
+    })
     options.append({
         "id": "sit_feet_crossed_ankles",
         "label": "Crossed at the ankles (', [tier] crossed at the ankles' — leg description only; choose cross tier and over-ankle)",

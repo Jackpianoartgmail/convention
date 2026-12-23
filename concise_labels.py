@@ -340,6 +340,7 @@ _EXACT_BY_ID: dict[str, str] = {
     "sit_feet_hip": "Hip width",
     "sit_feet_wide": "Wide apart",
     "sit_feet_crossed_shins": "Crossed at shins",
+    "sit_feet_crossed_feet": "Feet crossed",
     "sit_feet_crossed_ankles": "Crossed at ankles",
     "tilted_v_feet_close": "Close together",
     "tilted_v_feet_touching": "Touching",
