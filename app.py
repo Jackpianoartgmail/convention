@@ -2097,11 +2097,12 @@ def _build_tab_node_raw(tab: str, node_id: str, state: dict) -> dict:
         node["ui_buckets"] = [b for b in buckets if b.get("id") not in _GRAB_PLATE_IDS]
     if trees._surface_node_origin(node_id):
         node["ui_buckets"] = [b for b in node.get("ui_buckets", buckets) if b.get("id") != "other"]
-    if tab == "pose" and node_id in ("sitting_archetype", "sitting_surface", "sitting_leg_details", "sitting_crossed_module", "sitting_foot_stance", "torso_pitch", "torso_lateral_and_arch", "torso_support_object", "torso_support_arm_target"):
+    if tab == "pose" and node_id in ("sitting_archetype", "sitting_surface", "sitting_leg_details", "sitting_crossed_module", "sitting_foot_stance", "torso_pitch", "torso_lateral_and_arch", "torso_support_object", "torso_support_arm_target", "kneeling_dog_menu"):
         legacy_ids = {
             o["id"] for o in node.get("options", [])
             if o.get("legacy_sitting_archetype")
             or o.get("legacy_sitting_surface")
+            or o.get("legacy_kneeling")
             or o.get("legacy_sitting_crossed")
             or o.get("legacy_sitting_low_legs")
             or o.get("legacy_sitting_foot_stagger")

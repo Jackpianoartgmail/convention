@@ -8,7 +8,7 @@ MENUS = {
     'kn_upright_menu': ('Upright kneeling', 'kneeling_upright_menu',
                         ['Kneeling', 'Kneel-sit', 'Heel-hover', 'On one knee']),
     'kn_dog_menu': ('Dog pose', 'kneeling_dog_menu',
-                    ['Glute-arch', 'Glute-crest undershot', 'All-fours', 'All-fours elbow', 'Chest-down hip-lift']),
+                    ['Glute-arch', 'Glute-crest undershot', 'All-fours', 'Chest-down hip-lift']),
     'kn_prop_menu': ('Prop variations', 'kneeling_prop_menu',
                      ['On one knee on a raised surface', 'On one knee on a block']),
 }
@@ -27,7 +27,6 @@ TYPES = {
 DIRECT = {
     'kn_upright_menu': {'kn_heel_hover': 'Kneeling in a heel-hover pose', 'kn_one_knee_ground': 'Kneeling on one knee'},
     'kn_dog_menu': {'kn_all_fours': 'Kneeling in an all-fours pose',
-                    'kn_all_fours_elbow': 'Kneeling in an all-fours elbow pose',
                     'kn_chest_down_hip_lift': 'Kneeling in a chest-down hip-lift pose'},
     'kn_prop_menu': {'kn_one_knee_block': 'Kneeling on one knee on a block'},
 }
@@ -44,7 +43,8 @@ class KneelingGroupTests(unittest.TestCase):
         return workspace
 
     def plates(self, workspace, node):
-        options = workspace.get_node_options('pose', node, 'a.png', ['a.png'])['buckets']
+        found = workspace.get_node_options('pose', node, 'a.png', ['a.png'])
+        options = found.get('ui_buckets') or found['buckets']
         return {o['id']: o['display_label'] for o in options if o['id'] != '__silent_default__'}
 
     def follow(self, steps, caption, final='kneeling_leg_details'):

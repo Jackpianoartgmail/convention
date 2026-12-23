@@ -8909,6 +8909,8 @@ def _build_kneeling_dog_menu_node(state: Dict[str, Any]) -> Dict[str, Any]:
             },
             {
                 "id": "kn_all_fours_elbow",
+                # Elbows come from torso support now; kept only for saved tags.
+                "legacy_kneeling": True,
                 "label": "Kneeling in an all-fours elbow pose (4-point elbow/forearm tabletop stance with visible rear thighs/knees)",
                 "updates": {
                     "pose_archetype": "kneeling_all_fours_elbow",
