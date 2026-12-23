@@ -90,6 +90,7 @@ _NODE_HEADERS: dict[str, tuple[str, str | None]] = {
     # Crouching & Kneeling sub-steps
     "crouching_leg_details": ("Crouching — Squat Depth & Width", "Squat tier and leg width:"),
     "crouching_foot_stance": ("Crouching — Feet", "Foot spacing & inward angle:"),
+    "kneeling_sit_type": ("Kneeling — Kneel-Sit Type", "Which type of kneel-sit?"),
     "kneeling_leg_details": ("Kneeling — Thighs & Knees", "Leg spacing, knee bend, and thigh pitch:"),
     "kneeling_shin_details": ("Kneeling — Shins & Ankles", "Shin elevation, toe prop, or ankle/foot state:"),
     "pelvis_leg_regime": ("Pelvis Stack — Leg Naming", "Left/right vs. upper/lower leg naming:"),
@@ -665,7 +666,7 @@ def _concise_archetype(node_id: str, oid: str, label: str) -> str:
         s = re.sub(r"\s+pose$", "", s, flags=re.I)
         return _cap(s)
 
-    if node_id == "kneeling_archetype":
+    if node_id in ("kneeling_archetype", "kneeling_sit_type"):
         if oid == "kn_bare_base":
             return "Standard kneel"
         s = re.sub(r"^Kneeling\s+in\s+an?\s+", "", head, flags=re.I)
@@ -936,7 +937,7 @@ def _concise_bucket_label(tab: str, node_id: str, node: dict, opt: dict, state: 
     if oid.startswith("leg_pair__sh_split_"):
         return "One grounded, one upward in air"
 
-    if node_id.endswith("_archetype"):
+    if node_id.endswith("_archetype") or node_id == "kneeling_sit_type":
         return _concise_archetype(node_id, oid, raw_label)
 
     if node_id.startswith("limb_count__"):
@@ -1227,7 +1228,7 @@ def _hover_target_field(tab: str, origin: str) -> str:
             "secondary_figure",
             "secondary_figure_detail",
         )
-        or origin.endswith("_archetype")
+        or origin.endswith("_archetype") or origin == "kneeling_sit_type"
     ):
         return "POSE DESCRIPTION"
     return "LEG CONFIGURATION"

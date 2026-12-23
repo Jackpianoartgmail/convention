@@ -540,6 +540,15 @@ def _migrate_removed_rotation_pages(record: dict) -> None:
         record.get("choices", {}).get("pose", {}).pop(node, None)
 
 
+def _migrate_kneel_sit_choices(record: dict) -> None:
+    """W-sit, heel-sit and sole-sit moved one level down, behind kneel-sit."""
+    choices = record.get("choices", {}).get("pose", {})
+    entry = choices.get("kneeling_archetype")
+    if isinstance(entry, dict) and entry.get("option_id") in ("kn_w_sit", "kn_heel_sit", "kn_sole_sit"):
+        choices["kneeling_sit_type"] = {**entry, "node_id": "kneeling_sit_type", "title": "Kneeling — Kneel-Sit Type"}
+        del choices["kneeling_archetype"]
+
+
 class FramingWordingSettings:
     """App-wide "-cropped instead of -up" tick box; stays as set until changed."""
     def __init__(self, path: Path | None = None):
@@ -1308,7 +1317,7 @@ def _independent_distal_node(state: dict, raw: dict, group: dict) -> dict:
 # Only the broad pose-archetype plates get the large, compact treatment.
 # The later Phase 2 mechanics and all other workflow pages retain their labels.
 _POSE_ARCHETYPE_NODES = frozenset({
-    "standing_archetype", "bending_over_archetype", "nadir_undershot_archetype",
+    "kneeling_sit_type", "standing_archetype", "bending_over_archetype", "nadir_undershot_archetype",
     "crouching_archetype", "kneeling_archetype", "sitting_archetype",
     "straddling_archetype", "lying_on_back_archetype", "lying_on_side_archetype",
     "lying_on_stomach_archetype",
@@ -2517,6 +2526,8 @@ def _choice_path(rec, tab):
             entry = copy.deepcopy(saved.get(node_id))
             if not isinstance(entry, dict):
                 inferred = _infer_choice(node, st)
+                if node_id == "kneeling_archetype" and st.get("pose_archetype") in trees.KNEEL_SIT_ARCHETYPES:
+                    inferred = next((o for o in node.get("options", []) if o.get("id") == "kn_kneel_sit"), None)
                 if inferred is None and node_id == "sitting_knee_rotation" and "sitting_knee_rot_inward" not in st and "sitting_knee_rot_outward" not in st:
                     inferred = next((o for o in node.get("options", []) if o.get("id") == "__silent_default__"), None)
                 if inferred is None and node_id == "sitting_stagger" and "sitting_stagger_tier" not in st:
@@ -3728,6 +3739,7 @@ class Workspace:
                     appearance.migrate_lower_anatomy_labels(data[img]['state'])
                     _migrate_removed_leg_pages(data[img])
                     _migrate_removed_rotation_pages(data[img])
+                    _migrate_kneel_sit_choices(data[img])
                     trees.migrate_elevation_wording(data[img]['state'])
                 else:
                     data[img] = _default_image_record()

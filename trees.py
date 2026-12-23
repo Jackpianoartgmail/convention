@@ -95,10 +95,17 @@ NADIR_ROOT_POSTURES = {
 }
 
 # Pose archetypes where "in high heels" is strictly omitted by convention
+# Kneel-sit and its types share one archetype step, then ask which type.
+KNEEL_SIT_ARCHETYPES = (
+    "kneeling_kneel_sit", "kneeling_w_sit", "kneeling_heel_sit",
+    "kneeling_birds_eye_heel_sit", "kneeling_sole_sit",
+)
+
 FOOTWEAR_QUARANTINED_ARCHETYPES = {
     "kneeling_base",
     "kneeling_high_kneel",
     "kneeling_glute_arch",
+    "kneeling_kneel_sit",
     "kneeling_w_sit",
     "kneeling_heel_sit",
     "kneeling_birds_eye_heel_sit",
@@ -8634,6 +8641,45 @@ def _build_crouching_foot_stance_node(state: Dict[str, Any]) -> Dict[str, Any]:
 # 7D. KNEELING & COLLAPSED FLOOR-FOLD NODES
 # ----------------------------------------------------------------------------
 
+def _build_kneeling_sit_type_node(state: Dict[str, Any]) -> Dict[str, Any]:
+    is_steep_elev = state.get("camera_elevation", "") == "from a steeply elevated angle"
+    heel_sit_label = "Kneeling in a bird's-eye heel-sit pose" if is_steep_elev else "Kneeling in a heel-sit pose"
+    return {
+        "id": "kneeling_sit_type",
+        "title": "Kneeling — Kneel-Sit Type",
+        "prompt": "Which type of kneel-sit is it?",
+        "options": [
+            {
+                "id": "kn_w_sit",
+                "label": "Kneeling in a W-sit pose (Collapsed floor-fold: pelvis on floor between outward-splayed or behind-hip shins)",
+                "updates": {
+                    "pose_archetype": "kneeling_w_sit",
+                    "kneeling_base_text": "Kneeling in a W-sit pose",
+                    "kneeling_category": "floor_fold_w_sit",
+                },
+            },
+            {
+                "id": "kn_heel_sit",
+                "label": f"{heel_sit_label} (Thighs collapsed flat onto straight-back shins with heels directly under glutes in contact)",
+                "updates": {
+                    "pose_archetype": "kneeling_birds_eye_heel_sit" if is_steep_elev else "kneeling_heel_sit",
+                    "kneeling_base_text": heel_sit_label,
+                    "kneeling_category": "floor_fold_heel_sit",
+                },
+            },
+            {
+                "id": "kn_sole_sit",
+                "label": "Kneeling in a sole-sit pose (Feet turned horizontally inward under glutes cradling glutes on upturned soles)",
+                "updates": {
+                    "pose_archetype": "kneeling_sole_sit",
+                    "kneeling_base_text": "Kneeling in a sole-sit pose",
+                    "kneeling_category": "floor_fold_sole_sit",
+                },
+            },
+        ],
+    }
+
+
 def _build_kneeling_archetype_node(state: Dict[str, Any]) -> Dict[str, Any]:
     vis = compute_visibility_flags(state)
     legs_vis = vis["legs_visible"]
@@ -8730,30 +8776,12 @@ def _build_kneeling_archetype_node(state: Dict[str, Any]) -> Dict[str, Any]:
                 },
             },
             {
-                "id": "kn_w_sit",
-                "label": "Kneeling in a W-sit pose (Collapsed floor-fold: pelvis on floor between outward-splayed or behind-hip shins)",
+                "id": "kn_kneel_sit",
+                "label": "Kneeling in a kneel-sit pose (W-sit, heel-sit or sole-sit; choose next)",
                 "updates": {
-                    "pose_archetype": "kneeling_w_sit",
-                    "kneeling_base_text": "Kneeling in a W-sit pose",
-                    "kneeling_category": "floor_fold_w_sit",
-                },
-            },
-            {
-                "id": "kn_heel_sit",
-                "label": f"{heel_sit_label} (Thighs collapsed flat onto straight-back shins with heels directly under glutes in contact)",
-                "updates": {
-                    "pose_archetype": "kneeling_birds_eye_heel_sit" if is_steep_elev else "kneeling_heel_sit",
-                    "kneeling_base_text": heel_sit_label,
-                    "kneeling_category": "floor_fold_heel_sit",
-                },
-            },
-            {
-                "id": "kn_sole_sit",
-                "label": "Kneeling in a sole-sit pose (Feet turned horizontally inward under glutes cradling glutes on upturned soles)",
-                "updates": {
-                    "pose_archetype": "kneeling_sole_sit",
-                    "kneeling_base_text": "Kneeling in a sole-sit pose",
-                    "kneeling_category": "floor_fold_sole_sit",
+                    "pose_archetype": "kneeling_kneel_sit",
+                    "kneeling_base_text": "Kneeling",
+                    "kneeling_category": "kneel_sit",
                 },
             },
             {
@@ -16747,6 +16775,7 @@ NODE_BUILDERS = {
     "crouching_leg_details": _build_crouching_leg_details_node,
     "crouching_foot_stance": _build_crouching_foot_stance_node,
     "kneeling_archetype": _build_kneeling_archetype_node,
+    "kneeling_sit_type": _build_kneeling_sit_type_node,
     "kneeling_leg_details": _build_kneeling_leg_details_node,
     "kneeling_shin_details": _build_kneeling_shin_details_node,
 
@@ -17583,7 +17612,10 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
         return _resolve_post_leg_phase3_entry(state)
 
     # 5. Kneeling
-    if current_node_id == "kneeling_archetype":
+    if current_node_id == "kneeling_archetype" and state.get("pose_archetype") in KNEEL_SIT_ARCHETYPES:
+        return "kneeling_sit_type"
+
+    if current_node_id in ("kneeling_archetype", "kneeling_sit_type"):
         if _is_leg_config_omitted(state) or state.get("kneeling_category") in ("cropped", "glute_crest"):
             return _resolve_post_leg_phase3_entry(state)
         return "kneeling_leg_details"
