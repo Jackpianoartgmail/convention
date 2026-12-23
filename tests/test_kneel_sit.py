@@ -100,7 +100,7 @@ class KneelingGroupTests(unittest.TestCase):
                                      ('kneeling_upright_menu', 'kn_kneel_sit'), ('kneeling_sit_type', 'kn_heel_sit')):
                     workspace.apply_option('pose', node, option, ['a.png'])
                 legs = workspace.get_node_options('pose', 'kneeling_leg_details', 'a.png', ['a.png'])
-                together = next(o for o in legs['options'] if 'held together' in o['label'])
+                together = next(o for o in legs['options'] if o['id'] == 'heelsit_held_together')
                 workspace.apply_option('pose', 'kneeling_leg_details', together['id'], ['a.png'])
                 record = workspace.data['a.png']
                 self.assertEqual(record['pose_node_id'] == 'kneeling_feet_cross', asked, azimuth)
@@ -109,7 +109,30 @@ class KneelingGroupTests(unittest.TestCase):
                     record = workspace.data['a.png']
                     self.assertNotEqual(record['pose_node_id'], 'kneeling_shin_details')
                     self.assertEqual(app.trees.compile_all_fields(record['state'])['LEG CONFIGURATION'].rstrip('.'),
-                                     'The legs are held together, crossed at the ankles')
+                                     'The legs are held together and crossed at the ankles')
+
+    def test_knee_up_framing_skips_the_feet_question(self):
+        state = {'pose_archetype': 'kneeling_heel_sit', 'camera_azimuth': 'Direct rear view',
+                 'primary_framing': 'Knee-up framing'}
+        self.assertFalse(app.trees._heel_sit_feet_asked(state))
+
+    def test_heel_sit_plates_name_only_the_spacing(self):
+        with tempfile.TemporaryDirectory() as temp:
+            workspace = self.workspace(temp)
+            workspace.data['a.png']['state'].update(camera_azimuth='Direct rear view', primary_framing='Full-body framing')
+            for node, option in (('kneeling_archetype', 'kn_upright_menu'),
+                                 ('kneeling_upright_menu', 'kn_kneel_sit'), ('kneeling_sit_type', 'kn_heel_sit')):
+                workspace.apply_option('pose', node, option, ['a.png'])
+            self.assertEqual(list(self.plates(workspace, 'kneeling_leg_details').values()),
+                             ['Held together', 'Loosely together', 'Hip width', 'Moderately apart',
+                              'Wide apart', 'Fully apart', 'One leg'])
+            workspace.apply_option('pose', 'kneeling_leg_details', 'heelsit_spread_apart', ['a.png'])
+            state = workspace.data['a.png']['state']
+            self.assertEqual(app.trees.compile_all_fields(state)['LEG CONFIGURATION'].rstrip('.'),
+                             'The legs are spread moderately apart')
+            old = dict(state, kneeling_leg_clause='The legs are spread apart')
+            app._migrate_kneel_sit_choices({'state': old})
+            self.assertEqual(old['kneeling_leg_clause'], 'The legs are spread moderately apart')
 
     def test_previously_tagged_choices_move_down_a_level(self):
         for old, page, new in (('kn_w_sit', 'kneeling_sit_type', 'kn_w_sit'),

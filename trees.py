@@ -5767,14 +5767,15 @@ def _heel_sit_feet_asked(state: Dict[str, Any]) -> bool:
     return (state.get("pose_archetype") in ("kneeling_heel_sit", "kneeling_birds_eye_heel_sit")
             and compute_visibility_flags(state)["shins_visible"]
             and "front" not in str(state.get("camera_azimuth", "")).lower()
-            and " leg is " not in str(state.get("kneeling_leg_clause", "")))
+            and not str(state.get("primary_framing", "")).startswith("Knee-up")
+            and not re.search(r" leg is |^Only the ", str(state.get("kneeling_leg_clause", ""))))
 
 
 def _with_crossed_ankles(state: Dict[str, Any], clause: str) -> str:
     if not (state.get("kneeling_feet_crossed") and _heel_sit_feet_asked(state)):
         return clause
     text = clause.rstrip(".")
-    return f"{text}, crossed at the ankles" if text else "The legs are crossed at the ankles"
+    return f"{text} and crossed at the ankles" if text else "The legs are crossed at the ankles"
 
 
 def _build_kneeling_feet_cross_node(state: Dict[str, Any]) -> Dict[str, Any]:
@@ -5809,7 +5810,8 @@ def _assumptive_kneeling_leg_clause(state: Dict[str, Any], clause: str) -> str:
     elif arch in ("kneeling_heel_sit", "kneeling_birds_eye_heel_sit") and "heel-sit pose" in base:
         match = re.fullmatch(r"The legs are (.*?) in a heel-sit, tightly folded along the ground with the heels directly under the glutes", text)
         if match:
-            return f"The legs are {match[1]}"
+            width = "spread moderately apart" if match[1] == "spread apart" else match[1]
+            return f"The legs are {width}"
         match = re.fullmatch(rf"The ({side}) leg is in a heel-sit, tightly folded along the ground with the heel directly under the glutes", text)
     elif arch in ("kneeling_heel_hover", "kneeling_birds_eye_heel_hover") and "heel-hover pose" in base:
         match = re.fullmatch(r"The legs are (.*?) in a heel-hover, folded along the ground with the glutes hovering above the heels", text)
@@ -5818,6 +5820,9 @@ def _assumptive_kneeling_leg_clause(state: Dict[str, Any], clause: str) -> str:
         match = re.fullmatch(rf"The ({side}) leg is in a heel-hover, folded along the ground with the glutes hovering above the heel", text)
     if match:
         return f"Only the {match[1]} leg is visible"
+    if arch in ("kneeling_heel_sit", "kneeling_birds_eye_heel_sit"):
+        # A bare "spread apart" middle tier overlaps the tiers either side of it.
+        return re.sub(r"\bspread apart\b", "spread moderately apart", clause)
     return clause
 
 
@@ -9167,28 +9172,21 @@ def _build_kneeling_leg_details_node(state: Dict[str, Any]) -> Dict[str, Any]:
             }
         )
     elif cat == "floor_fold_heel_sit":
-        widths = ["held together", "loosely held together"] if flush_side else ["held together", "loosely held together", "at hip width", "spread apart", "spread wide apart", "spread fully apart"]
-        for width in widths:
-            options.append(
-                {
-                    "id": f"heelsit_{width.replace(' ', '_')}",
-                    "label": f"The legs are {width} in a heel-sit, tightly folded along the ground with the heels directly under the glutes.",
-                    "updates": {
-                        "kneeling_leg_clause": f"The legs are {width} in a heel-sit, tightly folded along the ground with the heels directly under the glutes",
-                        "kneeling_skip_shins": True,
-                    },
-                }
-            )
-        options.append(
-            {
-                "id": f"heelsit_single_{leg1}",
-                "label": f"Single leg visible: The {leg1} leg is in a heel-sit, tightly folded along the ground with the heel directly under the glutes.",
-                "updates": {
-                    "kneeling_leg_clause": f"The {leg1} leg is in a heel-sit, tightly folded along the ground with the heel directly under the glutes",
-                    "kneeling_skip_shins": True,
-                },
-            }
-        )
+        # One plate, one decision: spacing only. The pose name already says heel-sit.
+        spacing = [("held together", "held together", "Held together"),
+                   ("loosely held together", "loosely held together", "Loosely together")]
+        if not flush_side:
+            spacing += [("at hip width", "at hip width", "Hip width"),
+                        ("spread apart", "spread moderately apart", "Moderately apart"),
+                        ("spread wide apart", "spread wide apart", "Wide apart"),
+                        ("spread fully apart", "spread fully apart", "Fully apart")]
+        visible = [(leg1, f"One {leg1} leg")] + ([] if flush_side else [(leg2, f"One {leg2} leg")])
+        clauses = [(f"heelsit_{key.replace(' ', '_')}", label, f"The legs are {width}")
+                   for key, width, label in spacing]
+        clauses += [(f"heelsit_single_{leg}", label, f"Only the {leg} leg is visible") for leg, label in visible]
+        for oid, label, clause in clauses:
+            options.append({"id": oid, "label": label,
+                            "updates": {"kneeling_leg_clause": clause, "kneeling_skip_shins": True}})
     elif cat == "floor_fold_heel_hover":
         widths = ["held together", "loosely held together"] if flush_side else ["held together", "loosely held together", "at hip width", "spread apart", "spread wide apart"]
         for width in widths:

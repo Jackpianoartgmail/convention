@@ -1054,6 +1054,9 @@ def _concise_bucket_label(tab: str, node_id: str, node: dict, opt: dict, state: 
 
 
 def _dynamic_header(tab: str, node_id: str, node: dict, state: dict) -> tuple[str | None, str | None]:
+    if node_id == "kneeling_leg_details" and state.get("kneeling_category") == "floor_fold_heel_sit":
+        return ("Heel-Sit — Spacing", "How far apart are the legs?")
+
     if node_id == "standing_thigh_cross_knee_bend":
         if "soft" in (node.get("title") or "").lower():
             return ("Soft Thigh Press — Knee Bend", node.get("prompt"))

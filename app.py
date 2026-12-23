@@ -543,6 +543,8 @@ def _migrate_removed_rotation_pages(record: dict) -> None:
 def _migrate_kneel_sit_choices(record: dict) -> None:
     """Some kneeling plates moved one level down, behind a grouped plate."""
     state = record.get("state", {})
+    if state.get("pose_archetype") in ("kneeling_heel_sit", "kneeling_birds_eye_heel_sit") and state.get("kneeling_leg_clause"):
+        state["kneeling_leg_clause"] = trees._assumptive_kneeling_leg_clause(state, state["kneeling_leg_clause"])
     choices = record.get("choices", {}).get("pose", {})
     # The raised-surface half-kneel's object picker now belongs to Prop variations.
     if (state.get("pose_archetype") == "kneeling_one_knee"
