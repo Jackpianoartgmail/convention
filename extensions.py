@@ -822,9 +822,11 @@ def resolve_next_node_id_extended(current_node_id: Optional[str], state: dict) -
         return "camera_elevation_group"
 
     if current_node_id == "camera_vertical_facing":
-        return "camera_perspective"
+        return "camera_azimuth_detail" if state.get("camera_vertical") and state.get("vertical_detail") else "camera_perspective"
 
     if current_node_id == "camera_azimuth_detail":
+        if state.get("camera_vertical"):
+            return "camera_perspective"  # Elevation is already top-down or bottom-up.
         bracket = state.get("azimuth_bracket", "")
         if bracket in (
             "upright_front_undershot",

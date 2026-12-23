@@ -1888,19 +1888,20 @@ def _build_camera_vertical_facing_node(state: Dict[str, Any]) -> Dict[str, Any]:
     top = vertical == "top_down"
     word, straight_elevation = ("Top-down", "") if top else ("Bottom-up", "from an undershot angle")
     options = [{"id": "vertical_straight", "label": f"Straight {'down' if top else 'up'} — no particular side",
-                "updates": {"camera_vertical": "", "camera_elevation": straight_elevation,
+                "updates": {"camera_vertical": "", "vertical_detail": "", "camera_elevation": straight_elevation,
                             "camera_azimuth": "Top-down view, from directly above" if top else "Bottom-up view"}}]
     elevation = "from above" if top else "from an undershot angle"
-    for ident, label, azimuth in (
-            ("front", "front", "Front view"),
-            ("3q_front", "three-quarter front", "Three-quarter front view"),
-            ("side", "side", "Side view"),
-            ("3q_rear", "three-quarter rear", "Three-quarter rear view"),
-            ("rear", "rear", "Rear view")):
+    for ident, label, azimuth, detail in (
+            ("front", "front", "Front view", "upright_front"),
+            ("3q_front", "three-quarter front", "Three-quarter front view", ""),
+            ("side", "side", "Side view", "upright_side"),
+            ("3q_rear", "three-quarter rear", "Three-quarter rear view", ""),
+            ("rear", "rear", "Rear view", "upright_rear")):
         # The ordinary angle is saved so pose questions treat it as that angle;
         # "Top-down"/"Bottom-up" is added when the caption is written.
         options.append({"id": "vertical_" + ident, "label": f"{word} {label}", "updates": {
-            "camera_vertical": vertical, "camera_azimuth": azimuth, "camera_elevation": elevation}})
+            "camera_vertical": vertical, "vertical_detail": detail,
+            "camera_azimuth": azimuth, "camera_elevation": elevation}})
     return {"id": "camera_vertical_facing", "title": f"{word} — From which side?",
             "prompt": "Which side of her is the camera on?", "options": options}
 
@@ -1911,7 +1912,7 @@ def _vertical_azimuth(state: Dict[str, Any], azimuth: str) -> str:
 
 
 def _build_camera_azimuth_detail_node(state: Dict[str, Any]) -> Dict[str, Any]:
-    bracket = state.get("azimuth_bracket", "upright_front")
+    bracket = (state.get("camera_vertical") and state.get("vertical_detail")) or state.get("azimuth_bracket", "upright_front")
     facing = state.get("side_lying_facing", "on the anterior side")
 
     if bracket == "upright_front":
@@ -2212,6 +2213,10 @@ def _build_camera_azimuth_detail_node(state: Dict[str, Any]) -> Dict[str, Any]:
                 "updates": {},
             }
         ]
+
+    if state.get("camera_vertical"):
+        for option in options:
+            option["label"] = _vertical_azimuth(state, option["updates"].get("camera_azimuth", option["label"]))
 
     return {
         "id": "camera_azimuth_detail",
@@ -17363,9 +17368,11 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
         return "camera_elevation_group"
 
     if current_node_id == "camera_vertical_facing":
-        return "camera_perspective"
+        return "camera_azimuth_detail" if state.get("camera_vertical") and state.get("vertical_detail") else "camera_perspective"
 
     if current_node_id == "camera_azimuth_detail":
+        if state.get("camera_vertical"):
+            return "camera_perspective"  # Elevation is already top-down or bottom-up.
         bracket = state.get("azimuth_bracket", "")
         if bracket in (
             "upright_front_undershot",
