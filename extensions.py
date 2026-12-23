@@ -180,6 +180,8 @@ def _build_silent_updates(node_id: str, state: Dict[str, Any]) -> Dict[str, Any]
             u[trees._surface_detail_key("sitting_surface")] = ""
     elif node_id == "pelvis_leg_regime":
         u["pelvis_side_stack"] = trees._has_camera_side_qualifier(state)
+    elif node_id == "sitting_ledge_menu":
+        u.update(trees._ledge_sit_archetype_option()["updates"])
     elif node_id == "sitting_archetype":
         u["pose_archetype"] = "sitting_standard"
         u["sitting_base_text"] = "Sitting"
@@ -1093,7 +1095,9 @@ def resolve_next_node_id_extended(current_node_id: Optional[str], state: dict) -
         return _resolve_post_leg_phase3_entry_ext(state)
 
     # 6. Sitting
-    if current_node_id == "sitting_archetype":
+    if current_node_id == "sitting_archetype" and trees.is_ledge_menu_pose(state):
+        return "sitting_ledge_menu"
+    if current_node_id in ("sitting_archetype", "sitting_ledge_menu"):
         if arch in ("sitting_straddling", "straddling"):
             return "straddling_archetype"
         if arch == "sitting_rear_braced" and state.get("sitting_rear_braced_flow"):

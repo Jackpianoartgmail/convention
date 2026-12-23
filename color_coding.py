@@ -574,7 +574,7 @@ def visual_family(node_id, option):
         for term in ('held_together', 'at_hip_width', 'spread_apart', 'spread_wide', 'stagger', 'cross', 'single'):
             if term in oid:
                 return 'leg-opening:' + term
-    if node_id.endswith('_archetype') or node_id in ('entry_profile', 'standing_leg_details'):
+    if node_id.endswith('_archetype') or node_id in ('entry_profile', 'standing_leg_details', 'sitting_ledge_menu'):
         # Strip side, intensity and support modifiers; the pose family stays
         # the same color across its variants, even on a different image.
         for term in ('power_stance', 'semi_crouch', 'hip_dip_straddle', 'knee_cross', 'cross_step',

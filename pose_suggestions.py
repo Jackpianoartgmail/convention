@@ -59,7 +59,7 @@ def _signatures(node_id, option, state, compile_fields, _precomputed=None, _base
     elif node_id == 'entry_profile':
         root = updates.get('root_posture')
         if root: signatures.append(('POSE DESCRIPTION', root.replace('_', ' ')))
-    elif node_id.endswith('_archetype'):
+    elif node_id.endswith('_archetype') or node_id == 'sitting_ledge_menu':
         if ident == 'sit_straddling':
             return [('POSE DESCRIPTION', 'straddling')]
         scratch = dict(state); scratch.pop('suggestion_locks', None); scratch.update(updates)

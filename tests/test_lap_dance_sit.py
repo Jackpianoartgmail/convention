@@ -20,12 +20,14 @@ class LapDanceSitTests(unittest.TestCase):
                     record['state'].update(root_posture='sitting', posture_group='upright',
                                            primary_framing=framing, camera_azimuth='Rear view')
                     record['pose_node_id'] = 'sitting_archetype'
-                    node = workspace.get_node_options('pose', 'sitting_archetype', 'a.png', ['a.png'])
+                    workspace.apply_option('pose', 'sitting_archetype', 'sit_ledge_menu', ['a.png'])
+                    self.assertEqual(workspace.data['a.png']['pose_node_id'], 'sitting_ledge_menu')
+                    node = workspace.get_node_options('pose', 'sitting_ledge_menu', 'a.png', ['a.png'])
                     found = next(o for o in node['buckets'] if o['id'] == option)
                     self.assertEqual(found['display_label'], plate)
-                    workspace.apply_option('pose', 'sitting_archetype', option, ['a.png'])
+                    workspace.apply_option('pose', 'sitting_ledge_menu', option, ['a.png'])
                     record = workspace.data['a.png']
-                    self.assertNotIn(record['pose_node_id'], ('sitting_surface', 'sitting_archetype'))
+                    self.assertNotIn(record['pose_node_id'], ('sitting_surface', 'sitting_archetype', 'sitting_ledge_menu'))
                     compiled = app.trees.compile_all_fields(record['state'])
                     self.assertEqual(compiled['POSE DESCRIPTION'], caption)
                     self.assertFalse(compiled.get('ACTION'))
@@ -46,30 +48,59 @@ class LapDanceSitTests(unittest.TestCase):
             record['state'].update(root_posture='sitting', posture_group='upright',
                                    primary_framing='Upper body framing', camera_azimuth='Direct rear view')
             record['pose_node_id'] = 'sitting_archetype'
-            workspace.apply_option('pose', 'sitting_archetype', 'sit_ledge_sit_glute_shelf', ['a.png'])
+            workspace.apply_option('pose', 'sitting_archetype', 'sit_ledge_menu', ['a.png'])
+            workspace.apply_option('pose', 'sitting_ledge_menu', 'sit_ledge_sit_glute_shelf', ['a.png'])
             record = workspace.data['a.png']
-            self.assertEqual(record['pose_node_id'], 'support_surface__sitting_archetype')
+            self.assertEqual(record['pose_node_id'], 'support_surface__sitting_ledge_menu')
             self.assertEqual(app.trees.compile_all_fields(record['state'])['POSE DESCRIPTION'],
                              'Sitting on a raised surface in a glute-shelf ledge-sit pose')
-            workspace.apply_option('pose', 'support_surface__sitting_archetype', 'chair', ['a.png'])
+            workspace.apply_option('pose', 'support_surface__sitting_ledge_menu', 'chair', ['a.png'])
             record = workspace.data['a.png']
             self.assertNotIn(record['pose_node_id'], ('sitting_surface', 'sitting_seat_height'))
             self.assertEqual(app.trees.compile_all_fields(record['state'])['POSE DESCRIPTION'],
                              'Sitting on a chair in a glute-shelf ledge-sit pose')
 
-    def test_sitting_page_collapses_these_under_ledge_sit_with_glute_shelf_drop(self):
-        for framing in ('Full-body framing', 'Upper body framing'):
-            with tempfile.TemporaryDirectory() as temp:
-                (Path(temp) / 'a.png').write_bytes(b'x')
-                workspace = app.Workspace()
-                workspace.load_folder(temp)
-                record = workspace.data['a.png']
-                record['state'].update(root_posture='sitting', posture_group='upright',
-                                       primary_framing=framing, camera_azimuth='Front view')
-                node = workspace.get_node_options('pose', 'sitting_archetype', 'a.png', ['a.png'])
-                self.assertEqual(node['ledge_sit_group']['glute_shelf'], {
-                    'sit_ledge_sit': 'sit_ledge_sit_glute_shelf',
-                    'sit_lap_dance': 'sit_lap_dance_glute_shelf'})
+    def test_ledge_sit_is_a_level_of_its_own(self):
+        with tempfile.TemporaryDirectory() as temp:
+            (Path(temp) / 'a.png').write_bytes(b'x')
+            workspace = app.Workspace()
+            workspace.load_folder(temp)
+            record = workspace.data['a.png']
+            record['state'].update(root_posture='sitting', posture_group='upright',
+                                   primary_framing='Full-body framing', camera_azimuth='Front view')
+            record['pose_node_id'] = 'sitting_archetype'
+
+            def plates(node):
+                found = workspace.get_node_options('pose', node, 'a.png', ['a.png'])
+                return {o['id']: o.get('display_label') for o in found.get('ui_buckets') or found['buckets']}
+
+            first = plates('sitting_archetype')
+            self.assertEqual(first['sit_ledge_menu'], 'Ledge-sit')
+            self.assertFalse([i for i in first if 'lap_dance' in i or i.startswith('sit_ledge_sit')])
+            workspace.apply_option('pose', 'sitting_archetype', 'sit_ledge_menu', ['a.png'])
+            self.assertEqual(workspace.data['a.png']['pose_node_id'], 'sitting_ledge_menu')
+            self.assertEqual(plates('sitting_ledge_menu')['sit_ledge_sit'], 'Ledge-sit')
+            workspace.apply_option('pose', 'sitting_ledge_menu', 'sit_ledge_sit', ['a.png'])
+            path = [(e['node_id'], e['option_id']) for e in app._choice_path(workspace.data['a.png'], 'pose')]
+            self.assertIn(('sitting_archetype', 'sit_ledge_menu'), path)
+            self.assertIn(('sitting_ledge_menu', 'sit_ledge_sit'), path)
+
+    def test_older_ledge_sit_tags_move_down_a_level(self):
+        state = dict(root_posture='sitting', pose_archetype='sitting_ledge_sit',
+                     sitting_base_text='Sitting in a ledge-sit pose', sitting_surface_clause=' on a raised surface',
+                     support_surface_context_sitting_archetype='raised')
+        for make_key, value in ((app.trees._surface_context_key, 'raised'), (app.trees._surface_object_key, 'chair')):
+            state.pop(make_key('sitting_archetype'), None)
+            state[make_key('sitting_archetype')] = value
+        before = app.trees.compile_all_fields(state)['POSE DESCRIPTION']
+        record = {'state': state, 'pose_node_id': 'DONE', 'choices': {'pose': {
+            'sitting_archetype': {'node_id': 'sitting_archetype', 'option_id': 'sit_ledge_sit'}}}}
+        app._migrate_ledge_sit_choices(record)
+        choices = record['choices']['pose']
+        self.assertEqual(choices['sitting_archetype']['option_id'], 'sit_ledge_menu')
+        self.assertEqual(choices['sitting_ledge_menu']['option_id'], 'sit_ledge_sit')
+        self.assertEqual(app.trees.compile_all_fields(record['state'])['POSE DESCRIPTION'], before)
+        self.assertIn('chair', before)
 
 
 if __name__ == '__main__':

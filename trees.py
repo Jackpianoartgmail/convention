@@ -1075,7 +1075,7 @@ _SECONDARY_SOURCES = {
 # Named support surfaces are selected independently for each use. A seated
 # surface, a leg prop, and a braced hand can be different objects.
 _SURFACE_ORIGINS = {"arm_configuration", "standing_propped_surface", "kneeling_archetype",
-                    "sitting_archetype", "sitting_surface", "straddling_archetype",
+                    "sitting_archetype", "sitting_ledge_menu", "sitting_surface", "straddling_archetype",
                     "kneeling_prop_menu"}
 _SUPPORT_SURFACES = {
     "bed": ("Bed", "bed"), "sofa": ("Sofa / couch", "sofa"),
@@ -1227,7 +1227,7 @@ def _annotate_surface_options(origin: str, node: dict) -> dict:
             choice = "raised" if "on a raised surface" in updates.get("propped_pose_prefix", "") else ""
         elif origin in ("kneeling_archetype", "kneeling_prop_menu"):
             choice = "raised" if "on a raised surface" in updates.get("kneeling_base_text", "") else ""
-        elif origin == "sitting_archetype":
+        elif origin in ("sitting_archetype", "sitting_ledge_menu"):
             choice = "raised" if _is_ledge_sit(updates) else ""
         elif origin == "sitting_surface":
             choice = {"raised_surface": "raised", "low_surface": "low"}.get(updates.get("sitting_surface_type"), "")
@@ -1339,6 +1339,7 @@ def _surface_compile_state(state: dict) -> dict:
               "kneeling_archetype": ("kneeling_base_text",),
               "kneeling_prop_menu": ("kneeling_base_text",),
               "sitting_archetype": ("sitting_surface_clause", "sitting_leg_clause"),
+              "sitting_ledge_menu": ("sitting_surface_clause", "sitting_leg_clause"),
               "sitting_surface": ("sitting_surface_clause", "sitting_leg_clause"),
               "straddling_archetype": ("straddling_base_text", "straddling_leg_clause"),
               "arm_configuration": ("arm_pose_clause", "structural_arm_rule_a")}
@@ -1376,7 +1377,7 @@ def _surface_compile_state(state: dict) -> dict:
             continue
         if context not in ("behind", "raised", "low") or not name:
             continue
-        if origin == "sitting_archetype" and (root != "sitting" or not _is_ledge_sit(state)):
+        if origin in ("sitting_archetype", "sitting_ledge_menu") and (root != "sitting" or not _is_ledge_sit(state)):
             continue
         if origin == "sitting_surface" and (root != "sitting" or state.get("sitting_surface_type") in ("", "floor", "figure") or _is_ledge_sit(state)):
             continue
@@ -9630,13 +9631,28 @@ def _lap_dance_sit_options() -> list:
     ]
 
 
+def is_ledge_menu_pose(state: dict) -> bool:
+    """Poses chosen on the page behind the Ledge-sit plate."""
+    arch = state.get("pose_archetype")
+    base = state.get("sitting_base_text", "")
+    return (arch in ("sitting_ledge_menu_group", "sitting_ledge_sit", "sitting_lap_dance")
+            or arch == "sitting_glute_shelf" and ("ledge-sit" in base or "lap-dance" in base))
+
+
+def _build_sitting_ledge_menu_node(state: dict) -> dict:
+    return {"id": "sitting_ledge_menu", "title": "Sitting — Ledge-sit", "prompt": "Which pose?",
+            "options": [_ledge_sit_archetype_option(), _ledge_sit_glute_shelf_option(), *_lap_dance_sit_options()]}
+
+
 def _build_sitting_archetype_node(state: dict) -> dict:
     vis = compute_visibility_flags(state)
     legs_vis = vis["legs_visible"]
     options = [
-        _ledge_sit_archetype_option(),
-        _ledge_sit_glute_shelf_option(),
-        *_lap_dance_sit_options(),
+        {"id": "sit_ledge_menu", "label": "Ledge-sit (choose next)", "updates": {
+            "pose_archetype": "sitting_ledge_menu_group", "sitting_base_text": "Sitting",
+            "sitting_surface_clause": "", "sitting_surface_type": "", "sitting_side_hip_stack": False,
+            "sitting_semi_reclined": False, "sitting_recline_flow": False, "sitting_rear_braced_flow": False,
+            "sitting_leg_lift_v2": False, "crossed_legs_modifier": ""}},
         {"id": "sit_straddling", "label": "Straddling a prop or figure (choose the support)",
          "updates": {"pose_archetype": "sitting_straddling", "secondary_figure_embedded_in_root": False}},
     ]
@@ -10504,11 +10520,13 @@ def _sitting_crossed_hook_target(state: dict) -> str:
     surf_id = (
         state.get("support_surface_sitting_surface")
         or state.get("support_surface_sitting_archetype")
+        or state.get("support_surface_sitting_ledge_menu")
         or ""
     )
     sub_id = (
         state.get("support_surface_detail_sitting_surface")
         or state.get("support_surface_detail_sitting_archetype")
+        or state.get("support_surface_detail_sitting_ledge_menu")
         or ""
     )
     if surf_id == "armrest":
@@ -10521,6 +10539,7 @@ def _sitting_crossed_hook_target(state: dict) -> str:
         custom = (
             state.get("custom_support_surface_sitting_surface")
             or state.get("custom_support_surface_sitting_archetype")
+            or state.get("custom_support_surface_sitting_ledge_menu")
             or ""
         ).lower()
         if any(w in custom for w in ("chair", "sofa", "couch", "loveseat", "settee", "armrest")):
@@ -16975,6 +16994,7 @@ NODE_BUILDERS = {
     # Phase 2 Group B: Sitting, Straddling, Lying on Back, Lying on Side, Lying on Stomach
     "pelvis_leg_regime": _build_pelvis_leg_regime_node,
     "sitting_archetype": _build_sitting_archetype_node,
+    "sitting_ledge_menu": _build_sitting_ledge_menu_node,
     "sitting_recline": _build_sitting_recline_node,
     "sitting_rear_brace": _build_sitting_rear_brace_node,
     "sitting_rear_braced_module": _build_sitting_rear_braced_module_node,
@@ -17831,7 +17851,9 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
     # PHASE 2: POSTURE-SPECIFIC NODES — GROUP B
     # ------------------------------------------------------------------------
     # 6. Sitting
-    if current_node_id == "sitting_archetype":
+    if current_node_id == "sitting_archetype" and is_ledge_menu_pose(state):
+        return "sitting_ledge_menu"
+    if current_node_id in ("sitting_archetype", "sitting_ledge_menu"):
         if arch in ("sitting_straddling", "straddling"):
             return "straddling_archetype"
         if arch == "sitting_rear_braced" and state.get("sitting_rear_braced_flow"):

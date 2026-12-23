@@ -54,6 +54,7 @@ _NODE_HEADERS: dict[str, tuple[str, str | None]] = {
     "crouching_archetype": ("Crouching / Squatting — Pose", "Squat or crouching module:"),
     "kneeling_archetype": ("Kneeling — Pose", "Kneeling or floor-fold module:"),
     "sitting_archetype": ("Sitting — Pose", "Seated pose module:"),
+    "sitting_ledge_menu": ("Sitting — Ledge-sit", "Which pose?"),
     "straddling_archetype": ("Straddling — Support", "Straddled prop or figure:"),
     "lying_on_back_archetype": ("Lying on Back — Pose", "Supine pose module:"),
     "lying_on_side_archetype": ("Lying on Side — Pose", "Side-lying pose module:"),
@@ -657,7 +658,7 @@ def _concise_archetype(node_id: str, oid: str, label: str) -> str:
         s = re.sub(r"\s+pose$", "", s, flags=re.I)
         return _cap(s)
 
-    if node_id == "sitting_archetype":
+    if node_id in ("sitting_archetype", "sitting_ledge_menu"):
         if oid == "sit_standard":
             return "Standard sit"
         if oid == "sit_crossed":
@@ -666,7 +667,7 @@ def _concise_archetype(node_id: str, oid: str, label: str) -> str:
             return "Rear-braced"
         if oid == "sit_straddling":
             return "Straddling"
-        if oid == "sit_ledge_sit":
+        if oid in ("sit_ledge_sit", "sit_ledge_menu"):
             return "Ledge-sit"
         s = re.sub(r"^Sitting(?:\s+on\s+a\s+raised\s+surface)?\s+in\s+an?\s+", "", head, flags=re.I)
         s = re.sub(r"^Sitting,\s*", "", s, flags=re.I)
@@ -955,7 +956,7 @@ def _concise_bucket_label(tab: str, node_id: str, node: dict, opt: dict, state: 
     if oid.startswith("leg_pair__sh_split_"):
         return "One grounded, one upward in air"
 
-    if node_id.endswith("_archetype") or trees.is_kneel_page(node_id):
+    if node_id.endswith("_archetype") or node_id == "sitting_ledge_menu" or trees.is_kneel_page(node_id):
         return _concise_archetype(node_id, oid, raw_label)
 
     if node_id.startswith("limb_count__"):
@@ -1249,7 +1250,7 @@ def _hover_target_field(tab: str, origin: str) -> str:
             "secondary_figure",
             "secondary_figure_detail",
         )
-        or origin.endswith("_archetype") or trees.is_kneel_page(origin)
+        or origin.endswith("_archetype") or origin == "sitting_ledge_menu" or trees.is_kneel_page(origin)
     ):
         return "POSE DESCRIPTION"
     return "LEG CONFIGURATION"

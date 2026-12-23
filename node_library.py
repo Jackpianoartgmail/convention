@@ -17,7 +17,7 @@ import trees
 ARCHETYPE_ROOTS = {
     'standing_archetype':'standing', 'bending_over_archetype':'bending_over',
     'nadir_undershot_archetype':'pelvic_undershot', 'crouching_archetype':'crouching',
-    'kneeling_archetype':'kneeling', 'sitting_archetype':'sitting',
+    'kneeling_archetype':'kneeling', 'sitting_archetype':'sitting', 'sitting_ledge_menu':'sitting',
     'straddling_archetype':'sitting', 'lying_on_back_archetype':'lying_on_back',
     'lying_on_side_archetype':'lying_on_side', 'lying_on_stomach_archetype':'lying_on_stomach',
 }

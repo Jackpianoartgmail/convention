@@ -575,6 +575,35 @@ def _migrate_kneel_sit_choices(record: dict) -> None:
             return
 
 
+def _migrate_ledge_sit_choices(record: dict) -> None:
+    """Ledge-sit and lap-dance plates moved one level down, behind the Ledge-sit plate."""
+    state = record.get("state", {})
+    if not trees.is_ledge_menu_pose(state):
+        return
+    old, new = "sitting_archetype", "sitting_ledge_menu"
+    choices = record.get("choices", {}).get("pose", {})
+    for make_key in (trees._surface_context_key, trees._surface_object_key,
+                     trees._surface_group_key, trees._surface_detail_key):
+        if make_key(old) in state:
+            state[make_key(new)] = state.pop(make_key(old))
+    for prefix in ("support_surface__", "support_surface_detail__"):
+        if record.get("pose_node_id") == prefix + old:
+            record["pose_node_id"] = prefix + new
+        saved = choices.pop(prefix + old, None)
+        if saved:
+            choices[prefix + new] = {**saved, "node_id": prefix + new}
+    entry = choices.get(old)
+    if not isinstance(entry, dict):
+        return
+    option = entry.get("option_id")
+    node = trees.get_node(new, state)
+    if any(o["id"] == option for o in node["options"]):
+        choices[new] = {**entry, "node_id": new, "title": node["title"]}
+        group = next(o for o in trees.get_node(old, state)["options"] if o["id"] == "sit_ledge_menu")
+        choices[old] = {**entry, "option_id": group["id"], "label": group["label"],
+                        "updates": copy.deepcopy(group["updates"])}
+
+
 class FramingWordingSettings:
     """App-wide "-cropped instead of -up" tick box; stays as set until changed."""
     def __init__(self, path: Path | None = None):
@@ -1061,6 +1090,7 @@ POSE_START = "entry_profile"
 ARCHETYPE_KEYS = (
     "standing_archetype",
     "sitting_archetype",
+    "sitting_ledge_menu",
     "kneeling_archetype",
     "crouching_archetype",
     "straddling_archetype",
@@ -1344,7 +1374,7 @@ def _independent_distal_node(state: dict, raw: dict, group: dict) -> dict:
 # The later Phase 2 mechanics and all other workflow pages retain their labels.
 _POSE_ARCHETYPE_NODES = frozenset({
     "kneeling_sit_type", "kneeling_upright_type", "kneeling_glute_arch_type", "kneeling_upright_menu", "kneeling_dog_menu", "kneeling_prop_menu", "standing_archetype", "bending_over_archetype", "nadir_undershot_archetype",
-    "crouching_archetype", "kneeling_archetype", "sitting_archetype",
+    "crouching_archetype", "kneeling_archetype", "sitting_archetype", "sitting_ledge_menu",
     "straddling_archetype", "lying_on_back_archetype", "lying_on_side_archetype",
     "lying_on_stomach_archetype",
 })
@@ -2122,12 +2152,11 @@ def _build_tab_node_raw(tab: str, node_id: str, state: dict) -> dict:
             {"id": "pose_dance", "label": "Dance", "description": "Add dance to the selected pose description."},
             {"id": "pose_locomotion", "label": "Locomotion", "description": "Walking: use the simplified leg, foot and torso choices."},
         ])
+    if tab == "pose" and node_id == "sitting_ledge_menu":
+        # Glute shelf is not a plate of its own: these drag onto it.
+        node["glute_shelf_drop"] = {"sit_ledge_sit": "sit_ledge_sit_glute_shelf",
+                                    "sit_lap_dance": "sit_lap_dance_glute_shelf"}
     if tab == "pose" and node_id == "sitting_archetype":
-        # One collapsed plate on screen; the option ids and captions are unchanged.
-        combos = {"sit_ledge_sit": "sit_ledge_sit_glute_shelf", "sit_lap_dance": "sit_lap_dance_glute_shelf"}
-        offered = {o["id"] for o in node.get("options", [])}
-        if offered >= set(combos) | set(combos.values()):
-            node["ledge_sit_group"] = {"label": "Ledge-sit", "glute_shelf": combos}
         node.setdefault("modifiers", []).insert(0, {
             "id": "sitting_quarantined",
             "label": "Quarantine",
@@ -2140,7 +2169,7 @@ def _build_tab_node_raw(tab: str, node_id: str, state: dict) -> dict:
             "description": "Combine under-thigh cross with the chosen module (e.g. leg-hook under-thigh cross).",
         })
     if (tab == "pose" and state.get("primary_framing") == "Knee-up framing"
-            and (node_id.endswith("_archetype") or node_id.endswith("_leg_details")
+            and (node_id.endswith("_archetype") or node_id == "sitting_ledge_menu" or node_id.endswith("_leg_details")
                  or node_id in ("sitting_thigh_lift_detail", "sitting_leg_lift_detail", "sitting_knee_pop_detail", "sitting_spread_detail", "sitting_splay_detail", "sitting_m_spread_detail", "sitting_hip_sit_detail", "sitting_perch_sit_detail", "sitting_tilted_v_side", "sitting_tilted_v_detail"))):
         node.setdefault("modifiers", []).append({"id": "knee_up_knees_visible", "label": "Knees visible",
             "description": "Uncheck when the knees are outside the image or hidden. Leg choices then describe visible thighs only."})
@@ -2566,6 +2595,8 @@ def _choice_path(rec, tab):
                 elif node_id in trees.KNEEL_MENU_PAGES and group_page:
                     plate = trees.KNEEL_GROUP_PAGES[group_page][0]
                     inferred = next((o for o in node.get("options", []) if o.get("id") == plate), None)
+                elif node_id == "sitting_archetype" and trees.is_ledge_menu_pose(st):
+                    inferred = next((o for o in node.get("options", []) if o.get("id") == "sit_ledge_menu"), None)
                 elif inferred is None and trees.is_kneel_page(node_id):
                     # Older captions worded some types differently.
                     matches = [o for o in node.get("options", [])
@@ -2669,7 +2700,7 @@ def _inline_branch(tab: str, node_id: str) -> tuple[str, str]:
         return "Pose — Torso orientation", "torso spine shoulders chest lean back arch slouch slouched twist"
     if origin.startswith("pelvis_"):
         return "Pose — Pelvis orientation", "pelvis hip tilt sway side stacked upper lower leg regime"
-    if origin in ("entry_profile",) or origin.endswith("_archetype"):
+    if origin in ("entry_profile",) or origin.endswith("_archetype") or origin == "sitting_ledge_menu":
         return "Pose — Modules", "posture pose archetype dance locomotion knees visible"
     if origin.startswith("arm_"):
         return "Pose — Arms and hands", "arms hands elbows chest holding support braced resting figure model"
@@ -3132,7 +3163,7 @@ def _headstart_leg_node(node):
     origin = node.removeprefix('leg_side__').removeprefix(limb_counts.COUNT_PREFIX)
     surface = trees._surface_any_node_origin(origin)
     if surface:
-        return surface in _HEADSTART_LEG_NODES or surface in ('kneeling_archetype', 'kneeling_prop_menu', 'sitting_archetype', 'straddling_archetype')
+        return surface in _HEADSTART_LEG_NODES or surface in ('kneeling_archetype', 'kneeling_prop_menu', 'sitting_archetype', 'sitting_ledge_menu', 'straddling_archetype')
     return origin in _HEADSTART_LEG_NODES
 
 
@@ -3785,6 +3816,7 @@ class Workspace:
                     _migrate_removed_leg_pages(data[img])
                     _migrate_removed_rotation_pages(data[img])
                     _migrate_kneel_sit_choices(data[img])
+                    _migrate_ledge_sit_choices(data[img])
                     trees.migrate_elevation_wording(data[img]['state'])
                 else:
                     data[img] = _default_image_record()
@@ -7648,12 +7680,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
   .torso-sideways-drop-target { border-style: dashed !important; border-width: 2px !important; }
   .torso-sideways-drop-target.torso-sideways-drop-active { border-color: #2563eb !important; background: #eff6ff !important; box-shadow: 0 0 0 2px #93c5fd; }
   .torso-sideways-drag-source { cursor: grab; }
-  :has(> .ledge-sit-group-panel:not([hidden])) > :not(.ledge-sit-group-panel) { display: none !important; }
-  .ledge-sit-group-panel { grid-column: 1 / -1; flex-basis: 100%; display: flex; flex-direction: column; gap: 6px; }
-  .ledge-sit-group-panel[hidden] { display: none; }
-  .ledge-sit-source { cursor: grab; }
-  .ledge-sit-glute-drop { border: 2px dashed #94a3b8 !important; }
-  .ledge-sit-glute-drop.ledge-sit-drop-active { border-color: #2563eb !important; background: #eff6ff !important; color: #1e3a8a !important; box-shadow: 0 0 0 2px #93c5fd; }
+  .glute-shelf-drop { border: 2px dashed #94a3b8 !important; }
   .sidebar-header p { margin: 0; color: #4b5563; font: 13px/1.5 system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
   .bucket-list {
     flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 7px;
@@ -11799,7 +11826,6 @@ async function renderBuckets() {
   renderPoseSuggestions(listEl, tab, nodeId);
 }
 
-let ledgeSitGroupOpen = false;
 function buildChoiceControls({nodeDef, nodeId, tab, editMode, updateFootLiftButtons, updateLiftMechanics,
                               updateModifierButton, onOption, onFootLift, onLiftMechanics, onPrevious, onRefresh}) {
   const fragment = document.createDocumentFragment();
@@ -12288,80 +12314,9 @@ function buildChoiceControls({nodeDef, nodeId, tab, editMode, updateFootLiftButt
       attachPlateHover(button, full, "pose-plate-detail-" + opt.id, opt.display_label);
     }
   }
-  // Ledge-sit holds the lap-dance pose too; either one drags onto Glute shelf to combine.
-  const ledgeGroup = nodeDef.ledge_sit_group;
-  let ledgeGroupDrawn = false;
-  if (!ledgeGroup) ledgeSitGroupOpen = false;
-  function drawLedgeGroup(options) {
-    const combos = ledgeGroup.glute_shelf;
-    const members = options.filter(o => o.id in combos);
-    const editingHere = !!editMode && [...Object.keys(combos), ...Object.values(combos)].includes(editMode.optionId);
-    // The first Ledge-sit only opens its page; nothing is tagged until a plate there is used.
-    const head = document.createElement("button");
-    head.type = "button"; head.className = "bucket bucket-target ledge-sit-group-open";
-    head.dataset.opensPage = "true";
-    const first = members.find(o => o.id === "sit_ledge_sit");
-    if (first.pose_class) head.dataset.poseClass = first.pose_class;
-    if (first.color_slot !== undefined) { head.dataset.colorSlot = String(first.color_slot); head.dataset.colorFamily = first.color_family; }
-    head.textContent = ledgeGroup.label;
-    const panel = document.createElement("div");
-    panel.className = "ledge-sit-group-panel";
-    panel.hidden = !(ledgeSitGroupOpen || editingHere);
-    head.onclick = () => { ledgeSitGroupOpen = true; panel.hidden = false; };
-    const back = document.createElement("button");
-    back.type = "button"; back.className = "grab-plate-config ledge-sit-group-back";
-    back.textContent = "\u2190 Back to Sitting \u2014 Pose";
-    back.onclick = () => { ledgeSitGroupOpen = false; panel.hidden = true; };
-    panel.appendChild(back);
-    const choose = id => { ledgeSitGroupOpen = false; onOption(id); };
-    for (const opt of members) {
-      const b = document.createElement("button");
-      b.type = "button"; b.className = "bucket bucket-target ledge-sit-source";
-      b.dataset.optId = opt.id;
-      if (opt.pose_class) b.dataset.poseClass = opt.pose_class;
-      if (opt.color_slot !== undefined) { b.dataset.colorSlot = String(opt.color_slot); b.dataset.colorFamily = opt.color_family; }
-      setPlateLabel(b, opt);
-      b.disabled = !!nodeDef.mixed_side_controls;
-      if (editMode && opt.id === editMode.optionId) b.classList.add("current-choice");
-      b.onclick = () => choose(opt.id);
-      b.draggable = !b.disabled;
-      b.addEventListener("dragstart", event => {
-        event.dataTransfer.setData("application/x-glute-shelf-pair", opt.id);
-        event.dataTransfer.effectAllowed = "copy";
-      });
-      panel.appendChild(b);
-    }
-    // Drop-only: deliberately not a .bucket-target, so it has no choice of its own.
-    const shelf = document.createElement("div");
-    shelf.className = "bucket bucket-target ledge-sit-glute-drop";
-    // Photos dropped here are on the Ledge-sit page, so they mean glute-shelf ledge-sit.
-    shelf.dataset.optId = combos.sit_ledge_sit;
-    shelf.textContent = "Glute shelf";
-    shelf.title = "Drag photos here for a glute-shelf ledge-sit, or drag the Lap-dance pose plate here";
-    if (editingHere && Object.values(combos).includes(editMode.optionId)) shelf.classList.add("current-choice");
-    shelf.addEventListener("dragover", event => {
-      if (!event.dataTransfer.types.includes("application/x-glute-shelf-pair")) return;
-      event.preventDefault(); event.dataTransfer.dropEffect = "copy";
-      shelf.classList.add("ledge-sit-drop-active");
-    });
-    shelf.addEventListener("dragleave", () => shelf.classList.remove("ledge-sit-drop-active"));
-    shelf.addEventListener("drop", event => {
-      const combined = combos[event.dataTransfer.getData("application/x-glute-shelf-pair")];
-      if (!combined) return;
-      event.preventDefault(); event.stopPropagation();
-      shelf.classList.remove("ledge-sit-drop-active");
-      choose(combined);
-    });
-    panel.appendChild(shelf);
-    fragment.append(head, panel);
-  }
-  const plateOptions = nodeDef.simple_distal ? [] : (nodeDef.ui_buckets || nodeDef.buckets || nodeDef.options || []);
-  for (const opt of plateOptions) {
-    if (ledgeGroup && (opt.id in ledgeGroup.glute_shelf || Object.values(ledgeGroup.glute_shelf).includes(opt.id))) {
-      if (!ledgeGroupDrawn) drawLedgeGroup(plateOptions);
-      ledgeGroupDrawn = true;
-      continue;
-    }
+  const gluteCombos = nodeDef.glute_shelf_drop;
+  for (const opt of (nodeDef.simple_distal ? [] : (nodeDef.ui_buckets || nodeDef.buckets || nodeDef.options || []))) {
+    if (gluteCombos && Object.values(gluteCombos).includes(opt.id)) continue;
     if (opt.leg_split) {
       const b = document.createElement("button");
       b.type = "button";
@@ -12395,8 +12350,39 @@ function buildChoiceControls({nodeDef, nodeId, tab, editMode, updateFootLiftButt
       if (editMode && opt.id === editMode.optionId) b.classList.add("current-choice");
       b.onclick = () => onOption(opt.id);
       configureSidewaysPairDrop(b, opt);
+      if (gluteCombos && opt.id in gluteCombos) {
+        b.draggable = !b.disabled;
+        b.addEventListener("dragstart", event => {
+          event.dataTransfer.setData("application/x-glute-shelf-pair", opt.id);
+          event.dataTransfer.effectAllowed = "copy";
+        });
+      }
       fragment.appendChild(b);
     }
+  }
+  if (gluteCombos) {
+    const shelf = document.createElement("button");
+    shelf.type = "button";
+    shelf.className = "bucket bucket-target glute-shelf-drop";
+    shelf.textContent = "Glute shelf";
+    shelf.title = "Drag photos here for a glute-shelf ledge-sit, or drag the Lap-dance pose plate here";
+    // Photos dropped here are on the Ledge-sit page, so they mean glute-shelf ledge-sit.
+    shelf.dataset.optId = gluteCombos.sit_ledge_sit;
+    if (editMode && Object.values(gluteCombos).includes(editMode.optionId)) shelf.classList.add("current-choice");
+    shelf.addEventListener("dragover", event => {
+      if (!event.dataTransfer.types.includes("application/x-glute-shelf-pair")) return;
+      event.preventDefault(); event.dataTransfer.dropEffect = "copy";
+      shelf.classList.add("drag-over");
+    });
+    shelf.addEventListener("dragleave", () => shelf.classList.remove("drag-over"));
+    shelf.addEventListener("drop", event => {
+      const combined = gluteCombos[event.dataTransfer.getData("application/x-glute-shelf-pair")];
+      if (!combined) return;
+      event.preventDefault(); event.stopPropagation();
+      shelf.classList.remove("drag-over");
+      onOption(combined);
+    });
+    fragment.appendChild(shelf);
   }
   return fragment;
 }
@@ -13438,7 +13424,6 @@ window.addEventListener("mouseup", (e) => {
       routeSelectedGroup(true); return;
     }
     const targetBucket = document.elementFromPoint(e.clientX, e.clientY)?.closest(".bucket-target");
-    if (targetBucket?.dataset.opensPage) { targetBucket.click(); return; }
     if (validBucketTarget(targetBucket) && (targetBucket.dataset.optId || targetBucket.dataset.remove === "true")) {
       if (state.tab === 'camera' && targetBucket.dataset.cameraShot) { setCameraShot([...state.selected],targetBucket.dataset.cameraShot); return; }
       if (targetBucket.dataset.suggestedId && ['beauty','race','pose-actions'].includes(state.tab)) { targetBucket.click(); return; }
