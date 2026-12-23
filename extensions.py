@@ -656,7 +656,7 @@ def get_node_extended(node_id: Optional[str], state: dict) -> dict:
 
     # Inject universal Silent Default at index 0
     opts = node.get("options", [])
-    if node_id not in ("pose_action", "hip_up_leg_visibility", "upper_body_extent", "sitting_knee_pop_bend", "torso_chest_pitch_degree", "torso_twist_direction", "torso_twist_degree", "sitting_thigh_lift_cross_over", "sitting_thigh_lift_cross_depth", "sitting_leg_lift_detail", "sitting_leg_lift_thigh_cross", "sitting_leg_lift_thigh_cross_depth", "full_alignment", "sitting_hip_sit_detail", "sitting_hip_sit_thigh_angle", "sitting_hip_sit_thigh_angle_degree", "sitting_hip_sit_upper_knee", "sitting_hip_sit_lower_knee", "sitting_hip_sit_shin_direction") and not trees._secondary_node_id(node_id) and (not opts or opts[0].get("id") != "__silent_default__"):
+    if node_id not in ("pose_action", "hip_up_leg_visibility", "upper_body_extent", "foreshortened_extent", "sitting_knee_pop_bend", "torso_chest_pitch_degree", "torso_twist_direction", "torso_twist_degree", "sitting_thigh_lift_cross_over", "sitting_thigh_lift_cross_depth", "sitting_leg_lift_detail", "sitting_leg_lift_thigh_cross", "sitting_leg_lift_thigh_cross_depth", "full_alignment", "sitting_hip_sit_detail", "sitting_hip_sit_thigh_angle", "sitting_hip_sit_thigh_angle_degree", "sitting_hip_sit_upper_knee", "sitting_hip_sit_lower_knee", "sitting_hip_sit_shin_direction") and not trees._secondary_node_id(node_id) and (not opts or opts[0].get("id") != "__silent_default__"):
         silent_opt = {
             "id": "__silent_default__",
             "label": "🔇 Silent Default (Omit this step's clause from caption)",
@@ -769,12 +769,17 @@ def resolve_next_node_id_extended(current_node_id: Optional[str], state: dict) -
     if current_node_id == "primary_framing":
         if state.get("primary_framing") == "Upper body framing":
             return "upper_body_extent"
+        if state.get("primary_framing") == "Foreshortened framing":
+            return "foreshortened_extent"
         return "hip_up_leg_visibility" if state.get("primary_framing") == "Hip-up framing" and state.get("hip_up_ask_legs") else "secondary_crop"
     if current_node_id == "hip_up_leg_visibility":
         return "secondary_crop"
     # The upper-body framings never list cutoffs, so they go straight to the angle.
     if current_node_id == "upper_body_extent":
         return "camera_azimuth_bracket"
+    if current_node_id == "foreshortened_extent":
+        upper = state.get("primary_framing") == "Foreshortened upper body framing"
+        return "camera_azimuth_bracket" if upper else "secondary_crop"
     secondary_next = trees._secondary_next(current_node_id, state)
     if secondary_next:
         return secondary_next

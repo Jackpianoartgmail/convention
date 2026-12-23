@@ -29,6 +29,7 @@ import re
 _NODE_HEADERS: dict[str, tuple[str, str | None]] = {
     # Camera
     "primary_framing": ("Primary Framing", "Visible body cutoff:"),
+    "foreshortened_extent": ("Foreshortened — Cropping", "How much is in frame?"),
     "upper_body_extent": ("Upper Body — Legs", "How much of the legs can you see?"),
     "hip_up_leg_visibility": ("Hip-Up — Leg Visibility", "Are any upper thigh / leg contours visible?"),
     "secondary_crop": ("Secondary Cutoff & Occlusion", "Affected body area:"),
@@ -231,6 +232,12 @@ _EXACT_BY_ID: dict[str, str] = {
     "waist_up": "Waist-up",
     "chest_up": "Chest-up",
     "foreshortened": "Foreshortened",
+    "foreshortened_full_body": "Full-body",
+    "foreshortened_ankle": "Ankle-cropped",
+    "foreshortened_knee": "Knee-cropped",
+    "foreshortened_thigh": "Thigh-cropped",
+    "foreshortened_hip": "Hip-cropped",
+    "foreshortened_upper_body": "Upper body",
     "thigh_cropped_cross": "Thigh-cropped",
     "knee_cropped_cross": "Knee-cropped",
     "ankle_cropped": "Ankle-cropped",

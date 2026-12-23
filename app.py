@@ -946,6 +946,7 @@ CAMERA_FLOW = {
     "primary_framing",
     "hip_up_leg_visibility",
     "upper_body_extent",
+    "foreshortened_extent",
     "secondary_crop",
     "camera_azimuth_bracket",
     "camera_azimuth_detail",
@@ -2540,7 +2541,7 @@ def _inline_branch(tab: str, node_id: str) -> tuple[str, str]:
     if tab == "camera":
         if origin.startswith("secondary_"):
             return "Camera — Crop and occlusion", "torso cropping occlusion hidden visibility"
-        if origin in ("primary_framing", "hip_up_leg_visibility", "upper_body_extent"):
+        if origin in ("primary_framing", "hip_up_leg_visibility", "upper_body_extent", "foreshortened_extent"):
             return "Camera — Framing and visibility", "crop hip legs visible"
         if "azimuth" in origin or "elevation" in origin or "perspective" in origin or origin == "camera_longitudinal_side":
             return "Camera — View and angle", "camera direction angle anterior posterior side"
@@ -4222,7 +4223,7 @@ class Workspace:
                 # route. Snapshot it before applying the choice and send any
                 # incompatible choices to the cross-tab review mechanism.
                 visibility_choice = tab == "camera" and (
-                    cur_node in ("hip_up_leg_visibility", "upper_body_extent") or option_id == "upper_body"
+                    cur_node in ("hip_up_leg_visibility", "upper_body_extent", "foreshortened_extent") or option_id == "upper_body"
                     or (trees._secondary_node_id(cur_node) or (None,))[0] == "source"
                     or (cur_node == "primary_framing" and (option_id == "lower_body" or rec["state"].get("primary_framing") == "Lower-body framing")))
                 old_visibility = trees.compute_visibility_flags(rec["state"]) if visibility_choice else None
