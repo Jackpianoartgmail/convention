@@ -9421,18 +9421,18 @@ def _ledge_sit_archetype_option() -> dict:
 
 
 def _lap_dance_sit_options() -> list:
-    """Lap-dance sit, alone or with a glute shelf. The action is tagged separately."""
+    """Lap-dance pose, alone or with a glute shelf. The action is tagged separately."""
     shared = {"sitting_surface_clause": "", "sitting_surface_type": "", "sitting_side_hip_stack": False,
               "sitting_semi_reclined": False, "sitting_recline_flow": False, "sitting_rear_braced_flow": False,
               "sitting_leg_lift_v2": False, "crossed_legs_modifier": ""}
     return [
-        {"id": "sit_lap_dance", "label": "Sitting in a lap-dance sit pose", "updates": {
+        {"id": "sit_lap_dance", "label": "Sitting in a lap-dance pose", "updates": {
             **shared, "pose_archetype": "sitting_lap_dance",
-            "sitting_base_text": "Sitting in a lap-dance sit pose"}},
+            "sitting_base_text": "Sitting in a lap-dance pose"}},
         # Stays a glute shelf underneath, so the legs are treated as hidden.
-        {"id": "sit_lap_dance_glute_shelf", "label": "Sitting in a glute-shelf lap-dance sit pose", "updates": {
+        {"id": "sit_lap_dance_glute_shelf", "label": "Sitting in a glute-shelf lap-dance pose", "updates": {
             **shared, "pose_archetype": "sitting_glute_shelf",
-            "sitting_base_text": "Sitting in a glute-shelf lap-dance sit pose",
+            "sitting_base_text": "Sitting in a glute-shelf lap-dance pose",
             "in_high_heels": False, "propped_on_toes": False, "toe_support_side": ""}},
     ]
 
@@ -9440,13 +9440,6 @@ def _lap_dance_sit_options() -> list:
 def _build_sitting_archetype_node(state: dict) -> dict:
     vis = compute_visibility_flags(state)
     legs_vis = vis["legs_visible"]
-    az = state.get("camera_azimuth", "Front view")
-    is_rear_or_angled_rear = az in (
-        "Rear view",
-        "Angled rear view (left)",
-        "Angled rear view (right)",
-    )
-
     options = [
         _ledge_sit_archetype_option(),
         *_lap_dance_sit_options(),
@@ -9467,20 +9460,19 @@ def _build_sitting_archetype_node(state: dict) -> dict:
                 "propped_on_toes": False,
             },
         })
-        if is_rear_or_angled_rear:
-            options.append({
-                "id": "sit_glute_shelf",
-                "label": "Sitting [on a surface/prop] in a glute-shelf pose (rear/angled-rear view, 100% of both thighs/legs occluded in front of pelvis/prop)",
-                "updates": {
-                    "pose_archetype": "sitting_glute_shelf",
-                    "sitting_base_text": "Sitting in a glute-shelf pose",
-                    "sitting_side_hip_stack": False,
-                    "crossed_legs_modifier": "",
-                    "in_high_heels": False,
-                    "propped_on_toes": False,
-                    "toe_support_side": "",
-                },
-            })
+        options.append({
+            "id": "sit_glute_shelf",
+            "label": "Sitting [on a surface/prop] in a glute-shelf pose (100% of both thighs/legs occluded in front of pelvis/prop)",
+            "updates": {
+                "pose_archetype": "sitting_glute_shelf",
+                "sitting_base_text": "Sitting in a glute-shelf pose",
+                "sitting_side_hip_stack": False,
+                "crossed_legs_modifier": "",
+                "in_high_heels": False,
+                "propped_on_toes": False,
+                "toe_support_side": "",
+            },
+        })
         return {
             "id": "sitting_archetype",
             "title": "Sitting — Pose Archetype (Legs Not Visible)",
@@ -10942,9 +10934,9 @@ def _compile_sitting_pose_head_base(state: dict, heels_str: str) -> str:
     if arch == "sitting_ledge_sit":
         return f"Sitting{surf or ' on a raised surface'} in a ledge-sit pose{heels_str}"
     if arch == "sitting_lap_dance":
-        return f"Sitting in a lap-dance sit pose{heels_str}"
+        return f"Sitting in a lap-dance pose{heels_str}"
     if arch == "sitting_glute_shelf" and "lap-dance" in state.get("sitting_base_text", ""):
-        return "Sitting in a glute-shelf lap-dance sit pose"
+        return "Sitting in a glute-shelf lap-dance pose"
     if arch == "sitting_perch_sit":
         return f"Sitting{surf} in a perch-sit pose{heels_str}"
     if arch == "sitting_glute_shelf":

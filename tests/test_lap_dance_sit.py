@@ -9,9 +9,9 @@ class LapDanceSitTests(unittest.TestCase):
     def test_alone_and_with_glute_shelf_for_any_leg_visibility(self):
         for framing in ('Full-body framing', 'Upper body framing'):
             for option, caption, plate in (
-                    ('sit_lap_dance', 'Sitting in a lap-dance sit pose', 'Lap-dance sit'),
-                    ('sit_lap_dance_glute_shelf', 'Sitting in a glute-shelf lap-dance sit pose',
-                     'Lap-dance sit + glute shelf')):
+                    ('sit_lap_dance', 'Sitting in a lap-dance pose', 'Lap-dance pose'),
+                    ('sit_lap_dance_glute_shelf', 'Sitting in a glute-shelf lap-dance pose',
+                     'Lap-dance pose + glute shelf')):
                 with tempfile.TemporaryDirectory() as temp:
                     (Path(temp) / 'a.png').write_bytes(b'x')
                     workspace = app.Workspace()
@@ -29,6 +29,13 @@ class LapDanceSitTests(unittest.TestCase):
                     compiled = app.trees.compile_all_fields(record['state'])
                     self.assertEqual(compiled['POSE DESCRIPTION'], caption)
                     self.assertFalse(compiled.get('ACTION'))
+
+    def test_plain_glute_shelf_is_offered_from_every_angle_when_legs_are_hidden(self):
+        for azimuth in ('Direct rear view', 'Three-quarter rear view', 'Side view', 'Front view'):
+            state = dict(root_posture='sitting', posture_group='upright',
+                         primary_framing='Upper body framing', camera_azimuth=azimuth)
+            ids = [o['id'] for o in app.trees._build_sitting_archetype_node(state)['options']]
+            self.assertIn('sit_glute_shelf', ids, azimuth)
 
 
 if __name__ == '__main__':
