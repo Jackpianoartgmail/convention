@@ -1253,6 +1253,15 @@ _POSE_ARCHETYPE_NODES = frozenset({
     "straddling_archetype", "lying_on_back_archetype", "lying_on_side_archetype",
     "lying_on_stomach_archetype",
 })
+# CO steps ranked like pose archetypes. Ordered scales (degrees, tilt strength)
+# keep their natural order.
+_RANKED_CAMERA_NODES = frozenset({"primary_framing", "camera_azimuth_bracket", "camera_elevation_group"})
+
+
+def _is_ranked_node(tab: str, node_id: str) -> bool:
+    return node_id in (_POSE_ARCHETYPE_NODES if tab == "pose" else _RANKED_CAMERA_NODES if tab == "camera" else ())
+
+
 _POSE_PLATE_NAMES = {
     # These choices are differentiated only in the parenthetical detail.
     "crouching_base": "Crouching — standard squat",
@@ -1324,7 +1333,10 @@ def _apply_archetype_frequency_order(
     """Sort Pose Archetype buckets by descending persisted frequency with stable tie-breaking."""
     counts = freq_settings.get_node_counts(node_id)
     out = copy.deepcopy(node)
-    for key in ("buckets", "ui_buckets"):
+    keys = ("buckets", "ui_buckets")
+    if node_id in _RANKED_CAMERA_NODES:
+        keys += ("options",)  # CO steps list their plates as plain options.
+    for key in keys:
         items = out.get(key)
         if not isinstance(items, list):
             continue
@@ -3302,7 +3314,7 @@ class Workspace:
 
     def _record_archetype_frequency(self, node_id: str, option_id: str, delta: int = 1) -> None:
         if (
-            node_id not in _POSE_ARCHETYPE_NODES
+            node_id not in _POSE_ARCHETYPE_NODES | _RANKED_CAMERA_NODES
             or not isinstance(option_id, str)
             or not option_id
             or option_id in _ARCHETYPE_FREQUENCY_IGNORED_IDS
@@ -3315,7 +3327,7 @@ class Workspace:
     def reset_archetype_order(self, node_id: str | None = None) -> dict:
         if node_id is not None and (
             not isinstance(node_id, str)
-            or (node_id and node_id not in _POSE_ARCHETYPE_NODES)
+            or (node_id and node_id not in _POSE_ARCHETYPE_NODES | _RANKED_CAMERA_NODES)
         ):
             raise ValueError("Invalid pose archetype node")
         target = node_id if node_id else None
@@ -4221,7 +4233,7 @@ class Workspace:
                     rec["state"].pop("sitting_quarantined", None)
                 rec["state"].update(copy.deepcopy(opt.get("updates", {})))
                 rec.setdefault("choices", {}).setdefault(tab, {})[cur_node] = _choice_entry(node_def, opt)
-                if tab == "pose" and cur_node in _POSE_ARCHETYPE_NODES:
+                if _is_ranked_node(tab, cur_node):
                     applied_archetypes += 1
                 rec[node_key] = advance_tab_node(tab, cur_node, rec["state"])
                 review = rec.get("reviews", {}).get(tab)
@@ -6049,7 +6061,7 @@ class Workspace:
                                                           "cross_tab": True, "original_pending": original_pending[other]}
                 _continue_review(rec, other, CAMERA_START if other == "camera" else POSE_START)
             self._save_unlocked()
-            if tab == "pose" and node_id in _POSE_ARCHETYPE_NODES and prior_choice.get("option_id") != option_id:
+            if _is_ranked_node(tab, node_id) and prior_choice.get("option_id") != option_id:
                 self._record_archetype_frequency(node_id, option_id, 1)
             result = self._get_summary_unlocked()
             result["edit_review"] = [t for t in rec.get("reviews", {}) if t != "pose" or not rec["state"].get("group_mode")]
@@ -7293,7 +7305,7 @@ class Workspace:
                 if match is not None:
                     rec = match
             node = get_tab_node(tab, node_id, rec["state"])
-            if tab == "pose" and node_id in _POSE_ARCHETYPE_NODES:
+            if _is_ranked_node(tab, node_id):
                 node = _apply_archetype_frequency_order(node, node_id, self.archetype_frequencies)
             if not node_id.startswith(("leg_side__", limb_counts.COUNT_PREFIX)) and not is_seated_tier and node_id != "standing_split_bend":
                 return node
