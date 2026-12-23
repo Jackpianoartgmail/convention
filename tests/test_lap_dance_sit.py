@@ -32,12 +32,38 @@ class LapDanceSitTests(unittest.TestCase):
                     self.assertEqual(compiled['POSE DESCRIPTION'], caption)
                     self.assertFalse(compiled.get('ACTION'))
 
-    def test_plain_glute_shelf_is_offered_from_every_angle_when_legs_are_hidden(self):
-        for azimuth in ('Direct rear view', 'Three-quarter rear view', 'Side view', 'Front view'):
-            state = dict(root_posture='sitting', posture_group='upright',
-                         primary_framing='Upper body framing', camera_azimuth=azimuth)
-            ids = [o['id'] for o in app.trees._build_sitting_archetype_node(state)['options']]
-            self.assertIn('sit_glute_shelf', ids, azimuth)
+    def test_hidden_leg_page_keeps_glute_shelf_under_ledge_sit(self):
+        with tempfile.TemporaryDirectory() as temp:
+            (Path(temp) / 'a.png').write_bytes(b'x')
+            workspace = app.Workspace()
+            workspace.load_folder(temp)
+            record = workspace.data['a.png']
+            record['state'].update(root_posture='sitting', posture_group='upright',
+                                   primary_framing='Upper body framing', camera_azimuth='Direct rear view')
+            record['pose_node_id'] = 'sitting_archetype'
+            found = workspace.get_node_options('pose', 'sitting_archetype', 'a.png', ['a.png'])
+            ids = {o['id'] for o in found.get('ui_buckets') or found['buckets']} - {'__silent_default__'}
+            self.assertEqual(ids, {'sit_ledge_menu', 'sit_straddling', 'sit_cropped_standard'})
+
+    def test_overhang_ledge_sit(self):
+        with tempfile.TemporaryDirectory() as temp:
+            (Path(temp) / 'a.png').write_bytes(b'x')
+            workspace = app.Workspace()
+            workspace.load_folder(temp)
+            record = workspace.data['a.png']
+            record['state'].update(root_posture='sitting', posture_group='upright',
+                                   primary_framing='Full-body framing', camera_azimuth='Direct rear view')
+            record['pose_node_id'] = 'sitting_archetype'
+            workspace.apply_option('pose', 'sitting_archetype', 'sit_ledge_menu', ['a.png'])
+            workspace.apply_option('pose', 'sitting_ledge_menu', 'sit_ledge_sit_overhang', ['a.png'])
+            self.assertEqual(workspace.data['a.png']['pose_node_id'], 'support_surface__sitting_ledge_menu')
+            workspace.apply_option('pose', 'support_surface__sitting_ledge_menu', 'chair', ['a.png'])
+            record = workspace.data['a.png']
+            self.assertTrue(app.trees._is_leg_config_omitted(record['state']))
+            self.assertNotIn(record['pose_node_id'], ('sitting_surface', 'sitting_seat_height'))
+            compiled = app.trees.compile_all_fields(record['state'])
+            self.assertEqual(compiled['POSE DESCRIPTION'], 'Sitting on a chair in an overhang ledge-sit pose')
+            self.assertFalse(compiled.get('LEG CONFIGURATION'))
 
     def test_ledge_sit_with_glute_shelf_keeps_the_ledge_support_page(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -83,6 +109,7 @@ class LapDanceSitTests(unittest.TestCase):
             second.pop('__silent_default__', None)
             self.assertEqual(second, {'sit_ledge_sit': 'Ledge-sit',
                                       'sit_ledge_sit_glute_shelf': 'Ledge-sit + glute shelf',
+                                      'sit_ledge_sit_overhang': 'Ledge-sit overhang',
                                       'sit_lap_dance': 'Lap-dance pose',
                                       'sit_lap_dance_glute_shelf': 'Lap-dance pose + glute shelf'})
             workspace.apply_option('pose', 'sitting_ledge_menu', 'sit_ledge_sit', ['a.png'])

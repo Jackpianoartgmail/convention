@@ -1102,7 +1102,8 @@ def resolve_next_node_id_extended(current_node_id: Optional[str], state: dict) -
             return "straddling_archetype"
         if arch == "sitting_rear_braced" and state.get("sitting_rear_braced_flow"):
             return "sitting_rear_brace"
-        if arch == "sitting_glute_shelf" and (trees._is_ledge_sit(state) or "lap-dance" in state.get("sitting_base_text", "")):
+        if arch == "sitting_ledge_overhang" or arch == "sitting_glute_shelf" and (
+                trees._is_ledge_sit(state) or "lap-dance" in state.get("sitting_base_text", "")):
             return _resolve_post_leg_phase3_entry_ext(state)
         if state.get("sitting_recline_flow") and arch in trees._SITTING_NAMED_RECLINE_MODULES:
             return "sitting_recline"
