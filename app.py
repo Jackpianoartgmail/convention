@@ -2152,10 +2152,6 @@ def _build_tab_node_raw(tab: str, node_id: str, state: dict) -> dict:
             {"id": "pose_dance", "label": "Dance", "description": "Add dance to the selected pose description."},
             {"id": "pose_locomotion", "label": "Locomotion", "description": "Walking: use the simplified leg, foot and torso choices."},
         ])
-    if tab == "pose" and node_id == "sitting_ledge_menu":
-        # Glute shelf is not a plate of its own: these drag onto it.
-        node["glute_shelf_drop"] = {"sit_ledge_sit": "sit_ledge_sit_glute_shelf",
-                                    "sit_lap_dance": "sit_lap_dance_glute_shelf"}
     if tab == "pose" and node_id == "sitting_archetype":
         node.setdefault("modifiers", []).insert(0, {
             "id": "sitting_quarantined",
@@ -7680,7 +7676,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
   .torso-sideways-drop-target { border-style: dashed !important; border-width: 2px !important; }
   .torso-sideways-drop-target.torso-sideways-drop-active { border-color: #2563eb !important; background: #eff6ff !important; box-shadow: 0 0 0 2px #93c5fd; }
   .torso-sideways-drag-source { cursor: grab; }
-  .glute-shelf-drop { border: 2px dashed #94a3b8 !important; }
+
   .sidebar-header p { margin: 0; color: #4b5563; font: 13px/1.5 system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
   .bucket-list {
     flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 7px;
@@ -12314,9 +12310,7 @@ function buildChoiceControls({nodeDef, nodeId, tab, editMode, updateFootLiftButt
       attachPlateHover(button, full, "pose-plate-detail-" + opt.id, opt.display_label);
     }
   }
-  const gluteCombos = nodeDef.glute_shelf_drop;
   for (const opt of (nodeDef.simple_distal ? [] : (nodeDef.ui_buckets || nodeDef.buckets || nodeDef.options || []))) {
-    if (gluteCombos && Object.values(gluteCombos).includes(opt.id)) continue;
     if (opt.leg_split) {
       const b = document.createElement("button");
       b.type = "button";
@@ -12350,39 +12344,8 @@ function buildChoiceControls({nodeDef, nodeId, tab, editMode, updateFootLiftButt
       if (editMode && opt.id === editMode.optionId) b.classList.add("current-choice");
       b.onclick = () => onOption(opt.id);
       configureSidewaysPairDrop(b, opt);
-      if (gluteCombos && opt.id in gluteCombos) {
-        b.draggable = !b.disabled;
-        b.addEventListener("dragstart", event => {
-          event.dataTransfer.setData("application/x-glute-shelf-pair", opt.id);
-          event.dataTransfer.effectAllowed = "copy";
-        });
-      }
       fragment.appendChild(b);
     }
-  }
-  if (gluteCombos) {
-    const shelf = document.createElement("button");
-    shelf.type = "button";
-    shelf.className = "bucket bucket-target glute-shelf-drop";
-    shelf.textContent = "Glute shelf";
-    shelf.title = "Drag photos here for a glute-shelf ledge-sit, or drag the Lap-dance pose plate here";
-    // Photos dropped here are on the Ledge-sit page, so they mean glute-shelf ledge-sit.
-    shelf.dataset.optId = gluteCombos.sit_ledge_sit;
-    if (editMode && Object.values(gluteCombos).includes(editMode.optionId)) shelf.classList.add("current-choice");
-    shelf.addEventListener("dragover", event => {
-      if (!event.dataTransfer.types.includes("application/x-glute-shelf-pair")) return;
-      event.preventDefault(); event.dataTransfer.dropEffect = "copy";
-      shelf.classList.add("drag-over");
-    });
-    shelf.addEventListener("dragleave", () => shelf.classList.remove("drag-over"));
-    shelf.addEventListener("drop", event => {
-      const combined = gluteCombos[event.dataTransfer.getData("application/x-glute-shelf-pair")];
-      if (!combined) return;
-      event.preventDefault(); event.stopPropagation();
-      shelf.classList.remove("drag-over");
-      onOption(combined);
-    });
-    fragment.appendChild(shelf);
   }
   return fragment;
 }

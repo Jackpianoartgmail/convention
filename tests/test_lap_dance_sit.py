@@ -79,7 +79,12 @@ class LapDanceSitTests(unittest.TestCase):
             self.assertFalse([i for i in first if 'lap_dance' in i or i.startswith('sit_ledge_sit')])
             workspace.apply_option('pose', 'sitting_archetype', 'sit_ledge_menu', ['a.png'])
             self.assertEqual(workspace.data['a.png']['pose_node_id'], 'sitting_ledge_menu')
-            self.assertEqual(plates('sitting_ledge_menu')['sit_ledge_sit'], 'Ledge-sit')
+            second = plates('sitting_ledge_menu')
+            second.pop('__silent_default__', None)
+            self.assertEqual(second, {'sit_ledge_sit': 'Ledge-sit',
+                                      'sit_ledge_sit_glute_shelf': 'Ledge-sit + glute shelf',
+                                      'sit_lap_dance': 'Lap-dance pose',
+                                      'sit_lap_dance_glute_shelf': 'Lap-dance pose + glute shelf'})
             workspace.apply_option('pose', 'sitting_ledge_menu', 'sit_ledge_sit', ['a.png'])
             path = [(e['node_id'], e['option_id']) for e in app._choice_path(workspace.data['a.png'], 'pose')]
             self.assertIn(('sitting_archetype', 'sit_ledge_menu'), path)
