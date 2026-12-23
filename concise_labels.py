@@ -94,6 +94,9 @@ _NODE_HEADERS: dict[str, tuple[str, str | None]] = {
     "kneeling_sit_type": ("Kneeling — Kneel-Sit Type", "Which type of kneel-sit?"),
     "kneeling_upright_type": ("Kneeling — Type", "Which type of kneel?"),
     "kneeling_glute_arch_type": ("Kneeling — Glute-Arch Type", "Which type of glute-arch?"),
+    "kneeling_upright_menu": ("Kneeling — Upright", "Which upright kneel?"),
+    "kneeling_dog_menu": ("Kneeling — Dog Pose", "Which dog pose?"),
+    "kneeling_prop_menu": ("Kneeling — Prop Variations", "Which prop variation?"),
     "kneeling_leg_details": ("Kneeling — Thighs & Knees", "Leg spacing, knee bend, and thigh pitch:"),
     "kneeling_shin_details": ("Kneeling — Shins & Ankles", "Shin elevation, toe prop, or ankle/foot state:"),
     "pelvis_leg_regime": ("Pelvis Stack — Leg Naming", "Left/right vs. upper/lower leg naming:"),
@@ -669,9 +672,15 @@ def _concise_archetype(node_id: str, oid: str, label: str) -> str:
         s = re.sub(r"\s+pose$", "", s, flags=re.I)
         return _cap(s)
 
-    if node_id == "kneeling_archetype" or node_id in trees.KNEEL_GROUP_PAGES:
+    if trees.is_kneel_page(node_id):
         if oid == "kn_bare_base":
             return "Just kneeling"
+        if oid == "kn_upright_menu":
+            return "Upright kneeling"
+        if oid == "kn_dog_menu":
+            return "Dog pose"
+        if oid == "kn_prop_menu":
+            return "Prop variations"
         if oid == "kn_kneeling":
             return "Kneeling"
         if oid == "kn_glute_arch_group":
@@ -944,7 +953,7 @@ def _concise_bucket_label(tab: str, node_id: str, node: dict, opt: dict, state: 
     if oid.startswith("leg_pair__sh_split_"):
         return "One grounded, one upward in air"
 
-    if node_id.endswith("_archetype") or node_id in trees.KNEEL_GROUP_PAGES:
+    if node_id.endswith("_archetype") or trees.is_kneel_page(node_id):
         return _concise_archetype(node_id, oid, raw_label)
 
     if node_id.startswith("limb_count__"):
@@ -1235,7 +1244,7 @@ def _hover_target_field(tab: str, origin: str) -> str:
             "secondary_figure",
             "secondary_figure_detail",
         )
-        or origin.endswith("_archetype") or origin in trees.KNEEL_GROUP_PAGES
+        or origin.endswith("_archetype") or trees.is_kneel_page(origin)
     ):
         return "POSE DESCRIPTION"
     return "LEG CONFIGURATION"

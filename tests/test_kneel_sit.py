@@ -4,8 +4,36 @@ from pathlib import Path
 
 import app
 
+MENUS = {
+    'kn_upright_menu': ('Upright kneeling', 'kneeling_upright_menu',
+                        ['Kneeling', 'Kneel-sit', 'Heel-hover', 'On one knee']),
+    'kn_dog_menu': ('Dog pose', 'kneeling_dog_menu',
+                    ['Glute-arch', 'Glute-crest undershot', 'All-fours', 'All-fours elbow', 'Chest-down hip-lift']),
+    'kn_prop_menu': ('Prop variations', 'kneeling_prop_menu',
+                     ['On one knee on a raised surface', 'On one knee on a block']),
+}
+TYPES = {
+    ('kn_upright_menu', 'kn_kneeling', 'kneeling_upright_type'): {
+        'kn_high_kneel': 'Kneeling in a high kneel pose', 'kn_low_kneel': 'Kneeling in a low kneel pose',
+        'kn_straddle_kneel': 'Kneeling in a straddle kneel pose', 'kn_bare_base': 'Kneeling'},
+    ('kn_upright_menu', 'kn_kneel_sit', 'kneeling_sit_type'): {
+        'kn_w_sit': 'Kneeling in a W-sit pose', 'kn_heel_sit': 'Kneeling in a heel-sit pose',
+        'kn_sole_sit': 'Kneeling in a sole-sit pose'},
+    ('kn_dog_menu', 'kn_glute_arch_group', 'kneeling_glute_arch_type'): {
+        'kn_glute_arch': 'Kneeling in a glute-arch pose',
+        'kn_frog_glute_arch': 'Kneeling in a frog glute-arch pose',
+        'kn_low_glute_arch': 'Kneeling in a low glute-arch pose'},
+}
+DIRECT = {
+    'kn_upright_menu': {'kn_heel_hover': 'Kneeling in a heel-hover pose', 'kn_one_knee_ground': 'Kneeling on one knee'},
+    'kn_dog_menu': {'kn_all_fours': 'Kneeling in an all-fours pose',
+                    'kn_all_fours_elbow': 'Kneeling in an all-fours elbow pose',
+                    'kn_chest_down_hip_lift': 'Kneeling in a chest-down hip-lift pose'},
+    'kn_prop_menu': {'kn_one_knee_block': 'Kneeling on one knee on a block'},
+}
 
-class KneelSitTests(unittest.TestCase):
+
+class KneelingGroupTests(unittest.TestCase):
     def workspace(self, temp):
         (Path(temp) / 'a.png').write_bytes(b'x')
         workspace = app.Workspace()
@@ -17,62 +45,70 @@ class KneelSitTests(unittest.TestCase):
 
     def plates(self, workspace, node):
         options = workspace.get_node_options('pose', node, 'a.png', ['a.png'])['buckets']
-        return {o['id']: o['display_label'] for o in options}
+        return {o['id']: o['display_label'] for o in options if o['id'] != '__silent_default__'}
 
-    def test_kneel_sit_asks_which_type_next(self):
-        for option, plate, caption in (('kn_w_sit', 'W-sit', 'Kneeling in a W-sit pose'),
-                                       ('kn_heel_sit', 'Heel-sit', 'Kneeling in a heel-sit pose'),
-                                       ('kn_sole_sit', 'Sole-sit', 'Kneeling in a sole-sit pose')):
-            with tempfile.TemporaryDirectory() as temp:
-                workspace = self.workspace(temp)
-                first = self.plates(workspace, 'kneeling_archetype')
-                self.assertEqual(first['kn_kneel_sit'], 'Kneel-sit')
-                self.assertNotIn(option, first)
-                workspace.apply_option('pose', 'kneeling_archetype', 'kn_kneel_sit', ['a.png'])
-                self.assertEqual(workspace.data['a.png']['pose_node_id'], 'kneeling_sit_type')
-                second = self.plates(workspace, 'kneeling_sit_type')
-                self.assertEqual(list(second.values()), ['W-sit', 'Heel-sit', 'Sole-sit'])
-                workspace.apply_option('pose', 'kneeling_sit_type', option, ['a.png'])
-                record = workspace.data['a.png']
-                self.assertEqual(record['pose_node_id'], 'kneeling_leg_details')
-                self.assertEqual(app.trees.compile_all_fields(record['state'])['POSE DESCRIPTION'], caption)
-                self.assertEqual([e['option_id'] for e in app._choice_path(record, 'pose')
-                                  if e['node_id'].startswith('kneeling_')], ['kn_kneel_sit', option])
+    def follow(self, steps, caption, final='kneeling_leg_details'):
+        with tempfile.TemporaryDirectory() as temp:
+            workspace = self.workspace(temp)
+            for node, option in steps:
+                self.assertEqual(workspace.data['a.png']['pose_node_id'], node)
+                self.assertIn(option, self.plates(workspace, node))
+                workspace.apply_option('pose', node, option, ['a.png'])
+            record = workspace.data['a.png']
+            self.assertEqual(record['pose_node_id'], final)
+            self.assertEqual(app.trees.compile_all_fields(record['state'])['POSE DESCRIPTION'], caption)
+            self.assertEqual([(e['node_id'], e['option_id']) for e in app._choice_path(record, 'pose')
+                              if e['node_id'].startswith('kneeling_')], steps)
 
-    def test_kneeling_and_glute_arch_ask_which_type_next(self):
-        cases = (
-            ('kn_kneeling', 'Kneeling', 'kneeling_upright_type',
-             {'kn_high_kneel': ('High kneel', 'Kneeling in a high kneel pose'),
-              'kn_low_kneel': ('Low kneel', 'Kneeling in a low kneel pose'),
-              'kn_straddle_kneel': ('Straddle kneel', 'Kneeling in a straddle kneel pose'),
-              'kn_bare_base': ('Just kneeling', 'Kneeling')}),
-            ('kn_glute_arch_group', 'Glute-arch', 'kneeling_glute_arch_type',
-             {'kn_glute_arch': ('Glute-arch', 'Kneeling in a glute-arch pose'),
-              'kn_frog_glute_arch': ('Frog glute-arch', 'Kneeling in a frog glute-arch pose'),
-              'kn_low_glute_arch': ('Low glute-arch', 'Kneeling in a low glute-arch pose')}),
-        )
-        for plate, name, page, types in cases:
-            for option, (label, caption) in types.items():
-                with tempfile.TemporaryDirectory() as temp:
-                    workspace = self.workspace(temp)
-                    first = self.plates(workspace, 'kneeling_archetype')
-                    self.assertEqual(first[plate], name)
-                    self.assertFalse(set(types) & set(first))
-                    workspace.apply_option('pose', 'kneeling_archetype', plate, ['a.png'])
-                    self.assertEqual(workspace.data['a.png']['pose_node_id'], page)
-                    self.assertEqual(self.plates(workspace, page), {k: v[0] for k, v in types.items()})
-                    workspace.apply_option('pose', page, option, ['a.png'])
-                    record = workspace.data['a.png']
-                    self.assertEqual(record['pose_node_id'], 'kneeling_leg_details')
-                    self.assertEqual(app.trees.compile_all_fields(record['state'])['POSE DESCRIPTION'], caption)
-                    self.assertEqual([e['option_id'] for e in app._choice_path(record, 'pose')
-                                      if e['node_id'].startswith('kneeling_')], [plate, option])
+    def test_three_groups_on_the_first_page(self):
+        with tempfile.TemporaryDirectory() as temp:
+            workspace = self.workspace(temp)
+            self.assertEqual(self.plates(workspace, 'kneeling_archetype'),
+                             {oid: menu[0] for oid, menu in MENUS.items()})
+            for oid, (_, page, names) in MENUS.items():
+                self.assertEqual(list(self.plates(workspace, page).values()), names)
 
-    def test_previously_tagged_choice_moves_down_a_level(self):
-        record = {'state': {}, 'choices': {'pose': {'kneeling_archetype': {'option_id': 'kn_w_sit'}}}}
+    def test_every_pose_is_reachable_and_keeps_its_wording(self):
+        for (menu_plate, group_plate, type_page), types in TYPES.items():
+            for option, caption in types.items():
+                self.follow([('kneeling_archetype', menu_plate), (MENUS[menu_plate][1], group_plate),
+                             (type_page, option)], caption)
+        for menu_plate, options in DIRECT.items():
+            for option, caption in options.items():
+                self.follow([('kneeling_archetype', menu_plate), (MENUS[menu_plate][1], option)], caption)
+
+    def test_raised_surface_variation_still_asks_what_the_surface_is(self):
+        with tempfile.TemporaryDirectory() as temp:
+            workspace = self.workspace(temp)
+            workspace.apply_option('pose', 'kneeling_archetype', 'kn_prop_menu', ['a.png'])
+            workspace.apply_option('pose', 'kneeling_prop_menu', 'kn_one_knee_raised_surface', ['a.png'])
+            self.assertEqual(workspace.data['a.png']['pose_node_id'], 'support_surface__kneeling_prop_menu')
+            workspace.apply_option('pose', 'support_surface__kneeling_prop_menu', 'chair', ['a.png'])
+            self.assertEqual(workspace.data['a.png']['pose_node_id'], 'support_surface_detail__kneeling_prop_menu')
+            workspace.apply_option('pose', 'support_surface_detail__kneeling_prop_menu', '__silent_default__', ['a.png'])
+            record = workspace.data['a.png']
+            self.assertEqual(record['pose_node_id'], 'kneeling_leg_details')
+            self.assertEqual(app.trees.compile_all_fields(record['state'])['POSE DESCRIPTION'],
+                             'Kneeling on one knee on a chair')
+
+    def test_previously_tagged_choices_move_down_a_level(self):
+        for old, page, new in (('kn_w_sit', 'kneeling_sit_type', 'kn_w_sit'),
+                               ('kn_low_glute_arch_elbows', 'kneeling_glute_arch_type', 'kn_low_glute_arch'),
+                               ('kn_heel_hover', 'kneeling_upright_menu', 'kn_heel_hover'),
+                               ('kn_kneel_sit', 'kneeling_upright_menu', 'kn_kneel_sit')):
+            record = {'state': {}, 'choices': {'pose': {'kneeling_archetype': {'option_id': old}}}}
+            app._migrate_kneel_sit_choices(record)
+            self.assertEqual(record['choices']['pose'][page]['option_id'], new)
+            self.assertNotIn('kneeling_archetype', record['choices']['pose'])
+
+    def test_previously_picked_surface_is_kept(self):
+        record = {'state': {'root_posture': 'kneeling', 'pose_archetype': 'kneeling_one_knee',
+                            'kneeling_base_text': 'Kneeling on one knee on a raised surface',
+                            '_surface_context_kneeling_archetype': 'raised',
+                            'support_surface_kneeling_archetype': 'chair'}}
         app._migrate_kneel_sit_choices(record)
-        self.assertEqual(record['choices']['pose']['kneeling_sit_type']['option_id'], 'kn_w_sit')
-        self.assertNotIn('kneeling_archetype', record['choices']['pose'])
+        self.assertEqual(app.trees.compile_all_fields(record['state'])['POSE DESCRIPTION'],
+                         'Kneeling on one knee on a chair')
 
 
 if __name__ == '__main__':

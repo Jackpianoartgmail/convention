@@ -113,11 +113,48 @@ KNEEL_GROUP_PAGES = {
 }
 
 
+# Top-level kneeling plates: page -> (plate id, placeholder archetype).
+KNEEL_MENU_PAGES = {
+    "kneeling_upright_menu": ("kn_upright_menu", "kneeling_upright_menu_group"),
+    "kneeling_dog_menu": ("kn_dog_menu", "kneeling_dog_menu_group"),
+    "kneeling_prop_menu": ("kn_prop_menu", "kneeling_prop_menu_group"),
+}
+KNEEL_DOG_ARCHETYPES = (
+    "kneeling_all_fours", "kneeling_all_fours_elbow", "kneeling_chest_down_hip_lift",
+    "kneeling_frog_glute_crest_undershot", "kneeling_straddle_glute_crest_undershot",
+    "kneeling_glute_crest_undershot",
+)
+
+
+def kneel_menu_page(state) -> str:
+    """The top-level kneeling group that holds the current pose."""
+    arch = state.get("pose_archetype", "")
+    for page, (_, placeholder) in KNEEL_MENU_PAGES.items():
+        if arch == placeholder:
+            return page
+    if arch == "kneeling_one_knee":
+        on_prop = " on a " in state.get("kneeling_base_text", "")
+        return "kneeling_prop_menu" if on_prop else "kneeling_upright_menu"
+    group = kneel_group_page(arch)
+    if group == "kneeling_glute_arch_type" or arch in KNEEL_DOG_ARCHETYPES:
+        return "kneeling_dog_menu"
+    if group or arch in ("kneeling_heel_hover", "kneeling_birds_eye_heel_hover"):
+        return "kneeling_upright_menu"
+    return ""
+
+
+def is_kneel_page(node_id: str) -> bool:
+    return node_id == "kneeling_archetype" or node_id in KNEEL_MENU_PAGES or node_id in KNEEL_GROUP_PAGES
+
+
 def kneel_group_page(archetype: str) -> str:
     return next((page for page, (_, archetypes) in KNEEL_GROUP_PAGES.items() if archetype in archetypes), "")
 
 
 FOOTWEAR_QUARANTINED_ARCHETYPES = {
+    "kneeling_upright_menu_group",
+    "kneeling_dog_menu_group",
+    "kneeling_prop_menu_group",
     "kneeling_upright_group",
     "kneeling_glute_arch_group",
     "kneeling_base",
@@ -1038,7 +1075,8 @@ _SECONDARY_SOURCES = {
 # Named support surfaces are selected independently for each use. A seated
 # surface, a leg prop, and a braced hand can be different objects.
 _SURFACE_ORIGINS = {"arm_configuration", "standing_propped_surface", "kneeling_archetype",
-                    "sitting_archetype", "sitting_surface", "straddling_archetype"}
+                    "sitting_archetype", "sitting_surface", "straddling_archetype",
+                    "kneeling_prop_menu"}
 _SUPPORT_SURFACES = {
     "bed": ("Bed", "bed"), "sofa": ("Sofa / couch", "sofa"),
     "chair": ("Chair", "chair"), "bench": ("Bench", "bench"),
@@ -1187,7 +1225,7 @@ def _annotate_surface_options(origin: str, node: dict) -> dict:
             choice = "raised" if "on a raised surface" in clause else "behind" if "braced behind the body" in clause else ""
         elif origin == "standing_propped_surface":
             choice = "raised" if "on a raised surface" in updates.get("propped_pose_prefix", "") else ""
-        elif origin == "kneeling_archetype":
+        elif origin in ("kneeling_archetype", "kneeling_prop_menu"):
             choice = "raised" if "on a raised surface" in updates.get("kneeling_base_text", "") else ""
         elif origin == "sitting_archetype":
             choice = "raised" if _is_ledge_sit(updates) else ""
@@ -1299,6 +1337,7 @@ def _surface_compile_state(state: dict) -> dict:
     result = dict(state)
     fields = {"standing_propped_surface": ("propped_pose_prefix", "standing_leg_clause", "standing_trailing_leg_clause"),
               "kneeling_archetype": ("kneeling_base_text",),
+              "kneeling_prop_menu": ("kneeling_base_text",),
               "sitting_archetype": ("sitting_surface_clause", "sitting_leg_clause"),
               "sitting_surface": ("sitting_surface_clause", "sitting_leg_clause"),
               "straddling_archetype": ("straddling_base_text", "straddling_leg_clause"),
@@ -1342,6 +1381,8 @@ def _surface_compile_state(state: dict) -> dict:
         if origin == "sitting_surface" and (root != "sitting" or state.get("sitting_surface_type") in ("", "floor", "figure") or _is_ledge_sit(state)):
             continue
         if origin == "kneeling_archetype" and root != "kneeling":
+            continue
+        if origin == "kneeling_prop_menu" and (root != "kneeling" or state.get("pose_archetype") != "kneeling_one_knee"):
             continue
         if origin == "straddling_archetype" and not (root == "straddling" or (root == "sitting" and state.get("pose_archetype") == "straddling")):
             continue
@@ -8784,11 +8825,143 @@ def _build_kneeling_glute_arch_type_node(state: Dict[str, Any]) -> Dict[str, Any
     }
 
 
+def _build_kneeling_upright_menu_node(state: Dict[str, Any]) -> Dict[str, Any]:
+    is_steep_elev = state.get("camera_elevation", "") == "from a steeply elevated angle"
+    heel_hover_label = "Kneeling in a bird's-eye heel-hover pose" if is_steep_elev else "Kneeling in a heel-hover pose"
+    return {
+        "id": "kneeling_upright_menu",
+        "title": "Kneeling — Upright",
+        "prompt": "Which upright kneel?",
+        "options": [
+            {
+                "id": "kn_kneeling",
+                "label": "Kneeling (high, low or straddle; choose next)",
+                "updates": {
+                    "pose_archetype": "kneeling_upright_group",
+                    "kneeling_base_text": "Kneeling",
+                    "kneeling_category": "high_kneel",
+                },
+            },
+            {
+                "id": "kn_kneel_sit",
+                "label": "Kneeling in a kneel-sit pose (W-sit, heel-sit or sole-sit; choose next)",
+                "updates": {
+                    "pose_archetype": "kneeling_kneel_sit",
+                    "kneeling_base_text": "Kneeling",
+                    "kneeling_category": "kneel_sit",
+                },
+            },
+            {
+                "id": "kn_heel_hover",
+                "label": f"{heel_hover_label} (Visible heels behind/under hips with glutes visibly hovering above heels without contact)",
+                "updates": {
+                    "pose_archetype": "kneeling_birds_eye_heel_hover" if is_steep_elev else "kneeling_heel_hover",
+                    "kneeling_base_text": heel_hover_label,
+                    "kneeling_category": "floor_fold_heel_hover",
+                },
+            },
+            {
+                "id": "kn_one_knee_ground",
+                "label": "Kneeling on one knee (Half-kneel / lunge / half-split on the ground — unlocks high heels if planted)",
+                "updates": {
+                    "pose_archetype": "kneeling_one_knee",
+                    "kneeling_base_text": "Kneeling on one knee",
+                    "kneeling_category": "one_knee",
+                },
+            },
+        ],
+    }
+
+
+def _build_kneeling_dog_menu_node(state: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "id": "kneeling_dog_menu",
+        "title": "Kneeling — Dog Pose",
+        "prompt": "Which dog pose?",
+        "options": [
+            {
+                "id": "kn_glute_arch_group",
+                "label": "Kneeling in a glute-arch pose (ordinary, frog or low; choose next)",
+                "updates": {
+                    "pose_archetype": "kneeling_glute_arch_group",
+                    "kneeling_base_text": "Kneeling",
+                    "kneeling_category": "low_kneel",
+                },
+            },
+            {
+                "id": "kn_glute_crest_undershot_group",
+                "label": "Kneeling in a [frog / straddle] glute-crest undershot pose (Sub-surface undershot where glute crest 100% occludes torso)",
+                "updates": {
+                    "pose_archetype": "kneeling_frog_glute_crest_undershot",
+                    "kneeling_category": "glute_crest_undershot",
+                    "prop_occlusion": "glute_crest_undershot_torso_occluded",
+                    "camera_elevation": "from an undershot angle",
+                },
+            },
+            {
+                "id": "kn_all_fours",
+                "label": "Kneeling in an all-fours pose (4-point extended-arm tabletop stance with visible rear thighs/knees)",
+                "updates": {
+                    "pose_archetype": "kneeling_all_fours",
+                    "kneeling_base_text": "Kneeling in an all-fours pose",
+                    "kneeling_category": "tabletop_or_chest_down",
+                },
+            },
+            {
+                "id": "kn_all_fours_elbow",
+                "label": "Kneeling in an all-fours elbow pose (4-point elbow/forearm tabletop stance with visible rear thighs/knees)",
+                "updates": {
+                    "pose_archetype": "kneeling_all_fours_elbow",
+                    "kneeling_base_text": "Kneeling in an all-fours elbow pose",
+                    "kneeling_category": "tabletop_or_chest_down",
+                },
+            },
+            {
+                "id": "kn_chest_down_hip_lift",
+                "label": "Kneeling in a chest-down hip-lift pose (Jackknife pelvic elevation behind lowered chest/head)",
+                "updates": {
+                    "pose_archetype": "kneeling_chest_down_hip_lift",
+                    "kneeling_base_text": "Kneeling in a chest-down hip-lift pose",
+                    "kneeling_category": "tabletop_or_chest_down",
+                    "torso_base_pitch": "Pitched downward",
+                    "torso_arched": True,
+                },
+            },
+        ],
+    }
+
+
+def _build_kneeling_prop_menu_node(state: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "id": "kneeling_prop_menu",
+        "title": "Kneeling — Prop Variations",
+        "prompt": "Which prop variation?",
+        "options": [
+            {
+                "id": "kn_one_knee_raised_surface",
+                "label": "Kneeling on one knee on a raised surface",
+                "updates": {
+                    "pose_archetype": "kneeling_one_knee",
+                    "kneeling_base_text": "Kneeling on one knee on a raised surface",
+                    "kneeling_category": "one_knee",
+                },
+            },
+            {
+                "id": "kn_one_knee_block",
+                "label": "Kneeling on one knee on a block",
+                "updates": {
+                    "pose_archetype": "kneeling_one_knee",
+                    "kneeling_base_text": "Kneeling on one knee on a block",
+                    "kneeling_category": "one_knee",
+                },
+            },
+        ],
+    }
+
+
 def _build_kneeling_archetype_node(state: Dict[str, Any]) -> Dict[str, Any]:
     vis = compute_visibility_flags(state)
     legs_vis = vis["legs_visible"]
-    elev = state.get("camera_elevation", "")
-    is_steep_elev = elev == "from a steeply elevated angle"
 
     if legs_vis == "none":
         return {
@@ -8844,8 +9017,6 @@ def _build_kneeling_archetype_node(state: Dict[str, Any]) -> Dict[str, Any]:
             ],
         }
 
-    heel_sit_label = "Kneeling in a bird's-eye heel-sit pose" if is_steep_elev else "Kneeling in a heel-sit pose"
-    heel_hover_label = "Kneeling in a bird's-eye heel-hover pose" if is_steep_elev else "Kneeling in a heel-hover pose"
 
     return {
         "id": "kneeling_archetype",
@@ -8853,105 +9024,30 @@ def _build_kneeling_archetype_node(state: Dict[str, Any]) -> Dict[str, Any]:
         "prompt": "Select the kneeling or collapsed floor-fold archetype:",
         "options": [
             {
-                "id": "kn_kneeling",
-                "label": "Kneeling (high, low or straddle; choose next)",
+                "id": "kn_upright_menu",
+                "label": "Upright kneeling (choose next)",
                 "updates": {
-                    "pose_archetype": "kneeling_upright_group",
+                    "pose_archetype": "kneeling_upright_menu_group",
                     "kneeling_base_text": "Kneeling",
                     "kneeling_category": "high_kneel",
                 },
             },
             {
-                "id": "kn_kneel_sit",
-                "label": "Kneeling in a kneel-sit pose (W-sit, heel-sit or sole-sit; choose next)",
+                "id": "kn_dog_menu",
+                "label": "Dog pose (choose next)",
                 "updates": {
-                    "pose_archetype": "kneeling_kneel_sit",
+                    "pose_archetype": "kneeling_dog_menu_group",
                     "kneeling_base_text": "Kneeling",
-                    "kneeling_category": "kneel_sit",
+                    "kneeling_category": "high_kneel",
                 },
             },
             {
-                "id": "kn_heel_hover",
-                "label": f"{heel_hover_label} (Visible heels behind/under hips with glutes visibly hovering above heels without contact)",
+                "id": "kn_prop_menu",
+                "label": "Prop variations (choose next)",
                 "updates": {
-                    "pose_archetype": "kneeling_birds_eye_heel_hover" if is_steep_elev else "kneeling_heel_hover",
-                    "kneeling_base_text": heel_hover_label,
-                    "kneeling_category": "floor_fold_heel_hover",
-                },
-            },
-            {
-                "id": "kn_glute_arch_group",
-                "label": "Kneeling in a glute-arch pose (ordinary, frog or low; choose next)",
-                "updates": {
-                    "pose_archetype": "kneeling_glute_arch_group",
+                    "pose_archetype": "kneeling_prop_menu_group",
                     "kneeling_base_text": "Kneeling",
-                    "kneeling_category": "low_kneel",
-                },
-            },
-            {
-                "id": "kn_glute_crest_undershot_group",
-                "label": "Kneeling in a [frog / straddle] glute-crest undershot pose (Sub-surface undershot where glute crest 100% occludes torso)",
-                "updates": {
-                    "pose_archetype": "kneeling_frog_glute_crest_undershot",
-                    "kneeling_category": "glute_crest_undershot",
-                    "prop_occlusion": "glute_crest_undershot_torso_occluded",
-                    "camera_elevation": "from an undershot angle",
-                },
-            },
-            {
-                "id": "kn_all_fours",
-                "label": "Kneeling in an all-fours pose (4-point extended-arm tabletop stance with visible rear thighs/knees)",
-                "updates": {
-                    "pose_archetype": "kneeling_all_fours",
-                    "kneeling_base_text": "Kneeling in an all-fours pose",
-                    "kneeling_category": "tabletop_or_chest_down",
-                },
-            },
-            {
-                "id": "kn_all_fours_elbow",
-                "label": "Kneeling in an all-fours elbow pose (4-point elbow/forearm tabletop stance with visible rear thighs/knees)",
-                "updates": {
-                    "pose_archetype": "kneeling_all_fours_elbow",
-                    "kneeling_base_text": "Kneeling in an all-fours elbow pose",
-                    "kneeling_category": "tabletop_or_chest_down",
-                },
-            },
-            {
-                "id": "kn_chest_down_hip_lift",
-                "label": "Kneeling in a chest-down hip-lift pose (Jackknife pelvic elevation behind lowered chest/head)",
-                "updates": {
-                    "pose_archetype": "kneeling_chest_down_hip_lift",
-                    "kneeling_base_text": "Kneeling in a chest-down hip-lift pose",
-                    "kneeling_category": "tabletop_or_chest_down",
-                    "torso_base_pitch": "Pitched downward",
-                    "torso_arched": True,
-                },
-            },
-            {
-                "id": "kn_one_knee_ground",
-                "label": "Kneeling on one knee (Half-kneel / lunge / half-split on the ground — unlocks high heels if planted)",
-                "updates": {
-                    "pose_archetype": "kneeling_one_knee",
-                    "kneeling_base_text": "Kneeling on one knee",
-                    "kneeling_category": "one_knee",
-                },
-            },
-            {
-                "id": "kn_one_knee_raised_surface",
-                "label": "Kneeling on one knee on a raised surface",
-                "updates": {
-                    "pose_archetype": "kneeling_one_knee",
-                    "kneeling_base_text": "Kneeling on one knee on a raised surface",
-                    "kneeling_category": "one_knee",
-                },
-            },
-            {
-                "id": "kn_one_knee_block",
-                "label": "Kneeling on one knee on a block",
-                "updates": {
-                    "pose_archetype": "kneeling_one_knee",
-                    "kneeling_base_text": "Kneeling on one knee on a block",
-                    "kneeling_category": "one_knee",
+                    "kneeling_category": "high_kneel",
                 },
             },
         ],
@@ -16822,6 +16918,9 @@ NODE_BUILDERS = {
     "crouching_foot_stance": _build_crouching_foot_stance_node,
     "kneeling_archetype": _build_kneeling_archetype_node,
     "kneeling_sit_type": _build_kneeling_sit_type_node,
+    "kneeling_upright_menu": _build_kneeling_upright_menu_node,
+    "kneeling_dog_menu": _build_kneeling_dog_menu_node,
+    "kneeling_prop_menu": _build_kneeling_prop_menu_node,
     "kneeling_upright_type": _build_kneeling_upright_type_node,
     "kneeling_glute_arch_type": _build_kneeling_glute_arch_type_node,
     "kneeling_leg_details": _build_kneeling_leg_details_node,
@@ -17660,10 +17759,13 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
         return _resolve_post_leg_phase3_entry(state)
 
     # 5. Kneeling
-    if current_node_id == "kneeling_archetype" and kneel_group_page(state.get("pose_archetype")):
+    if current_node_id == "kneeling_archetype" and kneel_menu_page(state):
+        return kneel_menu_page(state)
+
+    if (current_node_id == "kneeling_archetype" or current_node_id in KNEEL_MENU_PAGES) and kneel_group_page(state.get("pose_archetype")):
         return kneel_group_page(state.get("pose_archetype"))
 
-    if current_node_id == "kneeling_archetype" or current_node_id in KNEEL_GROUP_PAGES:
+    if is_kneel_page(current_node_id):
         if _is_leg_config_omitted(state) or state.get("kneeling_category") in ("cropped", "glute_crest"):
             return _resolve_post_leg_phase3_entry(state)
         return "kneeling_leg_details"

@@ -542,20 +542,35 @@ def _migrate_removed_rotation_pages(record: dict) -> None:
 
 def _migrate_kneel_sit_choices(record: dict) -> None:
     """Some kneeling plates moved one level down, behind a grouped plate."""
+    state = record.get("state", {})
     choices = record.get("choices", {}).get("pose", {})
+    # The raised-surface half-kneel's object picker now belongs to Prop variations.
+    if (state.get("pose_archetype") == "kneeling_one_knee"
+            and "on a raised surface" in state.get("kneeling_base_text", "")):
+        for make_key in (trees._surface_context_key, trees._surface_object_key,
+                         trees._surface_group_key, trees._surface_detail_key):
+            old = make_key("kneeling_archetype")
+            if state.get(old):
+                state[make_key("kneeling_prop_menu")] = state.pop(old)
+        for prefix in ("support_surface__", "support_surface_detail__"):
+            if record.get("pose_node_id") == prefix + "kneeling_archetype":
+                record["pose_node_id"] = prefix + "kneeling_prop_menu"
+            saved = choices.pop(prefix + "kneeling_archetype", None)
+            if saved:
+                choices[prefix + "kneeling_prop_menu"] = {**saved, "node_id": prefix + "kneeling_prop_menu"}
     entry = choices.get("kneeling_archetype")
     if not isinstance(entry, dict):
         return
     option = entry.get("option_id")
     if option in ("kn_low_glute_arch_elbows", "kn_low_glute_arch_no_elbows"):
         option = "kn_low_glute_arch"
-    for page, ids in (("kneeling_upright_type", ("kn_high_kneel", "kn_low_kneel", "kn_straddle_kneel", "kn_bare_base")),
-                      ("kneeling_sit_type", ("kn_w_sit", "kn_heel_sit", "kn_sole_sit")),
-                      ("kneeling_glute_arch_type", ("kn_glute_arch", "kn_frog_glute_arch", "kn_low_glute_arch"))):
-        if option in ids:
-            title = trees.get_node(page, record.get("state", {}))["title"]
-            choices[page] = {**entry, "node_id": page, "title": title, "option_id": option}
+    pages = ("kneeling_upright_type", "kneeling_sit_type", "kneeling_glute_arch_type", *trees.KNEEL_MENU_PAGES)
+    for page in pages:
+        node = trees.get_node(page, state)
+        if any(o["id"] == option for o in node["options"] if o["id"] != "__silent_default__"):
+            choices[page] = {**entry, "node_id": page, "title": node["title"], "option_id": option}
             del choices["kneeling_archetype"]
+            return
 
 
 class FramingWordingSettings:
@@ -1326,7 +1341,7 @@ def _independent_distal_node(state: dict, raw: dict, group: dict) -> dict:
 # Only the broad pose-archetype plates get the large, compact treatment.
 # The later Phase 2 mechanics and all other workflow pages retain their labels.
 _POSE_ARCHETYPE_NODES = frozenset({
-    "kneeling_sit_type", "kneeling_upright_type", "kneeling_glute_arch_type", "standing_archetype", "bending_over_archetype", "nadir_undershot_archetype",
+    "kneeling_sit_type", "kneeling_upright_type", "kneeling_glute_arch_type", "kneeling_upright_menu", "kneeling_dog_menu", "kneeling_prop_menu", "standing_archetype", "bending_over_archetype", "nadir_undershot_archetype",
     "crouching_archetype", "kneeling_archetype", "sitting_archetype",
     "straddling_archetype", "lying_on_back_archetype", "lying_on_side_archetype",
     "lying_on_stomach_archetype",
@@ -2536,10 +2551,14 @@ def _choice_path(rec, tab):
             if not isinstance(entry, dict):
                 inferred = _infer_choice(node, st)
                 group_page = trees.kneel_group_page(st.get("pose_archetype"))
-                if node_id == "kneeling_archetype" and group_page:
+                menu_page = trees.kneel_menu_page(st)
+                if node_id == "kneeling_archetype" and menu_page:
+                    plate = trees.KNEEL_MENU_PAGES[menu_page][0]
+                    inferred = next((o for o in node.get("options", []) if o.get("id") == plate), None)
+                elif node_id in trees.KNEEL_MENU_PAGES and group_page:
                     plate = trees.KNEEL_GROUP_PAGES[group_page][0]
                     inferred = next((o for o in node.get("options", []) if o.get("id") == plate), None)
-                elif inferred is None and node_id in trees.KNEEL_GROUP_PAGES:
+                elif inferred is None and trees.is_kneel_page(node_id):
                     # Older captions worded some types differently.
                     matches = [o for o in node.get("options", [])
                                if o.get("updates", {}).get("pose_archetype") == st.get("pose_archetype")]
@@ -3103,7 +3122,7 @@ def _headstart_leg_node(node):
     origin = node.removeprefix('leg_side__').removeprefix(limb_counts.COUNT_PREFIX)
     surface = trees._surface_any_node_origin(origin)
     if surface:
-        return surface in _HEADSTART_LEG_NODES or surface in ('kneeling_archetype', 'sitting_archetype', 'straddling_archetype')
+        return surface in _HEADSTART_LEG_NODES or surface in ('kneeling_archetype', 'kneeling_prop_menu', 'sitting_archetype', 'straddling_archetype')
     return origin in _HEADSTART_LEG_NODES
 
 
