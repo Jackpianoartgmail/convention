@@ -2010,7 +2010,7 @@ def _compile_camera_details_ext(state: dict) -> Optional[str]:
         if az:
             parts.append(az)
     if not el_silenced:
-        el = state.get("camera_elevation", "approximately at eye level").rstrip(".")
+        el = state.get("camera_elevation", trees._DEFAULT_ELEVATION).rstrip(".")
         if el:
             parts.append(el)
 

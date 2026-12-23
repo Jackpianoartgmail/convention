@@ -2297,7 +2297,7 @@ def _build_camera_elevation_group_node(state: Dict[str, Any]) -> Dict[str, Any]:
         options = [
             {
                 "id": "level_upright",
-                "label": "Level (0°–10° pitch: approximately at [eye/chest/waist/hip/knee/ground] level OR from a level angle)",
+                "label": "Level (0°–10° pitch: camera pointing straight ahead; height chosen next)",
                 "updates": {"elevation_group": "level_upright"},
             },
             {
@@ -2326,39 +2326,29 @@ def _build_camera_elevation_tier_node(state: Dict[str, Any]) -> Dict[str, Any]:
     if group == "level_upright":
         options = [
             {
-                "id": "eye_level",
-                "label": "approximately at eye level",
-                "updates": {"camera_elevation": "approximately at eye level"},
+                "id": "upper_body_level",
+                "label": "from a level angle at approximately upper-body height (High: chest to just over the head)",
+                "updates": {"camera_elevation": "from a level angle at approximately upper-body height"},
             },
             {
-                "id": "chest_level",
-                "label": "approximately at chest level",
-                "updates": {"camera_elevation": "approximately at chest level"},
-            },
-            {
-                "id": "torso_level",
-                "label": "approximately at torso level",
-                "updates": {"camera_elevation": "approximately at torso level"},
-            },
-            {
-                "id": "waist_level",
-                "label": "approximately at waist level",
-                "updates": {"camera_elevation": "approximately at waist level"},
+                "id": "midsection_level",
+                "label": "from a level angle at approximately midsection height (Mid: above the waist to the chest)",
+                "updates": {"camera_elevation": "from a level angle at approximately midsection height"},
             },
             {
                 "id": "hip_level",
-                "label": "approximately at hip level",
-                "updates": {"camera_elevation": "approximately at hip level"},
+                "label": "from a level angle at approximately hip height (Low: hip to waist)",
+                "updates": {"camera_elevation": "from a level angle at approximately hip height"},
             },
             {
                 "id": "knee_level",
-                "label": "approximately at knee level",
-                "updates": {"camera_elevation": "approximately at knee level"},
+                "label": "from a level angle at approximately knee height",
+                "updates": {"camera_elevation": "from a level angle at approximately knee height"},
             },
             {
                 "id": "ground_level",
-                "label": "approximately at ground level (Lens directly on floor plane)",
-                "updates": {"camera_elevation": "approximately at ground level"},
+                "label": "from a level angle at approximately ground height (Lens directly on floor plane)",
+                "updates": {"camera_elevation": "from a level angle at approximately ground height"},
             },
             {
                 "id": "level_angle_horizontal_kneel",
@@ -18954,13 +18944,28 @@ def _compile_pelvis_orientation(state: dict) -> Optional[str]:
 CAMERA_SHOT_MODIFIERS = {"telephoto": "Telephoto shot", "50mm": "50mm shot", "35mm": "35mm shot"}
 
 
+# Heights are named for bands that can be seen from the front or the back.
+_DEFAULT_ELEVATION = "from a level angle at approximately upper-body height"
+_OLD_ELEVATIONS = {
+    f"approximately at {old} level": f"from a level angle at approximately {new} height"
+    for old, new in (("eye", "upper-body"), ("chest", "upper-body"), ("torso", "midsection"),
+                     ("waist", "hip"), ("hip", "hip"), ("knee", "knee"), ("ground", "ground"))}
+_OLD_ELEVATIONS["Eye-level"] = _DEFAULT_ELEVATION
+
+
+def migrate_elevation_wording(state: dict) -> None:
+    old = state.get("camera_elevation")
+    if isinstance(old, str) and old in _OLD_ELEVATIONS:
+        state["camera_elevation"] = _OLD_ELEVATIONS[old]
+
+
 def _compile_camera_details(state: dict) -> str:
     """
     Compile Field 5: CAMERA DETAILS.
     Always ends with a trailing period.
     """
     az = _vertical_azimuth(state, state.get("camera_azimuth", "Front view"))
-    el = state.get("camera_elevation", "Eye-level")
+    el = state.get("camera_elevation", _DEFAULT_ELEVATION)
     persp = state.get("camera_perspective_suffix", "")
     shot = CAMERA_SHOT_MODIFIERS.get(state.get("camera_shot_modifier"))
     details = f"{az}, {el}{persp}"

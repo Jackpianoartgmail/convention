@@ -3715,6 +3715,7 @@ class Workspace:
                     appearance.migrate_podgy_label(data[img]['state'])
                     appearance.migrate_lower_anatomy_labels(data[img]['state'])
                     _migrate_removed_leg_pages(data[img])
+                    trees.migrate_elevation_wording(data[img]['state'])
                 else:
                     data[img] = _default_image_record()
             self.folder, self.images, self.data = p, images, data
