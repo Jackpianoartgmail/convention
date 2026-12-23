@@ -1822,6 +1822,8 @@ def _build_camera_azimuth_bracket_node(state: Dict[str, Any]) -> Dict[str, Any]:
                 "updates": {
                     "azimuth_bracket": "zenith_reclining",
                     "side_lying_facing": "",
+                    "camera_azimuth": "Top-down view, from directly above",
+                    "camera_elevation": "",
                 },
             },
         ]
@@ -1862,7 +1864,8 @@ def _build_camera_azimuth_bracket_node(state: Dict[str, Any]) -> Dict[str, Any]:
             {
                 "id": "zenith_reclining",
                 "label": "Zenith Override (~85°–90° directly overhead: Top-down view, from directly above...)",
-                "updates": {"azimuth_bracket": "zenith_reclining"},
+                "updates": {"azimuth_bracket": "zenith_reclining",
+                            "camera_azimuth": "Top-down view, from directly above", "camera_elevation": ""},
             },
         ]
 
@@ -1872,6 +1875,39 @@ def _build_camera_azimuth_bracket_node(state: Dict[str, Any]) -> Dict[str, Any]:
         "prompt": "Select the primary camera azimuth family:",
         "options": options,
     }
+
+
+_VERTICAL_BRACKETS = {"nadir_override": "bottom_up", "nadir_below": "bottom_up",
+                      "zenith_upright": "top_down", "zenith_reclining": "top_down",
+                      "zenith_nadir_reclining": "top_down"}
+
+
+def _build_camera_vertical_facing_node(state: Dict[str, Any]) -> Dict[str, Any]:
+    """Which side of her a top-down or bottom-up camera is on."""
+    vertical = _VERTICAL_BRACKETS.get(state.get("azimuth_bracket"), "top_down")
+    top = vertical == "top_down"
+    word, straight_elevation = ("Top-down", "") if top else ("Bottom-up", "from an undershot angle")
+    options = [{"id": "vertical_straight", "label": f"Straight {'down' if top else 'up'} — no particular side",
+                "updates": {"camera_vertical": "", "camera_elevation": straight_elevation,
+                            "camera_azimuth": "Top-down view, from directly above" if top else "Bottom-up view"}}]
+    elevation = "from above" if top else "from an undershot angle"
+    for ident, label, azimuth in (
+            ("front", "front", "Front view"),
+            ("3q_front", "three-quarter front", "Three-quarter front view"),
+            ("side", "side", "Side view"),
+            ("3q_rear", "three-quarter rear", "Three-quarter rear view"),
+            ("rear", "rear", "Rear view")):
+        # The ordinary angle is saved so pose questions treat it as that angle;
+        # "Top-down"/"Bottom-up" is added when the caption is written.
+        options.append({"id": "vertical_" + ident, "label": f"{word} {label}", "updates": {
+            "camera_vertical": vertical, "camera_azimuth": azimuth, "camera_elevation": elevation}})
+    return {"id": "camera_vertical_facing", "title": f"{word} — From which side?",
+            "prompt": "Which side of her is the camera on?", "options": options}
+
+
+def _vertical_azimuth(state: Dict[str, Any], azimuth: str) -> str:
+    word = {"top_down": "Top-down ", "bottom_up": "Bottom-up "}.get(state.get("camera_vertical"))
+    return word + azimuth[0].lower() + azimuth[1:] if word and azimuth else azimuth
 
 
 def _build_camera_azimuth_detail_node(state: Dict[str, Any]) -> Dict[str, Any]:
@@ -16673,6 +16709,7 @@ NODE_BUILDERS = {
     "foreshortened_extent": _build_foreshortened_extent_node,
     "secondary_crop": _build_secondary_crop_and_occlusion_node,
     "camera_azimuth_bracket": _build_camera_azimuth_bracket_node,
+    "camera_vertical_facing": _build_camera_vertical_facing_node,
     "camera_azimuth_detail": _build_camera_azimuth_detail_node,
     "camera_longitudinal_side": _build_camera_longitudinal_side_node,
     "camera_elevation_group": _build_camera_elevation_group_node,
@@ -17320,10 +17357,13 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
             return "camera_azimuth_detail"
         # If elevation was already locked by the bracket (e.g., nadir or zenith/nadir reclining):
         if bracket in ("nadir_override", "zenith_upright", "zenith_reclining", "nadir_below", "zenith_nadir_reclining"):
-            return "camera_perspective"
+            return "camera_vertical_facing"
         if _needs_camera_longitudinal_side(state):
             return "camera_longitudinal_side"
         return "camera_elevation_group"
+
+    if current_node_id == "camera_vertical_facing":
+        return "camera_perspective"
 
     if current_node_id == "camera_azimuth_detail":
         bracket = state.get("azimuth_bracket", "")
@@ -18912,7 +18952,7 @@ def _compile_camera_details(state: dict) -> str:
     Compile Field 5: CAMERA DETAILS.
     Always ends with a trailing period.
     """
-    az = state.get("camera_azimuth", "Front view")
+    az = _vertical_azimuth(state, state.get("camera_azimuth", "Front view"))
     el = state.get("camera_elevation", "Eye-level")
     persp = state.get("camera_perspective_suffix", "")
     shot = CAMERA_SHOT_MODIFIERS.get(state.get("camera_shot_modifier"))

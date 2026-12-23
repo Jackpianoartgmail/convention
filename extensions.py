@@ -576,7 +576,7 @@ def get_node_extended(node_id: Optional[str], state: dict) -> dict:
     for opt in node.get("options", []):
         if "updates" in opt and isinstance(opt["updates"], dict):
             opt["updates"].setdefault(silent_flag, False)
-            if node_id in ("camera_azimuth_bracket", "camera_azimuth_detail", "camera_longitudinal_side"):
+            if node_id in ("camera_azimuth_bracket", "camera_vertical_facing", "camera_azimuth_detail", "camera_longitudinal_side"):
                 opt["updates"].setdefault("_silenced_camera_azimuth", False)
             elif node_id in ("camera_elevation_group", "camera_elevation_tier"):
                 opt["updates"].setdefault("_silenced_camera_elevation", False)
@@ -656,7 +656,7 @@ def get_node_extended(node_id: Optional[str], state: dict) -> dict:
 
     # Inject universal Silent Default at index 0
     opts = node.get("options", [])
-    if node_id not in ("pose_action", "hip_up_leg_visibility", "foreshortened_extent", "sitting_knee_pop_bend", "torso_chest_pitch_degree", "torso_twist_direction", "torso_twist_degree", "sitting_thigh_lift_cross_over", "sitting_thigh_lift_cross_depth", "sitting_leg_lift_detail", "sitting_leg_lift_thigh_cross", "sitting_leg_lift_thigh_cross_depth", "full_alignment", "sitting_hip_sit_detail", "sitting_hip_sit_thigh_angle", "sitting_hip_sit_thigh_angle_degree", "sitting_hip_sit_upper_knee", "sitting_hip_sit_lower_knee", "sitting_hip_sit_shin_direction") and not trees._secondary_node_id(node_id) and (not opts or opts[0].get("id") != "__silent_default__"):
+    if node_id not in ("pose_action", "hip_up_leg_visibility", "foreshortened_extent", "camera_vertical_facing", "sitting_knee_pop_bend", "torso_chest_pitch_degree", "torso_twist_direction", "torso_twist_degree", "sitting_thigh_lift_cross_over", "sitting_thigh_lift_cross_depth", "sitting_leg_lift_detail", "sitting_leg_lift_thigh_cross", "sitting_leg_lift_thigh_cross_depth", "full_alignment", "sitting_hip_sit_detail", "sitting_hip_sit_thigh_angle", "sitting_hip_sit_thigh_angle_degree", "sitting_hip_sit_upper_knee", "sitting_hip_sit_lower_knee", "sitting_hip_sit_shin_direction") and not trees._secondary_node_id(node_id) and (not opts or opts[0].get("id") != "__silent_default__"):
         silent_opt = {
             "id": "__silent_default__",
             "label": "🔇 Silent Default (Omit this step's clause from caption)",
@@ -816,10 +816,13 @@ def resolve_next_node_id_extended(current_node_id: Optional[str], state: dict) -
             "nadir_below",
             "zenith_nadir_reclining",
         ):
-            return "camera_perspective"
+            return "camera_vertical_facing"
         if trees._needs_camera_longitudinal_side(state):
             return "camera_longitudinal_side"
         return "camera_elevation_group"
+
+    if current_node_id == "camera_vertical_facing":
+        return "camera_perspective"
 
     if current_node_id == "camera_azimuth_detail":
         bracket = state.get("azimuth_bracket", "")
@@ -2001,7 +2004,7 @@ def _compile_camera_details_ext(state: dict) -> Optional[str]:
 
     parts: List[str] = []
     if not az_silenced:
-        az = state.get("camera_azimuth", "Front view").rstrip(".")
+        az = trees._vertical_azimuth(state, state.get("camera_azimuth", "Front view").rstrip("."))
         if az:
             parts.append(az)
     if not el_silenced:

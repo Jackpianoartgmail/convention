@@ -995,6 +995,7 @@ CAMERA_FLOW = {
     "foreshortened_extent",
     "secondary_crop",
     "camera_azimuth_bracket",
+    "camera_vertical_facing",
     "camera_azimuth_detail",
     "camera_longitudinal_side",
     "camera_elevation_group",
@@ -4287,6 +4288,8 @@ class Workspace:
                         rec["state"]["framing_cropped"] = True
                     else:
                         rec["state"].pop("framing_cropped", None)
+                if tab == "camera" and cur_node == "camera_azimuth_bracket":
+                    rec["state"].pop("camera_vertical", None)
                 rec.setdefault("choices", {}).setdefault(tab, {})[cur_node] = _choice_entry(node_def, opt)
                 if _is_ranked_node(tab, cur_node):
                     applied_archetypes += 1

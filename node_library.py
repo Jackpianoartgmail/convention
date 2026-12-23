@@ -23,7 +23,7 @@ ARCHETYPE_ROOTS = {
 }
 
 CAMERA_NODES = frozenset(('primary_framing', 'hip_up_leg_visibility', 'foreshortened_extent', 'secondary_crop',
-                          'camera_azimuth_bracket', 'camera_azimuth_detail', 'camera_elevation_group',
+                          'camera_azimuth_bracket', 'camera_vertical_facing', 'camera_azimuth_detail', 'camera_elevation_group',
                           'camera_elevation_tier', 'camera_perspective', 'camera_tilt_direction',
                           'camera_tilt_strength', 'composition_placement'))
 TABS = ('Camera', 'Pose', 'Pose Actions', 'Group', 'Beauty', 'Race & Skin', 'Photo & Shoot')

@@ -32,6 +32,7 @@ _NODE_HEADERS: dict[str, tuple[str, str | None]] = {
     "foreshortened_extent": ("Foreshortened — Cropping", "How much is in frame?"),
     "hip_up_leg_visibility": ("Hip-Up — Leg Visibility", "Are any upper thigh / leg contours visible?"),
     "secondary_crop": ("Secondary Cutoff & Occlusion", "Affected body area:"),
+    "camera_vertical_facing": ("Top-down / Bottom-up — Side", "Which side of her is the camera on?"),
     "camera_azimuth_bracket": ("Camera Azimuth", "Horizontal viewing angle family:"),
     "camera_azimuth_detail": ("Camera Azimuth — Exact Angle", "Exact horizontal viewing angle:"),
     "camera_longitudinal_side": ("Camera Azimuth — Longitudinal Side", "Anterior (front) or posterior (back) side:"),
@@ -259,6 +260,12 @@ _EXACT_BY_ID: dict[str, str] = {
     "broadside_override": "Broadside",
     "nadir_override": "Bottom-up (nadir)",
     "zenith_override": "Top-down (zenith)",
+    "vertical_straight": "Straight down / up",
+    "vertical_front": "Front",
+    "vertical_3q_front": "Three-quarter front",
+    "vertical_side": "Side",
+    "vertical_3q_rear": "Three-quarter rear",
+    "vertical_rear": "Rear",
 
     # Longitudinal side
     "anterior_side": "Anterior (front)",
