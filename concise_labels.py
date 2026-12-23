@@ -196,7 +196,6 @@ _NODE_HEADERS: dict[str, tuple[str, str | None]] = {
     "torso_twist_direction": ("Torso — Twist Direction", "Which way is the upper torso twisted?"),
     "torso_twist_degree": ("Torso — Twist Degree", "How strongly is the upper torso twisted?"),
     "shoulder_tilt": ("Shoulder Tilt", "Lower-shoulder side:"),
-    "shoulder_rotation": ("Upper Torso — Camera-Relative Rotation", "Rotation relative to the model’s underlying body orientation:"),
     "pelvis_orientation": ("Pelvis — Orientation", "Select base pelvic family:"),
 
     # Production

@@ -528,6 +528,18 @@ def _migrate_removed_leg_pages(record: dict) -> None:
         record.get("choices", {}).get("camera", {}).pop(node, None)
 
 
+def _migrate_removed_rotation_pages(record: dict) -> None:
+    """The second twist question duplicated the first, so its pages and wording are gone."""
+    state = record["state"]
+    state.pop("shoulder_rotation_direction", None)
+    state.pop("shoulder_rotation_degree", None)
+    removed = ("shoulder_rotation", "shoulder_rotation_degree")
+    if record.get("pose_node_id") in removed:
+        record["pose_node_id"] = trees.resolve_next_node_id("torso_twist_degree", state)
+    for node in removed:
+        record.get("choices", {}).get("pose", {}).pop(node, None)
+
+
 class FramingWordingSettings:
     """App-wide "-cropped instead of -up" tick box; stays as set until changed."""
     def __init__(self, path: Path | None = None):
@@ -3715,6 +3727,7 @@ class Workspace:
                     appearance.migrate_podgy_label(data[img]['state'])
                     appearance.migrate_lower_anatomy_labels(data[img]['state'])
                     _migrate_removed_leg_pages(data[img])
+                    _migrate_removed_rotation_pages(data[img])
                     trees.migrate_elevation_wording(data[img]['state'])
                 else:
                     data[img] = _default_image_record()

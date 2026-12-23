@@ -1576,13 +1576,8 @@ def resolve_next_node_id_extended(current_node_id: Optional[str], state: dict) -
     if current_node_id == "torso_twist_direction":
         return "torso_twist_degree"
     if current_node_id == "torso_twist_degree":
-        return ("shoulder_rotation" if trees._shoulder_rotation_available(state)
-                else "shoulder_tilt" if trees._needs_shoulder_tilt(state)
+        return ("shoulder_tilt" if trees._needs_shoulder_tilt(state)
                 else _resolve_pelvis_or_next_ext(state))
-    if current_node_id == "shoulder_rotation":
-        return "shoulder_rotation_degree"
-    if current_node_id == "shoulder_rotation_degree":
-        return "shoulder_tilt" if trees._needs_shoulder_tilt(state) else _resolve_pelvis_or_next_ext(state)
     if current_node_id == "shoulder_tilt":
         return _resolve_pelvis_or_next_ext(state)
     if current_node_id == "pelvis_orientation":
