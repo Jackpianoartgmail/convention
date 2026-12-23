@@ -18943,6 +18943,9 @@ def _format_composition(state: dict) -> Optional[str]:
     framing = "" if state.get("_silenced_primary_framing", False) else state.get("primary_framing", "Full-body framing")
     # Keep legacy framing IDs in saved workflow state, but emit the unified display wording.
     if framing == "Thigh-up framing": framing = "Thigh-cropped framing"
+    # Recorded per image when the framing is picked with "cropped" wording on.
+    # The saved framing keeps its "-up" name, which routing depends on.
+    if state.get("framing_cropped"): framing = framing.replace("-up framing", "-cropped framing")
     slot = state.get("off_center_slot", "")
     placement = ""
     if not state.get("_silenced_comp_placement", False):

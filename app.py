@@ -514,6 +514,39 @@ ARCHETYPE_FREQUENCY_SETTINGS = ArchetypeFrequencySettings(
     )
 )
 
+class FramingWordingSettings:
+    """App-wide "-cropped instead of -up" tick box; stays as set until changed."""
+    def __init__(self, path: Path | None = None):
+        self.path = path
+        self.enabled = False
+        if path is not None:
+            try:
+                self.enabled = json.loads(path.read_text(encoding="utf-8")).get("cropped") is True
+            except (OSError, ValueError, AttributeError):
+                pass
+
+    def set(self, enabled) -> dict:
+        if not isinstance(enabled, bool):
+            raise ValueError("Invalid framing wording choice")
+        if self.path is not None:
+            _atomic_write(self.path, json.dumps({"cropped": enabled}))
+        self.enabled = enabled
+        return {"cropped": enabled}
+
+
+def _cropped_framing_options(node: dict) -> dict:
+    """Show the framing plates with the wording they will caption."""
+    def reword(value):
+        return re.sub(r"-up\b", "-cropped", value) if isinstance(value, str) else value
+    out = copy.deepcopy(node)
+    for key in ("options", "buckets", "ui_buckets"):
+        for option in out.get(key) or []:
+            for field, value in option.items():
+                if field not in ("id", "updates"):
+                    option[field] = reword(value)
+    return out
+
+
 class GroupModuleSettings:
     """App-wide reusable plates; image records store snapshots of applied text."""
     STAGES = ('cohesion', 'macro_interaction', 'action_detail', 'pose_action')
@@ -3307,6 +3340,7 @@ class Workspace:
         self.images: list[str] = []
         self.data: dict[str, dict] = {}
         self.history: list[dict] = []
+        self.framing_wording = FramingWordingSettings()
         self.archetype_frequencies: ArchetypeFrequencySettings = (
             archetype_frequencies
             if archetype_frequencies is not None
@@ -4233,6 +4267,11 @@ class Workspace:
                 if tab == "pose" and cur_node == "sitting_archetype":
                     rec["state"].pop("sitting_quarantined", None)
                 rec["state"].update(copy.deepcopy(opt.get("updates", {})))
+                if tab == "camera" and "primary_framing" in opt.get("updates", {}):
+                    if self.framing_wording.enabled:
+                        rec["state"]["framing_cropped"] = True
+                    else:
+                        rec["state"].pop("framing_cropped", None)
                 rec.setdefault("choices", {}).setdefault(tab, {})[cur_node] = _choice_entry(node_def, opt)
                 if _is_ranked_node(tab, cur_node):
                     applied_archetypes += 1
@@ -5774,6 +5813,8 @@ class Workspace:
             snapshot=[{'text':x['text'], 'source':x['source']} for x in locks]
             before=locks[0]['text'] if locks else (trees.compile_all_fields(state).get('COMPOSITION') or '')
             after=node_library.composition_choice_caption(before,node,option)
+            if node == 'primary_framing' and self.framing_wording.enabled:
+                after = after.replace('-up framing', '-cropped framing')
             if preview: return {'before':before,'after':after,'locks':snapshot}
             if not isinstance(expected, dict) or expected.get('before')!=before or expected.get('after')!=after or expected.get('locks')!=snapshot:
                 raise ValueError('Composition changed. Review and try again.')
@@ -7308,6 +7349,10 @@ class Workspace:
             node = get_tab_node(tab, node_id, rec["state"])
             if _is_ranked_node(tab, node_id):
                 node = _apply_archetype_frequency_order(node, node_id, self.archetype_frequencies)
+            if tab == "camera" and node_id == "primary_framing":
+                if self.framing_wording.enabled:
+                    node = _cropped_framing_options(node)
+                node = {**node, "cropped_wording": self.framing_wording.enabled}
             if not node_id.startswith(("leg_side__", limb_counts.COUNT_PREFIX)) and not is_seated_tier and node_id != "standing_split_bend":
                 return node
             selected = [img for img in dict.fromkeys(images) if isinstance(img, str) and img in self.data]
@@ -7341,6 +7386,7 @@ class Workspace:
 
 
 WORKSPACE = Workspace(archetype_frequencies=ARCHETYPE_FREQUENCY_SETTINGS)
+WORKSPACE.framing_wording = FramingWordingSettings(Path(__file__).resolve().parent / ".convention_framing_wording.json")
 NAME_GENERATION_QUEUE = name_generator.NameGenerationQueue(identity.REGISTRY)
 # A fresh identifier lets the browser distinguish the restarted server from
 # the old one even if the listening port comes back immediately.
@@ -7552,6 +7598,10 @@ INDEX_HTML = r"""<!DOCTYPE html>
   .pose-archetype-count {
     flex-shrink: 0; font-size: 11px; font-weight: 600; padding: 1px 6px;
     border-radius: 999px; background: rgba(15, 23, 42, 0.35); color: inherit; opacity: 0.85;
+  }
+  .framing-wording-toggle {
+    display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px;
+    padding: 6px 10px; border: 1px solid #334155; border-radius: 6px; background: #18202d;
   }
   .archetype-order-bar {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -11514,7 +11564,7 @@ async function renderBuckets() {
   const signature = JSON.stringify([nodeDef.title, nodeDef.prompt, nodeDef.buckets || nodeDef.options || [],
                                     nodeDef.modifiers || [], nodeDef.foot_lift_choices || [],
                                     nodeDef.side_contexts || [], nodeDef.shared_clause || null, nodeDef.ui_buckets || [], nodeDef.pose_action_options || [], nodeDef.custom_grab_plate || null, nodeDef.independent_distal || null, nodeDef.simple_distal || null, nodeDef.split_bend_controls || null, nodeDef.lift_mechanics_controls || null, nodeDef.mixed_side_controls || false,
-                                    nodeDef.archetype_order_state || null,
+                                    nodeDef.archetype_order_state || null, nodeDef.cropped_wording ?? null,
                                     nodeDef.side_contexts?.length ? (editMode?.image || Array.from(state.selected)[0] || null) : null]);
   function updateModifierButton(button, modifier) {
     if (modifier.id === "sitting_crossed_under_thigh" && nodeId === "sitting_crossed_recline" && modifierImages.length > 0 &&
@@ -12065,6 +12115,27 @@ function buildChoiceControls({nodeDef, nodeId, tab, editMode, updateFootLiftButt
     }
     actions.appendChild(button);
     plate.appendChild(actions); fragment.appendChild(plate);
+  }
+  if (typeof nodeDef.cropped_wording === "boolean") {
+    const row = document.createElement("label");
+    row.className = "framing-wording-toggle";
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.id = "framing-cropped-wording";
+    box.checked = nodeDef.cropped_wording;
+    box.onchange = async () => {
+      box.disabled = true;
+      try {
+        await api("/api/framing_wording", {cropped: box.checked});
+        renderedBucketSignature = null;
+        await onRefresh();
+      } catch (_) {
+        box.checked = !box.checked;
+        box.disabled = false;
+      }
+    };
+    row.append(box, document.createTextNode('Caption "-up" framings as "cropped"'));
+    fragment.prepend(row);
   }
   if (nodeDef.archetype_order_state) {
     const orderState = nodeDef.archetype_order_state;
@@ -13816,6 +13887,8 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     raise ValueError("Invalid support plate operation.")
                 self._send_json({"scope": scope, "plates": plates})
+            elif self.path == "/api/framing_wording":
+                self._send_json(WORKSPACE.framing_wording.set(body.get("cropped")))
             elif self.path == "/api/reset_archetype_order":
                 self._send_json(WORKSPACE.reset_archetype_order(body.get("node_id")))
             elif self.path == "/api/group_module_save":
