@@ -5762,12 +5762,16 @@ def _assumptive_standing_leg_clause(state: Dict[str, Any], clause: str, trailing
     return (result, trailing) if result is not None else (clause, trailing)
 
 
+def _heel_sit_feet_visible(state: Dict[str, Any]) -> bool:
+    return (compute_visibility_flags(state)["shins_visible"]
+            and "front" not in str(state.get("camera_azimuth", "")).lower()
+            and not str(state.get("primary_framing", "")).startswith("Knee-up"))
+
+
 def _heel_sit_feet_asked(state: Dict[str, Any]) -> bool:
     """Only ask about crossed ankles when a heel-sit's feet can be seen."""
     return (state.get("pose_archetype") in ("kneeling_heel_sit", "kneeling_birds_eye_heel_sit")
-            and compute_visibility_flags(state)["shins_visible"]
-            and "front" not in str(state.get("camera_azimuth", "")).lower()
-            and not str(state.get("primary_framing", "")).startswith("Knee-up")
+            and _heel_sit_feet_visible(state)
             and not re.search(r" leg is |^Only the ", str(state.get("kneeling_leg_clause", ""))))
 
 
@@ -5775,7 +5779,9 @@ def _with_crossed_ankles(state: Dict[str, Any], clause: str) -> str:
     if not (state.get("kneeling_feet_crossed") and _heel_sit_feet_asked(state)):
         return clause
     text = clause.rstrip(".")
-    return f"{text} and crossed at the ankles" if text else "The legs are crossed at the ankles"
+    if state.get("kneeling_feet_crossed") == "feet":
+        return f"{text} and the feet are crossed" if text else "The feet are crossed"
+    return f"{text} and crossed at the ankles" if text else "The ankles are crossed"
 
 
 def _build_kneeling_feet_cross_node(state: Dict[str, Any]) -> Dict[str, Any]:
@@ -5786,6 +5792,7 @@ def _build_kneeling_feet_cross_node(state: Dict[str, Any]) -> Dict[str, Any]:
         "options": [
             {"id": "kn_feet_not_crossed", "label": "Not crossed", "updates": {"kneeling_feet_crossed": False}},
             {"id": "kn_feet_crossed", "label": "Crossed at the ankles", "updates": {"kneeling_feet_crossed": True}},
+            {"id": "kn_feet_over", "label": "Feet crossed", "updates": {"kneeling_feet_crossed": "feet"}},
         ],
     }
 
@@ -9184,6 +9191,11 @@ def _build_kneeling_leg_details_node(state: Dict[str, Any]) -> Dict[str, Any]:
         clauses = [(f"heelsit_{key.replace(' ', '_')}", label, f"The legs are {width}")
                    for key, width, label in spacing]
         clauses += [(f"heelsit_single_{leg}", label, f"Only the {leg} leg is visible") for leg, label in visible]
+        if _heel_sit_feet_visible(state):
+            # Squashed under the body: claim nothing about legs that cannot be seen.
+            options.append({"id": "heelsit_feet_only", "label": "Only feet visible",
+                            "updates": {"kneeling_leg_clause": "", "kneeling_feet_only": True,
+                                        "kneeling_skip_shins": True}})
         for oid, label, clause in clauses:
             options.append({"id": oid, "label": label,
                             "updates": {"kneeling_leg_clause": clause, "kneeling_skip_shins": True}})
