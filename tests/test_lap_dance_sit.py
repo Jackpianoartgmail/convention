@@ -1,0 +1,35 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+import app
+
+
+class LapDanceSitTests(unittest.TestCase):
+    def test_alone_and_with_glute_shelf_for_any_leg_visibility(self):
+        for framing in ('Full-body framing', 'Upper body framing'):
+            for option, caption, plate in (
+                    ('sit_lap_dance', 'Sitting in a lap-dance sit pose', 'Lap-dance sit'),
+                    ('sit_lap_dance_glute_shelf', 'Sitting in a glute-shelf lap-dance sit pose',
+                     'Lap-dance sit + glute shelf')):
+                with tempfile.TemporaryDirectory() as temp:
+                    (Path(temp) / 'a.png').write_bytes(b'x')
+                    workspace = app.Workspace()
+                    workspace.load_folder(temp)
+                    record = workspace.data['a.png']
+                    record['state'].update(root_posture='sitting', posture_group='upright',
+                                           primary_framing=framing, camera_azimuth='Rear view')
+                    record['pose_node_id'] = 'sitting_archetype'
+                    node = workspace.get_node_options('pose', 'sitting_archetype', 'a.png', ['a.png'])
+                    found = next(o for o in node['buckets'] if o['id'] == option)
+                    self.assertEqual(found['display_label'], plate)
+                    workspace.apply_option('pose', 'sitting_archetype', option, ['a.png'])
+                    record = workspace.data['a.png']
+                    self.assertNotIn(record['pose_node_id'], ('sitting_surface', 'sitting_archetype'))
+                    compiled = app.trees.compile_all_fields(record['state'])
+                    self.assertEqual(compiled['POSE DESCRIPTION'], caption)
+                    self.assertFalse(compiled.get('ACTION'))
+
+
+if __name__ == '__main__':
+    unittest.main()

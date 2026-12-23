@@ -4691,25 +4691,6 @@ class Workspace:
                 self._save_unlocked()
             return self._get_summary_unlocked()
 
-    def set_ledge_crotch(self, images: list[str], key: str, enabled: bool) -> dict:
-        """Tick open or closed crotch on a ledge-sit without leaving the page."""
-        other = {"crotch_open": "crotch_closed", "crotch_closed": "crotch_open"}.get(key)
-        if not isinstance(images, list) or not images or other is None or not isinstance(enabled, bool):
-            raise ValueError("Invalid crotch request")
-        with self.lock:
-            records = [self.data.get(image) for image in dict.fromkeys(images)]
-            if any(not rec or rec["state"].get("pose_archetype") != "sitting_ledge_sit" for rec in records):
-                raise ValueError("Open or closed crotch applies only to a ledge-sit")
-            self._push_history_unlocked()
-            for rec in records:
-                rec["state"].pop(other, None)
-                if enabled:
-                    rec["state"][key] = True
-                else:
-                    rec["state"].pop(key, None)
-            self._save_unlocked()
-            return self._get_summary_unlocked()
-
     def set_sitting_crossed_under_thigh(self, images: list[str], enabled: bool, editing: bool = False,
                                         node_id: str = "sitting_crossed_module") -> dict:
         if (not isinstance(images, list) or not images or any(not isinstance(i, str) for i in images)
@@ -11620,7 +11601,7 @@ async function renderBuckets() {
       state.items[img]?.state?.[modifier.id] !== false : !!state.items[img]?.state?.[modifier.id]);
     const enabled = modifierStates.length > 0 && modifierStates.every(Boolean);
     const mixed = modifierStates.some(Boolean) && !enabled;
-    const isCheckbox = ["head_tilted", "standing_wall_braced", "knee_up_knees_visible", "pose_dance", "pose_locomotion", "sitting_quarantined", "sitting_crossed_under_thigh", "sitting_hip_sit_edge", "torso_bent_laterally", "torso_support_arm_bent", "crotch_open", "crotch_closed"].includes(modifier.id);
+    const isCheckbox = ["head_tilted", "standing_wall_braced", "knee_up_knees_visible", "pose_dance", "pose_locomotion", "sitting_quarantined", "sitting_crossed_under_thigh", "sitting_hip_sit_edge", "torso_bent_laterally", "torso_support_arm_bent"].includes(modifier.id);
     button.setAttribute(isCheckbox ? "aria-checked" : "aria-pressed", mixed ? "mixed" : String(enabled));
     button.disabled = modifierStates.length === 0 || (!!editMode && modifier.id === "sitting_quarantined");
     if (modifier.id === "sitting_quarantined") {
@@ -11630,7 +11611,7 @@ async function renderBuckets() {
         : "Select misplaced images (or drag onto this button) to quarantine them.";
     } else {
       const stableShoulderToggle = modifier.id === "head_tilted";
-      button.firstChild.textContent = stableShoulderToggle || ["knee_up_knees_visible", "pose_dance", "pose_locomotion", "sitting_crossed_under_thigh", "sitting_hip_sit_edge", "torso_bent_laterally", "torso_support_arm_bent", "crotch_open", "crotch_closed"].includes(modifier.id) ? modifier.label :
+      button.firstChild.textContent = stableShoulderToggle || ["knee_up_knees_visible", "pose_dance", "pose_locomotion", "sitting_crossed_under_thigh", "sitting_hip_sit_edge", "torso_bent_laterally", "torso_support_arm_bent"].includes(modifier.id) ? modifier.label :
         `${modifier.label} — pose modifier (${mixed ? "Mixed" : enabled ? "On" : "Off"})`;
       button.querySelector(".modifier-note").textContent = stableShoulderToggle
         ? modifier.description + " Select images to toggle."
@@ -11885,7 +11866,7 @@ function buildChoiceControls({nodeDef, nodeId, tab, editMode, updateFootLiftButt
     b.type = "button";
     b.className = "bucket bucket-target modifier-bucket";
     b.dataset.optId = modifier.id;
-    if (["head_tilted", "standing_wall_braced", "knee_up_knees_visible", "pose_dance", "pose_locomotion", "sitting_quarantined", "sitting_crossed_under_thigh", "sitting_hip_sit_edge", "torso_bent_laterally", "torso_support_arm_bent", "crotch_open", "crotch_closed"].includes(modifier.id)) b.setAttribute("role", "checkbox");
+    if (["head_tilted", "standing_wall_braced", "knee_up_knees_visible", "pose_dance", "pose_locomotion", "sitting_quarantined", "sitting_crossed_under_thigh", "sitting_hip_sit_edge", "torso_bent_laterally", "torso_support_arm_bent"].includes(modifier.id)) b.setAttribute("role", "checkbox");
     b.append(document.createTextNode(""));
     const note = document.createElement("span");
     note.className = "modifier-note";
@@ -12443,7 +12424,7 @@ async function renderInlineNode(host,item,image,gen,blocked) {
     (!stagedPending.startsWith('seated_leg_tier__') && (stagedOrigin===item.node_id || (stagedOrigin && item.node_id===stagedParent && item.node_id.startsWith('seated_leg_tier__'))))) &&
     item.tab===(state.tab==='pose-actions'?'pose':state.tab);
   const values=()=>state.items[image]?.state || {};
-  const checkIds=['head_tilted','standing_wall_braced','knee_up_knees_visible','pose_dance','pose_locomotion','sitting_quarantined','sitting_crossed_under_thigh','sitting_hip_sit_edge','torso_bent_laterally','torso_support_arm_bent','crotch_open','crotch_closed'];
+  const checkIds=['head_tilted','standing_wall_braced','knee_up_knees_visible','pose_dance','pose_locomotion','sitting_quarantined','sitting_crossed_under_thigh','sitting_hip_sit_edge','torso_bent_laterally','torso_support_arm_bent'];
   function modifierButton(button,modifier) {
     if(!item.pending && modifier.id==='sitting_quarantined'){button.hidden=true;button.disabled=true;return;}
     if(modifier.id==='sitting_crossed_under_thigh' && item.node_id==='sitting_crossed_recline' && values().sitting_crossed_module==='under-thigh cross'){
@@ -12469,7 +12450,7 @@ async function renderInlineNode(host,item,image,gen,blocked) {
       return;
     }
     if(mod){
-      const endpoints={head_tilted:'/api/head_tilt',standing_wall_braced:'/api/standing_wall_braced',sitting_crossed_under_thigh:'/api/sitting_crossed_under_thigh',sitting_hip_sit_edge:'/api/sitting_hip_sit_edge',crotch_open:'/api/ledge_crotch',crotch_closed:'/api/ledge_crotch',torso_bent_laterally:'/api/torso_bent_laterally',torso_support_arm_bent:'/api/torso_support_arm_bent',knee_up_knees_visible:'/api/knee_up_knees_visible',pose_dance:'/api/pose_motion',pose_locomotion:'/api/pose_motion',pelvis_side_sway:'/api/pelvis_side_sway',sitting_quarantined:'/api/sitting_quarantine'};
+      const endpoints={head_tilted:'/api/head_tilt',standing_wall_braced:'/api/standing_wall_braced',sitting_crossed_under_thigh:'/api/sitting_crossed_under_thigh',sitting_hip_sit_edge:'/api/sitting_hip_sit_edge',torso_bent_laterally:'/api/torso_bent_laterally',torso_support_arm_bent:'/api/torso_support_arm_bent',knee_up_knees_visible:'/api/knee_up_knees_visible',pose_dance:'/api/pose_motion',pose_locomotion:'/api/pose_motion',pelvis_side_sway:'/api/pelvis_side_sway',sitting_quarantined:'/api/sitting_quarantine'};
       const endpoint=endpoints[optionId];if(!endpoint) return;
       const enabled=optionId==='knee_up_knees_visible' ? values()[optionId]===false : !values()[optionId];
       return inlineRequest(item,image,endpoint,{images:[image],enabled,editing:!item.pending,key:optionId,node_id:item.node_id});
@@ -12889,7 +12870,7 @@ async function assignBucket(optionId, optionGroup = null, remove = false, surfac
     form.querySelector("input").focus();
     return;
   }
-  if (["pelvis_side_sway", "head_tilted", "standing_wall_braced", "sitting_crossed_under_thigh", "sitting_hip_sit_edge", "torso_bent_laterally", "torso_support_arm_bent", "crotch_open", "crotch_closed", "knee_up_knees_visible", "pose_dance", "pose_locomotion", "sitting_quarantined"].includes(optionId)) {
+  if (["pelvis_side_sway", "head_tilted", "standing_wall_braced", "sitting_crossed_under_thigh", "sitting_hip_sit_edge", "torso_bent_laterally", "torso_support_arm_bent", "knee_up_knees_visible", "pose_dance", "pose_locomotion", "sitting_quarantined"].includes(optionId)) {
     if (modifierPending) return;
     const editing = !!editMode;
     const images = editing ? [editMode.image] : Array.from(state.selected);
@@ -12905,7 +12886,6 @@ async function assignBucket(optionId, optionGroup = null, remove = false, surfac
         optionId === "sitting_hip_sit_edge" ? "/api/sitting_hip_sit_edge" :
         optionId === "torso_bent_laterally" ? "/api/torso_bent_laterally" :
         optionId === "torso_support_arm_bent" ? "/api/torso_support_arm_bent" :
-        ["crotch_open", "crotch_closed"].includes(optionId) ? "/api/ledge_crotch" :
         optionId === "knee_up_knees_visible" ? "/api/knee_up_knees_visible" :
         optionId === "sitting_quarantined" ? "/api/sitting_quarantine" :
         ["pose_dance", "pose_locomotion"].includes(optionId) ? "/api/pose_motion" : "/api/pelvis_side_sway";
@@ -14097,8 +14077,6 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/api/standing_wall_braced":
                 self._send_json(WORKSPACE.set_standing_wall_braced(body.get("images", []), body.get("enabled"),
                     bool(body.get("editing", False)), body.get("node_id", "standing_lift_height")))
-            elif self.path == "/api/ledge_crotch":
-                self._send_json(WORKSPACE.set_ledge_crotch(body.get("images", []), body.get("key"), body.get("enabled")))
             elif self.path == "/api/sitting_hip_sit_edge":
                 self._send_json(WORKSPACE.set_sitting_hip_sit_edge(body.get("images", []), body.get("enabled"), bool(body.get("editing", False))))
             elif self.path == "/api/sitting_crossed_under_thigh":

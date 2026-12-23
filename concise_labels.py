@@ -219,6 +219,8 @@ _ELEVATION_PLATES: dict[str, str] = {
 
 
 _EXACT_BY_ID: dict[str, str] = {
+    "sit_lap_dance": "Lap-dance sit",
+    "sit_lap_dance_glute_shelf": "Lap-dance sit + glute shelf",
     # Entry profile
     "standing": "Standing",
     "bending_over": "Bending over",

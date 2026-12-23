@@ -1196,14 +1196,8 @@ def _build_support_surface_node(origin: str, state: dict) -> dict:
         for name, (label, _) in _SUPPORT_SURFACES.items()
     )
     target = {"behind": "the support behind the body", "low": "the low surface"}.get(context, "the raised surface")
-    node = {"id": "support_surface__" + origin, "title": "Choose the support surface",
+    return {"id": "support_surface__" + origin, "title": "Choose the support surface",
             "prompt": f"What is {target}? Choose unspecified if it cannot be identified.", "options": options}
-    if origin == "sitting_archetype" and state.get("pose_archetype") == "sitting_ledge_sit":
-        # The ledge or body hides the legs, so only the crotch may need tagging.
-        node["modifiers"] = [
-            {"id": "crotch_open", "label": "Open crotch", "description": "Optional. Tick, then choose the surface."},
-            {"id": "crotch_closed", "label": "Closed crotch", "description": "Optional. Tick, then choose the surface."}]
-    return node
 
 
 def _build_support_surface_detail_node(origin: str, state: dict) -> dict:
@@ -9426,6 +9420,23 @@ def _ledge_sit_archetype_option() -> dict:
     }
 
 
+def _lap_dance_sit_options() -> list:
+    """Lap-dance sit, alone or with a glute shelf. The action is tagged separately."""
+    shared = {"sitting_surface_clause": "", "sitting_surface_type": "", "sitting_side_hip_stack": False,
+              "sitting_semi_reclined": False, "sitting_recline_flow": False, "sitting_rear_braced_flow": False,
+              "sitting_leg_lift_v2": False, "crossed_legs_modifier": ""}
+    return [
+        {"id": "sit_lap_dance", "label": "Sitting in a lap-dance sit pose", "updates": {
+            **shared, "pose_archetype": "sitting_lap_dance",
+            "sitting_base_text": "Sitting in a lap-dance sit pose"}},
+        # Stays a glute shelf underneath, so the legs are treated as hidden.
+        {"id": "sit_lap_dance_glute_shelf", "label": "Sitting in a glute-shelf lap-dance sit pose", "updates": {
+            **shared, "pose_archetype": "sitting_glute_shelf",
+            "sitting_base_text": "Sitting in a glute-shelf lap-dance sit pose",
+            "in_high_heels": False, "propped_on_toes": False, "toe_support_side": ""}},
+    ]
+
+
 def _build_sitting_archetype_node(state: dict) -> dict:
     vis = compute_visibility_flags(state)
     legs_vis = vis["legs_visible"]
@@ -9438,6 +9449,7 @@ def _build_sitting_archetype_node(state: dict) -> dict:
 
     options = [
         _ledge_sit_archetype_option(),
+        *_lap_dance_sit_options(),
         {"id": "sit_straddling", "label": "Straddling a prop or figure (choose the support)",
          "updates": {"pose_archetype": "sitting_straddling", "secondary_figure_embedded_in_root": False}},
     ]
@@ -10928,9 +10940,11 @@ def _compile_sitting_pose_head_base(state: dict, heels_str: str) -> str:
             return f"{head}{surf} in {art} {full_mod} pose{heels_str}{sep}{tail}"
         return f"Sitting{surf} in {art} {full_mod} pose{heels_str}"
     if arch == "sitting_ledge_sit":
-        crotch = (", with an open crotch" if state.get("crotch_open")
-                  else ", with a closed crotch" if state.get("crotch_closed") else "")
-        return f"Sitting{surf or ' on a raised surface'} in a ledge-sit pose{heels_str}{crotch}"
+        return f"Sitting{surf or ' on a raised surface'} in a ledge-sit pose{heels_str}"
+    if arch == "sitting_lap_dance":
+        return f"Sitting in a lap-dance sit pose{heels_str}"
+    if arch == "sitting_glute_shelf" and "lap-dance" in state.get("sitting_base_text", ""):
+        return "Sitting in a glute-shelf lap-dance sit pose"
     if arch == "sitting_perch_sit":
         return f"Sitting{surf} in a perch-sit pose{heels_str}"
     if arch == "sitting_glute_shelf":
@@ -17614,6 +17628,8 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
             return "straddling_archetype"
         if arch == "sitting_rear_braced" and state.get("sitting_rear_braced_flow"):
             return "sitting_rear_brace"
+        if "lap-dance" in state.get("sitting_base_text", "") and arch == "sitting_glute_shelf":
+            return _resolve_post_leg_phase3_entry(state)
         if state.get("sitting_recline_flow") and arch in _SITTING_NAMED_RECLINE_MODULES:
             return "sitting_recline"
         if arch in (
