@@ -541,12 +541,21 @@ def _migrate_removed_rotation_pages(record: dict) -> None:
 
 
 def _migrate_kneel_sit_choices(record: dict) -> None:
-    """W-sit, heel-sit and sole-sit moved one level down, behind kneel-sit."""
+    """Some kneeling plates moved one level down, behind a grouped plate."""
     choices = record.get("choices", {}).get("pose", {})
     entry = choices.get("kneeling_archetype")
-    if isinstance(entry, dict) and entry.get("option_id") in ("kn_w_sit", "kn_heel_sit", "kn_sole_sit"):
-        choices["kneeling_sit_type"] = {**entry, "node_id": "kneeling_sit_type", "title": "Kneeling — Kneel-Sit Type"}
-        del choices["kneeling_archetype"]
+    if not isinstance(entry, dict):
+        return
+    option = entry.get("option_id")
+    if option in ("kn_low_glute_arch_elbows", "kn_low_glute_arch_no_elbows"):
+        option = "kn_low_glute_arch"
+    for page, ids in (("kneeling_upright_type", ("kn_high_kneel", "kn_low_kneel", "kn_straddle_kneel", "kn_bare_base")),
+                      ("kneeling_sit_type", ("kn_w_sit", "kn_heel_sit", "kn_sole_sit")),
+                      ("kneeling_glute_arch_type", ("kn_glute_arch", "kn_frog_glute_arch", "kn_low_glute_arch"))):
+        if option in ids:
+            title = trees.get_node(page, record.get("state", {}))["title"]
+            choices[page] = {**entry, "node_id": page, "title": title, "option_id": option}
+            del choices["kneeling_archetype"]
 
 
 class FramingWordingSettings:
@@ -1317,7 +1326,7 @@ def _independent_distal_node(state: dict, raw: dict, group: dict) -> dict:
 # Only the broad pose-archetype plates get the large, compact treatment.
 # The later Phase 2 mechanics and all other workflow pages retain their labels.
 _POSE_ARCHETYPE_NODES = frozenset({
-    "kneeling_sit_type", "standing_archetype", "bending_over_archetype", "nadir_undershot_archetype",
+    "kneeling_sit_type", "kneeling_upright_type", "kneeling_glute_arch_type", "standing_archetype", "bending_over_archetype", "nadir_undershot_archetype",
     "crouching_archetype", "kneeling_archetype", "sitting_archetype",
     "straddling_archetype", "lying_on_back_archetype", "lying_on_side_archetype",
     "lying_on_stomach_archetype",
@@ -2526,8 +2535,15 @@ def _choice_path(rec, tab):
             entry = copy.deepcopy(saved.get(node_id))
             if not isinstance(entry, dict):
                 inferred = _infer_choice(node, st)
-                if node_id == "kneeling_archetype" and st.get("pose_archetype") in trees.KNEEL_SIT_ARCHETYPES:
-                    inferred = next((o for o in node.get("options", []) if o.get("id") == "kn_kneel_sit"), None)
+                group_page = trees.kneel_group_page(st.get("pose_archetype"))
+                if node_id == "kneeling_archetype" and group_page:
+                    plate = trees.KNEEL_GROUP_PAGES[group_page][0]
+                    inferred = next((o for o in node.get("options", []) if o.get("id") == plate), None)
+                elif inferred is None and node_id in trees.KNEEL_GROUP_PAGES:
+                    # Older captions worded some types differently.
+                    matches = [o for o in node.get("options", [])
+                               if o.get("updates", {}).get("pose_archetype") == st.get("pose_archetype")]
+                    inferred = matches[0] if len(matches) == 1 else None
                 if inferred is None and node_id == "sitting_knee_rotation" and "sitting_knee_rot_inward" not in st and "sitting_knee_rot_outward" not in st:
                     inferred = next((o for o in node.get("options", []) if o.get("id") == "__silent_default__"), None)
                 if inferred is None and node_id == "sitting_stagger" and "sitting_stagger_tier" not in st:

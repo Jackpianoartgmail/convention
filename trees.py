@@ -101,7 +101,25 @@ KNEEL_SIT_ARCHETYPES = (
     "kneeling_birds_eye_heel_sit", "kneeling_sole_sit",
 )
 
+# Kneeling pose plates that ask which type next: page -> (plate id, archetypes).
+KNEEL_GROUP_PAGES = {
+    "kneeling_upright_type": ("kn_kneeling", (
+        "kneeling_upright_group", "kneeling_high_kneel", "kneeling_low_kneel",
+        "kneeling_straddle_kneel", "kneeling_base")),
+    "kneeling_sit_type": ("kn_kneel_sit", KNEEL_SIT_ARCHETYPES),
+    "kneeling_glute_arch_type": ("kn_glute_arch_group", (
+        "kneeling_glute_arch_group", "kneeling_glute_arch", "kneeling_frog_glute_arch",
+        "kneeling_low_glute_arch")),
+}
+
+
+def kneel_group_page(archetype: str) -> str:
+    return next((page for page, (_, archetypes) in KNEEL_GROUP_PAGES.items() if archetype in archetypes), "")
+
+
 FOOTWEAR_QUARANTINED_ARCHETYPES = {
+    "kneeling_upright_group",
+    "kneeling_glute_arch_group",
     "kneeling_base",
     "kneeling_high_kneel",
     "kneeling_glute_arch",
@@ -8680,6 +8698,92 @@ def _build_kneeling_sit_type_node(state: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def _build_kneeling_upright_type_node(state: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "id": "kneeling_upright_type",
+        "title": "Kneeling — Type",
+        "prompt": "Which type of kneel?",
+        "options": [
+            {
+                "id": "kn_high_kneel",
+                "label": "Kneeling in a high kneel pose (Pelvis held high over vertical or angled-forward thighs)",
+                "updates": {
+                    "pose_archetype": "kneeling_high_kneel",
+                    "kneeling_base_text": "Kneeling in a high kneel pose",
+                    "kneeling_category": "high_kneel",
+                },
+            },
+            {
+                "id": "kn_low_kneel",
+                "label": "Kneeling in a low kneel pose (Hips shifted backward with sloping ~25°–60° thighs above floor)",
+                "updates": {
+                    "pose_archetype": "kneeling_low_kneel",
+                    "kneeling_base_text": "Kneeling in a low kneel pose",
+                    "kneeling_category": "low_kneel",
+                },
+            },
+            {
+                "id": "kn_straddle_kneel",
+                "label": "Kneeling in a straddle kneel pose (Wide-splayed thighs with pelvis suspended above floor)",
+                "updates": {
+                    "pose_archetype": "kneeling_straddle_kneel",
+                    "kneeling_base_text": "Kneeling in a straddle kneel pose",
+                    "kneeling_category": "straddle_kneel",
+                },
+            },
+            {
+                "id": "kn_bare_base",
+                "label": "Kneeling (none of these)",
+                "updates": {
+                    "pose_archetype": "kneeling_base",
+                    "kneeling_base_text": "Kneeling",
+                    "kneeling_category": "high_kneel",
+                },
+            },
+        ],
+    }
+
+
+def _build_kneeling_glute_arch_type_node(state: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "id": "kneeling_glute_arch_type",
+        "title": "Kneeling — Glute-Arch Type",
+        "prompt": "Which type of glute-arch?",
+        "options": [
+            {
+                "id": "kn_glute_arch",
+                "label": "Kneeling in a glute-arch pose (Rear/angled-rear with elevated pelvis over A-frame thigh gap, arched spine, spread knees)",
+                "updates": {
+                    "pose_archetype": "kneeling_glute_arch",
+                    "kneeling_base_text": "Kneeling in a glute-arch pose",
+                    "kneeling_category": "low_kneel",
+                    "torso_arched": True,
+                },
+            },
+            {
+                "id": "kn_frog_glute_arch",
+                "label": "Kneeling in a frog glute-arch pose (Wide frog diamond knees and converged feet)",
+                "updates": {
+                    "pose_archetype": "kneeling_frog_glute_arch",
+                    "kneeling_base_text": "Kneeling in a frog glute-arch pose",
+                    "kneeling_category": "frog_glute_arch",
+                    "torso_arched": True,
+                },
+            },
+            {
+                "id": "kn_low_glute_arch",
+                "label": "Kneeling in a low glute-arch pose (Narrow or moderate knees, sunk low)",
+                "updates": {
+                    "pose_archetype": "kneeling_low_glute_arch",
+                    "kneeling_base_text": "Kneeling in a low glute-arch pose",
+                    "kneeling_category": "low_kneel",
+                    "torso_arched": True,
+                },
+            },
+        ],
+    }
+
+
 def _build_kneeling_archetype_node(state: Dict[str, Any]) -> Dict[str, Any]:
     vis = compute_visibility_flags(state)
     legs_vis = vis["legs_visible"]
@@ -8749,30 +8853,12 @@ def _build_kneeling_archetype_node(state: Dict[str, Any]) -> Dict[str, Any]:
         "prompt": "Select the kneeling or collapsed floor-fold archetype:",
         "options": [
             {
-                "id": "kn_high_kneel",
-                "label": "Kneeling in a high kneel pose (Pelvis held high over vertical or angled-forward thighs)",
+                "id": "kn_kneeling",
+                "label": "Kneeling (high, low or straddle; choose next)",
                 "updates": {
-                    "pose_archetype": "kneeling_high_kneel",
-                    "kneeling_base_text": "Kneeling in a high kneel pose",
+                    "pose_archetype": "kneeling_upright_group",
+                    "kneeling_base_text": "Kneeling",
                     "kneeling_category": "high_kneel",
-                },
-            },
-            {
-                "id": "kn_low_kneel",
-                "label": "Kneeling in a low kneel pose (Hips shifted backward with sloping ~25°–60° thighs above floor)",
-                "updates": {
-                    "pose_archetype": "kneeling_low_kneel",
-                    "kneeling_base_text": "Kneeling in a low kneel pose",
-                    "kneeling_category": "low_kneel",
-                },
-            },
-            {
-                "id": "kn_straddle_kneel",
-                "label": "Kneeling in a straddle kneel pose (Wide-splayed thighs with pelvis suspended above floor)",
-                "updates": {
-                    "pose_archetype": "kneeling_straddle_kneel",
-                    "kneeling_base_text": "Kneeling in a straddle kneel pose",
-                    "kneeling_category": "straddle_kneel",
                 },
             },
             {
@@ -8794,43 +8880,12 @@ def _build_kneeling_archetype_node(state: Dict[str, Any]) -> Dict[str, Any]:
                 },
             },
             {
-                "id": "kn_glute_arch",
-                "label": "Kneeling in a glute-arch pose (Rear/angled-rear with elevated pelvis over A-frame thigh gap, arched spine, elbows off floor)",
+                "id": "kn_glute_arch_group",
+                "label": "Kneeling in a glute-arch pose (ordinary, frog or low; choose next)",
                 "updates": {
-                    "pose_archetype": "kneeling_glute_arch",
-                    "kneeling_base_text": "Kneeling in a glute-arch pose",
+                    "pose_archetype": "kneeling_glute_arch_group",
+                    "kneeling_base_text": "Kneeling",
                     "kneeling_category": "low_kneel",
-                    "torso_arched": True,
-                },
-            },
-            {
-                "id": "kn_frog_glute_arch",
-                "label": "Kneeling in a frog glute-arch pose, leaning forward on the elbows (Torso on elbows on floor + wide frog diamond knees & converged feet)",
-                "updates": {
-                    "pose_archetype": "kneeling_frog_glute_arch",
-                    "kneeling_base_text": "Kneeling in a frog glute-arch pose, leaning forward on the elbows",
-                    "kneeling_category": "frog_glute_arch",
-                    "torso_arched": True,
-                },
-            },
-            {
-                "id": "kn_low_glute_arch_elbows",
-                "label": "Kneeling in a low glute-arch pose, leaning forward on the elbows (Torso on elbows on floor + narrow/moderate knees or un-converged/cropped shins)",
-                "updates": {
-                    "pose_archetype": "kneeling_low_glute_arch",
-                    "kneeling_base_text": "Kneeling in a low glute-arch pose, leaning forward on the elbows",
-                    "kneeling_category": "low_kneel",
-                    "torso_arched": True,
-                },
-            },
-            {
-                "id": "kn_low_glute_arch_no_elbows",
-                "label": "Kneeling in a low glute-arch pose (Non-bird's-eye rear arch sunk onto heels with zero groin gap and elbows off floor)",
-                "updates": {
-                    "pose_archetype": "kneeling_low_glute_arch",
-                    "kneeling_base_text": "Kneeling in a low glute-arch pose",
-                    "kneeling_category": "low_kneel",
-                    "torso_arched": True,
                 },
             },
             {
@@ -8897,15 +8952,6 @@ def _build_kneeling_archetype_node(state: Dict[str, Any]) -> Dict[str, Any]:
                     "pose_archetype": "kneeling_one_knee",
                     "kneeling_base_text": "Kneeling on one knee on a block",
                     "kneeling_category": "one_knee",
-                },
-            },
-            {
-                "id": "kn_bare_base",
-                "label": "Kneeling (Bare root posture)",
-                "updates": {
-                    "pose_archetype": "kneeling_base",
-                    "kneeling_base_text": "Kneeling",
-                    "kneeling_category": "high_kneel",
                 },
             },
         ],
@@ -16776,6 +16822,8 @@ NODE_BUILDERS = {
     "crouching_foot_stance": _build_crouching_foot_stance_node,
     "kneeling_archetype": _build_kneeling_archetype_node,
     "kneeling_sit_type": _build_kneeling_sit_type_node,
+    "kneeling_upright_type": _build_kneeling_upright_type_node,
+    "kneeling_glute_arch_type": _build_kneeling_glute_arch_type_node,
     "kneeling_leg_details": _build_kneeling_leg_details_node,
     "kneeling_shin_details": _build_kneeling_shin_details_node,
 
@@ -17612,10 +17660,10 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
         return _resolve_post_leg_phase3_entry(state)
 
     # 5. Kneeling
-    if current_node_id == "kneeling_archetype" and state.get("pose_archetype") in KNEEL_SIT_ARCHETYPES:
-        return "kneeling_sit_type"
+    if current_node_id == "kneeling_archetype" and kneel_group_page(state.get("pose_archetype")):
+        return kneel_group_page(state.get("pose_archetype"))
 
-    if current_node_id in ("kneeling_archetype", "kneeling_sit_type"):
+    if current_node_id == "kneeling_archetype" or current_node_id in KNEEL_GROUP_PAGES:
         if _is_leg_config_omitted(state) or state.get("kneeling_category") in ("cropped", "glute_crest"):
             return _resolve_post_leg_phase3_entry(state)
         return "kneeling_leg_details"

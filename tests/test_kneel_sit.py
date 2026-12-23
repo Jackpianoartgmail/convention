@@ -39,6 +39,35 @@ class KneelSitTests(unittest.TestCase):
                 self.assertEqual([e['option_id'] for e in app._choice_path(record, 'pose')
                                   if e['node_id'].startswith('kneeling_')], ['kn_kneel_sit', option])
 
+    def test_kneeling_and_glute_arch_ask_which_type_next(self):
+        cases = (
+            ('kn_kneeling', 'Kneeling', 'kneeling_upright_type',
+             {'kn_high_kneel': ('High kneel', 'Kneeling in a high kneel pose'),
+              'kn_low_kneel': ('Low kneel', 'Kneeling in a low kneel pose'),
+              'kn_straddle_kneel': ('Straddle kneel', 'Kneeling in a straddle kneel pose'),
+              'kn_bare_base': ('Just kneeling', 'Kneeling')}),
+            ('kn_glute_arch_group', 'Glute-arch', 'kneeling_glute_arch_type',
+             {'kn_glute_arch': ('Glute-arch', 'Kneeling in a glute-arch pose'),
+              'kn_frog_glute_arch': ('Frog glute-arch', 'Kneeling in a frog glute-arch pose'),
+              'kn_low_glute_arch': ('Low glute-arch', 'Kneeling in a low glute-arch pose')}),
+        )
+        for plate, name, page, types in cases:
+            for option, (label, caption) in types.items():
+                with tempfile.TemporaryDirectory() as temp:
+                    workspace = self.workspace(temp)
+                    first = self.plates(workspace, 'kneeling_archetype')
+                    self.assertEqual(first[plate], name)
+                    self.assertFalse(set(types) & set(first))
+                    workspace.apply_option('pose', 'kneeling_archetype', plate, ['a.png'])
+                    self.assertEqual(workspace.data['a.png']['pose_node_id'], page)
+                    self.assertEqual(self.plates(workspace, page), {k: v[0] for k, v in types.items()})
+                    workspace.apply_option('pose', page, option, ['a.png'])
+                    record = workspace.data['a.png']
+                    self.assertEqual(record['pose_node_id'], 'kneeling_leg_details')
+                    self.assertEqual(app.trees.compile_all_fields(record['state'])['POSE DESCRIPTION'], caption)
+                    self.assertEqual([e['option_id'] for e in app._choice_path(record, 'pose')
+                                      if e['node_id'].startswith('kneeling_')], [plate, option])
+
     def test_previously_tagged_choice_moves_down_a_level(self):
         record = {'state': {}, 'choices': {'pose': {'kneeling_archetype': {'option_id': 'kn_w_sit'}}}}
         app._migrate_kneel_sit_choices(record)
