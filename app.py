@@ -514,6 +514,20 @@ ARCHETYPE_FREQUENCY_SETTINGS = ArchetypeFrequencySettings(
     )
 )
 
+def _migrate_removed_leg_pages(record: dict) -> None:
+    """Leg visibility is no longer described, so its pages no longer exist."""
+    state = record["state"]
+    if str(state.get("primary_framing", "")).startswith("Upper body and "):
+        state["primary_framing"] = "Upper body framing"
+    state.pop("upper_body_leg_count", None)
+    removed = ("upper_body_extent", "upper_body_leg_count", "upper_body_leg_crop", "framing_occlusion")
+    pending = record.get("camera_node_id")
+    if pending in removed:
+        record["camera_node_id"] = "secondary_crop" if pending == "framing_occlusion" else "camera_azimuth_bracket"
+    for node in removed:
+        record.get("choices", {}).get("camera", {}).pop(node, None)
+
+
 class FramingWordingSettings:
     """App-wide "-cropped instead of -up" tick box; stays as set until changed."""
     def __init__(self, path: Path | None = None):
@@ -978,11 +992,7 @@ _GRAB_PLATE_IDS = ("custom_grab_one_hand", "custom_grab_both_hands")
 CAMERA_FLOW = {
     "primary_framing",
     "hip_up_leg_visibility",
-    "upper_body_extent",
-    "upper_body_leg_count",
-    "upper_body_leg_crop",
     "foreshortened_extent",
-    "framing_occlusion",
     "secondary_crop",
     "camera_azimuth_bracket",
     "camera_azimuth_detail",
@@ -2577,7 +2587,7 @@ def _inline_branch(tab: str, node_id: str) -> tuple[str, str]:
     if tab == "camera":
         if origin.startswith("secondary_"):
             return "Camera — Crop and occlusion", "torso cropping occlusion hidden visibility"
-        if origin in ("primary_framing", "hip_up_leg_visibility", "upper_body_extent", "upper_body_leg_count", "upper_body_leg_crop", "foreshortened_extent", "framing_occlusion"):
+        if origin in ("primary_framing", "hip_up_leg_visibility", "foreshortened_extent"):
             return "Camera — Framing and visibility", "crop hip legs visible"
         if "azimuth" in origin or "elevation" in origin or "perspective" in origin or origin == "camera_longitudinal_side":
             return "Camera — View and angle", "camera direction angle anterior posterior side"
@@ -3703,6 +3713,7 @@ class Workspace:
                     appearance.migrate_lower_body_labels(data[img]['state'])
                     appearance.migrate_podgy_label(data[img]['state'])
                     appearance.migrate_lower_anatomy_labels(data[img]['state'])
+                    _migrate_removed_leg_pages(data[img])
                 else:
                     data[img] = _default_image_record()
             self.folder, self.images, self.data = p, images, data
@@ -4260,7 +4271,7 @@ class Workspace:
                 # route. Snapshot it before applying the choice and send any
                 # incompatible choices to the cross-tab review mechanism.
                 visibility_choice = tab == "camera" and (
-                    cur_node in ("hip_up_leg_visibility", "upper_body_extent", "upper_body_leg_count", "upper_body_leg_crop", "foreshortened_extent") or option_id == "upper_body"
+                    cur_node in ("hip_up_leg_visibility", "foreshortened_extent") or option_id == "upper_body"
                     or (trees._secondary_node_id(cur_node) or (None,))[0] == "source"
                     or (cur_node == "primary_framing" and (option_id == "lower_body" or rec["state"].get("primary_framing") == "Lower-body framing")))
                 old_visibility = trees.compute_visibility_flags(rec["state"]) if visibility_choice else None
@@ -4270,7 +4281,7 @@ class Workspace:
                 if tab == "pose" and cur_node == "sitting_archetype":
                     rec["state"].pop("sitting_quarantined", None)
                 rec["state"].update(copy.deepcopy(opt.get("updates", {})))
-                if tab == "camera" and cur_node != "framing_occlusion" and "primary_framing" in opt.get("updates", {}):
+                if tab == "camera" and "primary_framing" in opt.get("updates", {}):
                     rec["state"].pop("framing_occluded", None)
                     if self.framing_wording.enabled:
                         rec["state"]["framing_cropped"] = True

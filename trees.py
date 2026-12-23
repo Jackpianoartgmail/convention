@@ -312,13 +312,6 @@ def compute_visibility_flags(state: Dict[str, Any]) -> Dict[str, Any]:
         legs_visible = "none"
         feet_visible = False
         knees_visible = False
-    elif framing.startswith("Upper body and "):
-        # "thighs" and "partial legs" remain on images tagged before the leg pages.
-        thighs = "thigh-cropped" in framing
-        foot = "uncropped" in framing
-        legs_visible = "thighs_only" if thighs else "full" if foot else "shins_cropped"
-        feet_visible = foot
-        knees_visible = not thighs
     elif framing == "Lower-body framing":
         # The upper body is outside the frame; the lower-body cutoff remains
         # unspecified until a separate crop/occlusion detail is selected.
@@ -824,38 +817,6 @@ def _upper_body_updates(framing: str) -> dict:
             "composition_crop_clause": "", "composition_occlusion_clause": ""}
 
 
-def _build_upper_body_extent_node(state: Dict[str, Any]) -> Dict[str, Any]:
-    return {"id": "upper_body_extent", "title": "Upper body framing — Any legs?",
-            "prompt": "For legs hidden by the pose or a surface, not cut off by the camera.",
-            "options": [{"id": ident, "label": label, "updates": _upper_body_updates(framing)}
-                        for ident, label, framing in (
-                            ("upper_body_only", "Upper body only — no legs", "Upper body framing"),
-                            ("upper_body_legs", "Upper body and legs", "Upper body and legs framing"))]}
-
-
-def _build_upper_body_leg_count_node(state: Dict[str, Any]) -> Dict[str, Any]:
-    return {"id": "upper_body_leg_count", "title": "Upper body and legs — How many legs?",
-            "prompt": "Count any leg that shows, however little of it.",
-            "options": [{"id": f"upper_body_legs_{word}", "label": label,
-                         "updates": {"upper_body_leg_count": word}}
-                        for word, label in (("one", "One leg"), ("two", "Two legs"))]}
-
-
-def _build_upper_body_leg_crop_node(state: Dict[str, Any]) -> Dict[str, Any]:
-    two = state.get("upper_body_leg_count") == "two"
-    count, noun = ("two", "legs") if two else ("one", "leg")
-    return {"id": "upper_body_leg_crop", "title": "Upper body and legs — Leg crop",
-            "prompt": "How far down does the leg show? With two, choose by the one showing furthest.",
-            "options": [{"id": f"upper_body_leg_crop_{ident}", "label": label, "updates": {
-                             "primary_framing": f"Upper body and {count} {crop} {noun} framing"}}
-                        for ident, label, crop in (
-                            ("thigh", "Thigh-cropped", "thigh-cropped"),
-                            ("knee", "Knee-cropped", "knee-cropped"),
-                            ("shin", "Shin-cropped", "shin-cropped"),
-                            ("ankle", "Ankle-cropped", "ankle-cropped"),
-                            ("uncropped", "Uncropped — down to the foot", "uncropped"))]}
-
-
 def _build_foreshortened_extent_node(state: Dict[str, Any]) -> Dict[str, Any]:
     options = [{"id": "foreshortened_" + ident, "label": framing, "updates": {"primary_framing": framing}}
                for ident, framing in (
@@ -871,24 +832,10 @@ def _build_foreshortened_extent_node(state: Dict[str, Any]) -> Dict[str, Any]:
             "prompt": "Choose what the picture takes in.", "options": options}
 
 
-# Thigh and ankle framings also occur when a surface or the pose hides the rest.
+# Only images tagged while "occluded" was offered carry framing_occluded.
 _OCCLUDABLE_FRAMINGS = frozenset((
     "Thigh-up framing", "Thigh-cropped framing", "Foreshortened thigh-cropped framing",
     "Ankle-up framing", "Ankle-cropped framing", "Foreshortened ankle-cropped framing"))
-
-
-def _build_framing_occlusion_node(state: Dict[str, Any]) -> Dict[str, Any]:
-    occluded = _upper_body_updates(state.get("primary_framing", ""))
-    occluded["framing_occluded"] = True
-    part = "ankle" if "Ankle" in state.get("primary_framing", "") else "thigh"
-    return {"id": "framing_occlusion", "title": "Cropped or occluded?",
-            "prompt": f"What ends the view at the {part}?",
-            "options": [
-                {"id": "framing_cut_cropped", "label": "Cropped — the picture's edge cuts it off",
-                 "updates": {"framing_occluded": False, "framing_cropped": True}},
-                {"id": "framing_cut_occluded", "label": "Occluded — hidden by the pose or an object",
-                 "updates": occluded},
-            ]}
 
 
 def _build_framing_node(state: Dict[str, Any]) -> Dict[str, Any]:
@@ -16723,11 +16670,7 @@ NODE_BUILDERS = {
     # Phase 1: Upstream Gatekeepers
     "primary_framing": _build_framing_node,
     "hip_up_leg_visibility": _build_hip_up_leg_visibility_node,
-    "upper_body_extent": _build_upper_body_extent_node,
-    "upper_body_leg_count": _build_upper_body_leg_count_node,
-    "upper_body_leg_crop": _build_upper_body_leg_crop_node,
     "foreshortened_extent": _build_foreshortened_extent_node,
-    "framing_occlusion": _build_framing_occlusion_node,
     "secondary_crop": _build_secondary_crop_and_occlusion_node,
     "camera_azimuth_bracket": _build_camera_azimuth_bracket_node,
     "camera_azimuth_detail": _build_camera_azimuth_detail_node,
@@ -17334,25 +17277,15 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
     # ------------------------------------------------------------------------
     # PHASE 1: UPSTREAM GATEKEEPERS
     # ------------------------------------------------------------------------
-    if current_node_id in ("primary_framing", "foreshortened_extent") and state.get("primary_framing") in _OCCLUDABLE_FRAMINGS:
-        return "framing_occlusion"
-    if current_node_id == "framing_occlusion":
-        return "camera_azimuth_bracket" if state.get("framing_occluded") else "secondary_crop"
     if current_node_id == "primary_framing":
         if state.get("primary_framing") == "Upper body framing":
-            return "upper_body_extent"
+            return "camera_azimuth_bracket"
         if state.get("primary_framing") == "Foreshortened framing":
             return "foreshortened_extent"
         return "hip_up_leg_visibility" if state.get("primary_framing") == "Hip-up framing" and state.get("hip_up_ask_legs") else "secondary_crop"
     if current_node_id == "hip_up_leg_visibility":
         return "secondary_crop"
     # The upper-body framings never list cutoffs, so they go straight to the angle.
-    if current_node_id == "upper_body_extent":
-        return "upper_body_leg_count" if state.get("primary_framing") == "Upper body and legs framing" else "camera_azimuth_bracket"
-    if current_node_id == "upper_body_leg_count":
-        return "upper_body_leg_crop"
-    if current_node_id == "upper_body_leg_crop":
-        return "camera_azimuth_bracket"
     if current_node_id == "foreshortened_extent":
         upper = state.get("primary_framing") == "Foreshortened upper body framing"
         return "camera_azimuth_bracket" if upper else "secondary_crop"
