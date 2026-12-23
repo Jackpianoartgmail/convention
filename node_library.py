@@ -22,7 +22,7 @@ ARCHETYPE_ROOTS = {
     'lying_on_side_archetype':'lying_on_side', 'lying_on_stomach_archetype':'lying_on_stomach',
 }
 
-CAMERA_NODES = frozenset(('primary_framing', 'hip_up_leg_visibility', 'upper_body_extent', 'foreshortened_extent', 'framing_occlusion', 'secondary_crop',
+CAMERA_NODES = frozenset(('primary_framing', 'hip_up_leg_visibility', 'upper_body_extent', 'upper_body_leg_count', 'upper_body_leg_crop', 'foreshortened_extent', 'framing_occlusion', 'secondary_crop',
                           'camera_azimuth_bracket', 'camera_azimuth_detail', 'camera_elevation_group',
                           'camera_elevation_tier', 'camera_perspective', 'camera_tilt_direction',
                           'camera_tilt_strength', 'composition_placement'))
