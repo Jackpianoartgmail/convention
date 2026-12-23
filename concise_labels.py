@@ -209,6 +209,15 @@ _NODE_HEADERS: dict[str, tuple[str, str | None]] = {
 # Direct per-option concise mappings where exact brevity shines
 # ---------------------------------------------------------------------------
 
+_ELEVATION_PLATES: dict[str, str] = {
+    "upper_body_level": "High", "midsection_level": "Mid", "hip_level": "Low",
+    "knee_level": "Knee", "ground_level": "Ground",
+    "level_angle_horizontal_kneel": "Horizontal pose",
+    "slightly_low": "Slight", "low": "Medium", "steeply_low": "Steep", "undershot": "Undershot",
+    "slightly_elevated": "Slight", "elevated": "Medium", "steeply_elevated": "Steep",
+}
+
+
 _EXACT_BY_ID: dict[str, str] = {
     # Entry profile
     "standing": "Standing",
@@ -884,6 +893,10 @@ def _concise_bucket_label(tab: str, node_id: str, node: dict, opt: dict, state: 
             suffix = match.group(2)
             pattern = next((label for key, label in patterns.items() if suffix == key or suffix.startswith(key + "_")), "L-tuck")
             return f"{tiers[match.group(1)]} · {pattern}"
+
+    # Every elevation caption shares its opening words, so plates show only the difference.
+    if node_id == "camera_elevation_tier" and oid in _ELEVATION_PLATES:
+        return _ELEVATION_PLATES[oid]
 
     if node_id == "sitting_spread_width":
         return {"moderately_apart": "Moderately apart", "wide_apart": "Wide apart",
