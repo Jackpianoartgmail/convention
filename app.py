@@ -2123,6 +2123,11 @@ def _build_tab_node_raw(tab: str, node_id: str, state: dict) -> dict:
             {"id": "pose_locomotion", "label": "Locomotion", "description": "Walking: use the simplified leg, foot and torso choices."},
         ])
     if tab == "pose" and node_id == "sitting_archetype":
+        # One collapsed plate on screen; the option ids and captions are unchanged.
+        combos = {"sit_ledge_sit": "sit_ledge_sit_glute_shelf", "sit_lap_dance": "sit_lap_dance_glute_shelf"}
+        offered = {o["id"] for o in node.get("options", [])}
+        if offered >= set(combos) | set(combos.values()):
+            node["ledge_sit_group"] = {"label": "Ledge-sit", "glute_shelf": combos}
         node.setdefault("modifiers", []).insert(0, {
             "id": "sitting_quarantined",
             "label": "Quarantine",
@@ -7643,6 +7648,13 @@ INDEX_HTML = r"""<!DOCTYPE html>
   .torso-sideways-drop-target { border-style: dashed !important; border-width: 2px !important; }
   .torso-sideways-drop-target.torso-sideways-drop-active { border-color: #2563eb !important; background: #eff6ff !important; box-shadow: 0 0 0 2px #93c5fd; }
   .torso-sideways-drag-source { cursor: grab; }
+  .ledge-sit-group-toggle::after { content: " \25B8"; }
+  .ledge-sit-group-toggle[aria-expanded="true"]::after { content: " \25BE"; }
+  .ledge-sit-group-panel { grid-column: 1 / -1; flex-basis: 100%; display: flex; flex-direction: column; gap: 6px; margin-left: 14px; }
+  .ledge-sit-group-panel[hidden] { display: none; }
+  .ledge-sit-source { cursor: grab; }
+  .ledge-sit-glute-drop { border: 2px dashed #94a3b8 !important; }
+  .ledge-sit-glute-drop.ledge-sit-drop-active { border-color: #2563eb !important; background: #eff6ff !important; color: #1e3a8a !important; box-shadow: 0 0 0 2px #93c5fd; }
   .sidebar-header p { margin: 0; color: #4b5563; font: 13px/1.5 system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
   .bucket-list {
     flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 7px;
@@ -11788,6 +11800,7 @@ async function renderBuckets() {
   renderPoseSuggestions(listEl, tab, nodeId);
 }
 
+let ledgeSitGroupOpen = false;
 function buildChoiceControls({nodeDef, nodeId, tab, editMode, updateFootLiftButtons, updateLiftMechanics,
                               updateModifierButton, onOption, onFootLift, onLiftMechanics, onPrevious, onRefresh}) {
   const fragment = document.createDocumentFragment();
@@ -12276,7 +12289,71 @@ function buildChoiceControls({nodeDef, nodeId, tab, editMode, updateFootLiftButt
       attachPlateHover(button, full, "pose-plate-detail-" + opt.id, opt.display_label);
     }
   }
-  for (const opt of (nodeDef.simple_distal ? [] : (nodeDef.ui_buckets || nodeDef.buckets || nodeDef.options || []))) {
+  // Ledge-sit holds the lap-dance pose too; either one drags onto Glute shelf to combine.
+  const ledgeGroup = nodeDef.ledge_sit_group;
+  let ledgeGroupDrawn = false;
+  function drawLedgeGroup(options) {
+    const combos = ledgeGroup.glute_shelf;
+    const members = options.filter(o => o.id in combos);
+    const editingHere = !!editMode && [...Object.keys(combos), ...Object.values(combos)].includes(editMode.optionId);
+    const head = document.createElement("button");
+    head.type = "button"; head.className = "bucket ledge-sit-group-toggle";
+    head.textContent = ledgeGroup.label;
+    const panel = document.createElement("div");
+    panel.className = "ledge-sit-group-panel";
+    panel.hidden = !(ledgeSitGroupOpen || editingHere);
+    head.setAttribute("aria-expanded", String(!panel.hidden));
+    head.onclick = () => {
+      panel.hidden = !panel.hidden;
+      ledgeSitGroupOpen = !panel.hidden;
+      head.setAttribute("aria-expanded", String(!panel.hidden));
+    };
+    for (const opt of members) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "bucket bucket-target ledge-sit-source";
+      b.dataset.optId = opt.id;
+      if (opt.pose_class) b.dataset.poseClass = opt.pose_class;
+      if (opt.color_slot !== undefined) { b.dataset.colorSlot = String(opt.color_slot); b.dataset.colorFamily = opt.color_family; }
+      setPlateLabel(b, opt);
+      b.disabled = !!nodeDef.mixed_side_controls;
+      if (editMode && opt.id === editMode.optionId) b.classList.add("current-choice");
+      b.onclick = () => onOption(opt.id);
+      b.draggable = !b.disabled;
+      b.addEventListener("dragstart", event => {
+        event.dataTransfer.setData("application/x-glute-shelf-pair", opt.id);
+        event.dataTransfer.effectAllowed = "copy";
+      });
+      panel.appendChild(b);
+    }
+    // Drop-only: deliberately not a .bucket-target, so it has no choice of its own.
+    const shelf = document.createElement("div");
+    shelf.className = "bucket ledge-sit-glute-drop";
+    shelf.textContent = "Glute shelf";
+    shelf.title = "Drag Ledge-sit or Lap-dance pose here to add a glute shelf";
+    if (editingHere && Object.values(combos).includes(editMode.optionId)) shelf.classList.add("current-choice");
+    shelf.addEventListener("dragover", event => {
+      if (!event.dataTransfer.types.includes("application/x-glute-shelf-pair")) return;
+      event.preventDefault(); event.dataTransfer.dropEffect = "copy";
+      shelf.classList.add("ledge-sit-drop-active");
+    });
+    shelf.addEventListener("dragleave", () => shelf.classList.remove("ledge-sit-drop-active"));
+    shelf.addEventListener("drop", event => {
+      const combined = combos[event.dataTransfer.getData("application/x-glute-shelf-pair")];
+      if (!combined) return;
+      event.preventDefault(); event.stopPropagation();
+      shelf.classList.remove("ledge-sit-drop-active");
+      onOption(combined);
+    });
+    panel.appendChild(shelf);
+    fragment.append(head, panel);
+  }
+  const plateOptions = nodeDef.simple_distal ? [] : (nodeDef.ui_buckets || nodeDef.buckets || nodeDef.options || []);
+  for (const opt of plateOptions) {
+    if (ledgeGroup && (opt.id in ledgeGroup.glute_shelf || Object.values(ledgeGroup.glute_shelf).includes(opt.id))) {
+      if (!ledgeGroupDrawn) drawLedgeGroup(plateOptions);
+      ledgeGroupDrawn = true;
+      continue;
+    }
     if (opt.leg_split) {
       const b = document.createElement("button");
       b.type = "button";

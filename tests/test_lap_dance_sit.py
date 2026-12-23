@@ -57,6 +57,20 @@ class LapDanceSitTests(unittest.TestCase):
             self.assertEqual(app.trees.compile_all_fields(record['state'])['POSE DESCRIPTION'],
                              'Sitting on a chair in a glute-shelf ledge-sit pose')
 
+    def test_sitting_page_collapses_these_under_ledge_sit_with_glute_shelf_drop(self):
+        for framing in ('Full-body framing', 'Upper body framing'):
+            with tempfile.TemporaryDirectory() as temp:
+                (Path(temp) / 'a.png').write_bytes(b'x')
+                workspace = app.Workspace()
+                workspace.load_folder(temp)
+                record = workspace.data['a.png']
+                record['state'].update(root_posture='sitting', posture_group='upright',
+                                       primary_framing=framing, camera_azimuth='Front view')
+                node = workspace.get_node_options('pose', 'sitting_archetype', 'a.png', ['a.png'])
+                self.assertEqual(node['ledge_sit_group']['glute_shelf'], {
+                    'sit_ledge_sit': 'sit_ledge_sit_glute_shelf',
+                    'sit_lap_dance': 'sit_lap_dance_glute_shelf'})
+
 
 if __name__ == '__main__':
     unittest.main()
