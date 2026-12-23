@@ -375,9 +375,9 @@ def compute_visibility_flags(state: Dict[str, Any]) -> Dict[str, Any]:
         feet_visible = False
         knees_visible = False
     elif framing == "Lower-body framing":
-        # The upper body is outside the frame; the lower-body cutoff remains
-        # unspecified until a separate crop/occlusion detail is selected.
-        torso_visible = False
+        # The frame reaches up to the lower chest, so the torso is still asked;
+        # the lower-body cutoff stays unspecified until a crop detail is added.
+        pass
     elif framing in ("Ankle-up framing", "Ankle-cropped framing", "Foreshortened ankle-cropped framing"):
         legs_visible = "shins_cropped"
         feet_visible = False
@@ -1037,7 +1037,7 @@ def _build_framing_node(state: Dict[str, Any]) -> Dict[str, Any]:
 
     # Camera framing is selected before pose, so this also applies to sitting.
     full_index = next((i for i, opt in enumerate(options) if opt["id"] == "full_body"), -1)
-    options.insert(full_index + 1, {"id": "lower_body", "label": "Lower-body framing (Upper body outside the frame)",
+    options.insert(full_index + 1, {"id": "lower_body", "label": "Lower-body framing (Up to the lower chest)",
                                     "updates": {"primary_framing": "Lower-body framing"}})
     options.append({"id": "upper_body", "label": "Upper body framing (Legs hidden by pose or surface)",
                     "updates": _upper_body_updates("Upper body framing")})
