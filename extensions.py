@@ -165,7 +165,7 @@ def _build_silent_updates(node_id: str, state: Dict[str, Any]) -> Dict[str, Any]
     elif node_id == "kneeling_shin_details":
         u["kneeling_shin_clause"] = ""
     elif node_id == "sitting_surface":
-        if state.get("pose_archetype") == "sitting_ledge_sit":
+        if trees._is_ledge_sit(state):
             u["sitting_surface_clause"] = " on a raised surface"
             u["sitting_surface_type"] = "raised_surface"
         else:
@@ -1089,7 +1089,7 @@ def resolve_next_node_id_extended(current_node_id: Optional[str], state: dict) -
             return "straddling_archetype"
         if arch == "sitting_rear_braced" and state.get("sitting_rear_braced_flow"):
             return "sitting_rear_brace"
-        if "lap-dance" in state.get("sitting_base_text", "") and arch == "sitting_glute_shelf":
+        if arch == "sitting_glute_shelf" and (trees._is_ledge_sit(state) or "lap-dance" in state.get("sitting_base_text", "")):
             return _resolve_post_leg_phase3_entry_ext(state)
         if state.get("sitting_recline_flow") and arch in trees._SITTING_NAMED_RECLINE_MODULES:
             return "sitting_recline"

@@ -37,6 +37,26 @@ class LapDanceSitTests(unittest.TestCase):
             ids = [o['id'] for o in app.trees._build_sitting_archetype_node(state)['options']]
             self.assertIn('sit_glute_shelf', ids, azimuth)
 
+    def test_ledge_sit_with_glute_shelf_keeps_the_ledge_support_page(self):
+        with tempfile.TemporaryDirectory() as temp:
+            (Path(temp) / 'a.png').write_bytes(b'x')
+            workspace = app.Workspace()
+            workspace.load_folder(temp)
+            record = workspace.data['a.png']
+            record['state'].update(root_posture='sitting', posture_group='upright',
+                                   primary_framing='Upper body framing', camera_azimuth='Direct rear view')
+            record['pose_node_id'] = 'sitting_archetype'
+            workspace.apply_option('pose', 'sitting_archetype', 'sit_ledge_sit_glute_shelf', ['a.png'])
+            record = workspace.data['a.png']
+            self.assertEqual(record['pose_node_id'], 'support_surface__sitting_archetype')
+            self.assertEqual(app.trees.compile_all_fields(record['state'])['POSE DESCRIPTION'],
+                             'Sitting on a raised surface in a glute-shelf ledge-sit pose')
+            workspace.apply_option('pose', 'support_surface__sitting_archetype', 'chair', ['a.png'])
+            record = workspace.data['a.png']
+            self.assertNotIn(record['pose_node_id'], ('sitting_surface', 'sitting_seat_height'))
+            self.assertEqual(app.trees.compile_all_fields(record['state'])['POSE DESCRIPTION'],
+                             'Sitting on a chair in a glute-shelf ledge-sit pose')
+
 
 if __name__ == '__main__':
     unittest.main()

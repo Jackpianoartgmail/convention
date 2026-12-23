@@ -1130,8 +1130,15 @@ def _surface_any_node_origin(node_id: str):
 _SITTING_SEAT_HEIGHT_VALUES = ("low", "standard-height", "high")
 
 
+def _is_ledge_sit(state: Dict[str, Any]) -> bool:
+    """Ledge-sit, alone or combined with a glute shelf."""
+    arch = state.get("pose_archetype")
+    return arch == "sitting_ledge_sit" or (
+        arch == "sitting_glute_shelf" and "ledge-sit" in state.get("sitting_base_text", ""))
+
+
 def _sitting_seat_height_eligible(state: Dict[str, Any]) -> bool:
-    if state.get("root_posture") != "sitting" or state.get("pose_archetype") == "sitting_ledge_sit":
+    if state.get("root_posture") != "sitting" or _is_ledge_sit(state):
         return False
     if compute_visibility_flags(state)["legs_visible"] != "full":
         return False
@@ -1158,7 +1165,7 @@ def _annotate_surface_options(origin: str, node: dict) -> dict:
         elif origin == "kneeling_archetype":
             choice = "raised" if "on a raised surface" in updates.get("kneeling_base_text", "") else ""
         elif origin == "sitting_archetype":
-            choice = "raised" if updates.get("pose_archetype") == "sitting_ledge_sit" else ""
+            choice = "raised" if _is_ledge_sit(updates) else ""
         elif origin == "sitting_surface":
             choice = {"raised_surface": "raised", "low_surface": "low"}.get(updates.get("sitting_surface_type"), "")
         elif origin == "straddling_archetype":
@@ -1284,7 +1291,7 @@ def _surface_compile_state(state: dict) -> dict:
         )
         name = detail if valid_detail else state.get(_surface_object_key(origin), "")
         if origin == "sitting_surface" and not name:
-            if (root == "sitting" and state.get("pose_archetype") != "sitting_ledge_sit"
+            if (root == "sitting" and not _is_ledge_sit(state)
                     and _sitting_seat_height_eligible(state) and "sitting_seat_height" in state):
                 seat_height = state.get("sitting_seat_height", "")
                 st_type = state.get("sitting_surface_type", "")
@@ -1305,9 +1312,9 @@ def _surface_compile_state(state: dict) -> dict:
             continue
         if context not in ("behind", "raised", "low") or not name:
             continue
-        if origin == "sitting_archetype" and (root != "sitting" or state.get("pose_archetype") != "sitting_ledge_sit"):
+        if origin == "sitting_archetype" and (root != "sitting" or not _is_ledge_sit(state)):
             continue
-        if origin == "sitting_surface" and (root != "sitting" or state.get("sitting_surface_type") in ("", "floor", "figure") or state.get("pose_archetype") == "sitting_ledge_sit"):
+        if origin == "sitting_surface" and (root != "sitting" or state.get("sitting_surface_type") in ("", "floor", "figure") or _is_ledge_sit(state)):
             continue
         if origin == "kneeling_archetype" and root != "kneeling":
             continue
@@ -9420,6 +9427,17 @@ def _ledge_sit_archetype_option() -> dict:
     }
 
 
+def _ledge_sit_glute_shelf_option() -> dict:
+    """Ledge-sit with a glute shelf: same support page, legs treated as hidden."""
+    updates = dict(_ledge_sit_archetype_option()["updates"])
+    updates.pop("_silenced_leg_config")
+    updates.update(pose_archetype="sitting_glute_shelf", sitting_base_text="Sitting in a glute-shelf ledge-sit pose",
+                   sitting_recline_flow=False, sitting_rear_braced_flow=False, sitting_leg_lift_v2=False,
+                   in_high_heels=False, propped_on_toes=False, toe_support_side="")
+    return {"id": "sit_ledge_sit_glute_shelf",
+            "label": "Sitting on a raised surface in a glute-shelf ledge-sit pose", "updates": updates}
+
+
 def _lap_dance_sit_options() -> list:
     """Lap-dance pose, alone or with a glute shelf. The action is tagged separately."""
     shared = {"sitting_surface_clause": "", "sitting_surface_type": "", "sitting_side_hip_stack": False,
@@ -9442,6 +9460,7 @@ def _build_sitting_archetype_node(state: dict) -> dict:
     legs_vis = vis["legs_visible"]
     options = [
         _ledge_sit_archetype_option(),
+        _ledge_sit_glute_shelf_option(),
         *_lap_dance_sit_options(),
         {"id": "sit_straddling", "label": "Straddling a prop or figure (choose the support)",
          "updates": {"pose_archetype": "sitting_straddling", "secondary_figure_embedded_in_root": False}},
@@ -10937,6 +10956,8 @@ def _compile_sitting_pose_head_base(state: dict, heels_str: str) -> str:
         return f"Sitting in a lap-dance pose{heels_str}"
     if arch == "sitting_glute_shelf" and "lap-dance" in state.get("sitting_base_text", ""):
         return "Sitting in a glute-shelf lap-dance pose"
+    if arch == "sitting_glute_shelf" and _is_ledge_sit(state):
+        return f"Sitting{surf or ' on a raised surface'} in a glute-shelf ledge-sit pose"
     if arch == "sitting_perch_sit":
         return f"Sitting{surf} in a perch-sit pose{heels_str}"
     if arch == "sitting_glute_shelf":
@@ -17620,7 +17641,7 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
             return "straddling_archetype"
         if arch == "sitting_rear_braced" and state.get("sitting_rear_braced_flow"):
             return "sitting_rear_brace"
-        if "lap-dance" in state.get("sitting_base_text", "") and arch == "sitting_glute_shelf":
+        if arch == "sitting_glute_shelf" and (_is_ledge_sit(state) or "lap-dance" in state.get("sitting_base_text", "")):
             return _resolve_post_leg_phase3_entry(state)
         if state.get("sitting_recline_flow") and arch in _SITTING_NAMED_RECLINE_MODULES:
             return "sitting_recline"
