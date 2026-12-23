@@ -308,6 +308,15 @@ def compute_visibility_flags(state: Dict[str, Any]) -> Dict[str, Any]:
         legs_visible = "full"
         feet_visible = True
         knees_visible = True
+    elif framing == "Upper body framing":
+        legs_visible = "none"
+        feet_visible = False
+        knees_visible = False
+    elif framing in ("Upper body and thighs framing", "Upper body and partial legs framing"):
+        # Keep the leg and knee questions available.
+        legs_visible = "shins_cropped"
+        feet_visible = False
+        knees_visible = True
     elif framing == "Lower-body framing":
         # The upper body is outside the frame; the lower-body cutoff remains
         # unspecified until a separate crop/occlusion detail is selected.
@@ -806,6 +815,24 @@ def _build_hip_up_leg_visibility_node(state: Dict[str, Any]) -> Dict[str, Any]:
             ]}
 
 
+def _upper_body_updates(framing: str) -> dict:
+    """Set an upper-body framing and drop any cutoff details saved earlier."""
+    return {"primary_framing": framing, "secondary_workflow": "structured", "secondary_crop": "none",
+            _secondary_key(0, "region"): "none", _secondary_key(0, "more"): False,
+            "composition_crop_clause": "", "composition_occlusion_clause": ""}
+
+
+def _build_upper_body_extent_node(state: Dict[str, Any]) -> Dict[str, Any]:
+    return {"id": "upper_body_extent", "title": "Upper body framing — How much of the legs?",
+            "prompt": "For legs hidden by the pose or a surface, not cut off by the camera.",
+            "options": [{"id": ident, "label": label, "updates": _upper_body_updates(framing)}
+                        for ident, label, framing in (
+                            ("upper_body_only", "Upper body only — no legs", "Upper body framing"),
+                            ("upper_body_thighs", "Upper body and thighs framing", "Upper body and thighs framing"),
+                            ("upper_body_partial_legs", "Upper body and partial legs framing",
+                             "Upper body and partial legs framing"))]}
+
+
 def _build_framing_node(state: Dict[str, Any]) -> Dict[str, Any]:
     root = state.get("root_posture", "standing")
     posture_group = state.get("posture_group", "upright")
@@ -945,6 +972,8 @@ def _build_framing_node(state: Dict[str, Any]) -> Dict[str, Any]:
     full_index = next((i for i, opt in enumerate(options) if opt["id"] == "full_body"), -1)
     options.insert(full_index + 1, {"id": "lower_body", "label": "Lower-body framing (Upper body outside the frame)",
                                     "updates": {"primary_framing": "Lower-body framing"}})
+    options.append({"id": "upper_body", "label": "Upper body framing (Legs hidden by pose or surface)",
+                    "updates": _upper_body_updates("Upper body framing")})
     # Available before a pose is chosen: irregular crops also occur outside sitting.
     options.append({"id": "mixed_crop", "label": "Mixed crop (Uneven or non-linear cutoff)",
                     "updates": {"primary_framing": "Mixed crop"}})
@@ -16636,6 +16665,7 @@ NODE_BUILDERS = {
     # Phase 1: Upstream Gatekeepers
     "primary_framing": _build_framing_node,
     "hip_up_leg_visibility": _build_hip_up_leg_visibility_node,
+    "upper_body_extent": _build_upper_body_extent_node,
     "secondary_crop": _build_secondary_crop_and_occlusion_node,
     "camera_azimuth_bracket": _build_camera_azimuth_bracket_node,
     "camera_azimuth_detail": _build_camera_azimuth_detail_node,
@@ -17243,9 +17273,14 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
     # PHASE 1: UPSTREAM GATEKEEPERS
     # ------------------------------------------------------------------------
     if current_node_id == "primary_framing":
+        if state.get("primary_framing") == "Upper body framing":
+            return "upper_body_extent"
         return "hip_up_leg_visibility" if state.get("primary_framing") == "Hip-up framing" and state.get("hip_up_ask_legs") else "secondary_crop"
     if current_node_id == "hip_up_leg_visibility":
         return "secondary_crop"
+    # The upper-body framings never list cutoffs, so they go straight to the angle.
+    if current_node_id == "upper_body_extent":
+        return "camera_azimuth_bracket"
 
     secondary_next = _secondary_next(current_node_id, state)
     if secondary_next:
