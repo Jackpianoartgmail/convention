@@ -1196,8 +1196,14 @@ def _build_support_surface_node(origin: str, state: dict) -> dict:
         for name, (label, _) in _SUPPORT_SURFACES.items()
     )
     target = {"behind": "the support behind the body", "low": "the low surface"}.get(context, "the raised surface")
-    return {"id": "support_surface__" + origin, "title": "Choose the support surface",
+    node = {"id": "support_surface__" + origin, "title": "Choose the support surface",
             "prompt": f"What is {target}? Choose unspecified if it cannot be identified.", "options": options}
+    if origin == "sitting_archetype" and state.get("pose_archetype") == "sitting_ledge_sit":
+        # The ledge or body hides the legs, so only the crotch may need tagging.
+        node["modifiers"] = [
+            {"id": "crotch_open", "label": "Open crotch", "description": "Optional. Tick, then choose the surface."},
+            {"id": "crotch_closed", "label": "Closed crotch", "description": "Optional. Tick, then choose the surface."}]
+    return node
 
 
 def _build_support_surface_detail_node(origin: str, state: dict) -> dict:
@@ -10922,7 +10928,9 @@ def _compile_sitting_pose_head_base(state: dict, heels_str: str) -> str:
             return f"{head}{surf} in {art} {full_mod} pose{heels_str}{sep}{tail}"
         return f"Sitting{surf} in {art} {full_mod} pose{heels_str}"
     if arch == "sitting_ledge_sit":
-        return f"Sitting{surf or ' on a raised surface'} in a ledge-sit pose{heels_str}"
+        crotch = (", with an open crotch" if state.get("crotch_open")
+                  else ", with a closed crotch" if state.get("crotch_closed") else "")
+        return f"Sitting{surf or ' on a raised surface'} in a ledge-sit pose{heels_str}{crotch}"
     if arch == "sitting_perch_sit":
         return f"Sitting{surf} in a perch-sit pose{heels_str}"
     if arch == "sitting_glute_shelf":
