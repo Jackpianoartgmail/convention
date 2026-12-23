@@ -25,10 +25,15 @@ class LapDanceSitTests(unittest.TestCase):
                     self.assertEqual(found['display_label'], plate)
                     workspace.apply_option('pose', 'sitting_archetype', option, ['a.png'])
                     record = workspace.data['a.png']
-                    self.assertNotIn(record['pose_node_id'], ('sitting_surface', 'sitting_archetype'))
+                    self.assertEqual(record['pose_node_id'], 'sitting_surface')
                     compiled = app.trees.compile_all_fields(record['state'])
                     self.assertEqual(compiled['POSE DESCRIPTION'], caption)
                     self.assertFalse(compiled.get('ACTION'))
+                    workspace.apply_option('pose', 'sitting_surface', 'crotch', ['a.png'])
+                    record = workspace.data['a.png']
+                    self.assertNotEqual(record['pose_node_id'], 'sitting_seat_height')
+                    self.assertEqual(app.trees.compile_all_fields(record['state'])['POSE DESCRIPTION'],
+                                     caption.replace('Sitting ', 'Sitting on a crotch '))
 
 
 if __name__ == '__main__':

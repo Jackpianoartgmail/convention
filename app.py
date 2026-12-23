@@ -2311,6 +2311,15 @@ def _pretty_token(val: str) -> str:
     return str(val).replace("_", "-").title()
 
 
+def _elevation_word(elevation: str) -> str:
+    """Read the tilt from the caption clause; elevation_group can be out of date."""
+    for marker, word in (("level angle", "Level"), ("from above", "Top-down"), ("directly above", "Top-down"),
+                         ("elevated angle", "Elevated"), ("low angle", "Low"), ("undershot", "Low")):
+        if marker in str(elevation):
+            return word
+    return ""
+
+
 def _extract_context_features(node_id: str, st: dict) -> dict:
     arch = ""
     for k in ARCHETYPE_KEYS:
@@ -2338,7 +2347,7 @@ def _extract_context_features(node_id: str, st: dict) -> dict:
         "surface": _pretty_token(st.get("sitting_surface", "")),
         "leg_mode": leg_mode,
         "bracket": _pretty_token(st.get("camera_bracket", "")),
-        "elevation": _pretty_token(st.get("elevation_group", "")),
+        "elevation": _elevation_word(st.get("camera_elevation", "")),
         "framing": _pretty_token(st.get("framing", "")),
         "vis": "/".join(vis_parts),
         "arm_cfg": _pretty_token(st.get("arm_configuration") or st.get("arm_hold_target") or ""),
@@ -2423,10 +2432,13 @@ def _compute_node_filter_groups(node_id: str, tab: str, items_at_node: list[tupl
     for gid, entries in raw_groups.items():
         sample_feats = entries[0][2]
         sample_first_lbl = entries[0][3]
-        parts = [sample_feats[k] for k in varying_keys if sample_feats.get(k)]
+        # Images are grouped by the plates they are offered, so one group can mix
+        # poses and angles. Only name what every image in it has in common.
+        shared = {k for k, v in sample_feats.items() if all(e[2].get(k) == v for e in entries)}
+        parts = [sample_feats[k] for k in varying_keys if k in shared and sample_feats.get(k)]
         if not parts:
             # Fallback to archetype or first option label
-            if sample_feats.get("archetype"):
+            if "archetype" in shared and sample_feats.get("archetype"):
                 parts.append(sample_feats["archetype"])
             elif sample_first_lbl:
                 parts.append(sample_first_lbl[:28] + ("…" if len(sample_first_lbl) > 28 else ""))

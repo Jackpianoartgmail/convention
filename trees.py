@@ -1023,7 +1023,7 @@ _SUPPORT_SURFACES = {
     "step": ("Step / stair", "step"), "kerb": ("Kerb", "kerb"),
     "low_wall": ("Low wall", "low wall"), "railing": ("Railing", "railing"),
     "block": ("Block", "block"), "platform": ("Platform / plinth", "platform"),
-    "armrest": ("Armrest", "armrest"), "rock": ("Rock / boulder", "rock"),
+    "armrest": ("Armrest", "armrest"), "crotch": ("Crotch", "crotch"), "rock": ("Rock / boulder", "rock"),
     "car_hood": ("Car bonnet / hood", "car bonnet"),
     "other": ("Other raised surface (unspecified object)", "raised surface"),
 }
@@ -1194,6 +1194,7 @@ def _build_support_surface_node(origin: str, state: dict) -> dict:
         {"id": name, "label": label, "surface_context": signature,
          "updates": {key: name, group_key: name if name in _SUPPORT_SURFACE_SUBTYPES else "", detail_key: ""}}
         for name, (label, _) in _SUPPORT_SURFACES.items()
+        if name != "crotch" or origin == "sitting_archetype"
     )
     target = {"behind": "the support behind the body", "low": "the low surface"}.get(context, "the raised surface")
     return {"id": "support_surface__" + origin, "title": "Choose the support surface",
@@ -9422,7 +9423,7 @@ def _ledge_sit_archetype_option() -> dict:
 
 def _lap_dance_sit_options() -> list:
     """Lap-dance sit, alone or with a glute shelf. The action is tagged separately."""
-    shared = {"sitting_surface_clause": "", "sitting_surface_type": "", "sitting_side_hip_stack": False,
+    shared = {"sitting_surface_clause": "", "sitting_surface_type": "floor", "sitting_side_hip_stack": False,
               "sitting_semi_reclined": False, "sitting_recline_flow": False, "sitting_rear_braced_flow": False,
               "sitting_leg_lift_v2": False, "crossed_legs_modifier": ""}
     return [
@@ -10066,6 +10067,11 @@ def _build_sitting_surface_node(state: dict) -> dict:
 
     for name, (label, _) in _SUPPORT_SURFACES.items():
         if name == "other":
+            continue
+        if name == "crotch":
+            # A person, not furniture: no seat-height question.
+            options.append({"id": name, "label": label, "updates": _base_reset(
+                sitting_surface_clause=" on a crotch", sitting_surface_type="figure")})
             continue
         surf_type = name if name in ("chair", "stool", "block") else "raised_surface"
         options.append({
@@ -10942,9 +10948,9 @@ def _compile_sitting_pose_head_base(state: dict, heels_str: str) -> str:
     if arch == "sitting_ledge_sit":
         return f"Sitting{surf or ' on a raised surface'} in a ledge-sit pose{heels_str}"
     if arch == "sitting_lap_dance":
-        return f"Sitting in a lap-dance sit pose{heels_str}"
+        return f"Sitting{surf} in a lap-dance sit pose{heels_str}"
     if arch == "sitting_glute_shelf" and "lap-dance" in state.get("sitting_base_text", ""):
-        return "Sitting in a glute-shelf lap-dance sit pose"
+        return f"Sitting{surf} in a glute-shelf lap-dance sit pose"
     if arch == "sitting_perch_sit":
         return f"Sitting{surf} in a perch-sit pose{heels_str}"
     if arch == "sitting_glute_shelf":
@@ -17628,13 +17634,12 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
             return "straddling_archetype"
         if arch == "sitting_rear_braced" and state.get("sitting_rear_braced_flow"):
             return "sitting_rear_brace"
-        if "lap-dance" in state.get("sitting_base_text", "") and arch == "sitting_glute_shelf":
-            return _resolve_post_leg_phase3_entry(state)
         if state.get("sitting_recline_flow") and arch in _SITTING_NAMED_RECLINE_MODULES:
             return "sitting_recline"
         if arch in (
             "sitting_standard",
             "sitting_perch_sit",
+            "sitting_lap_dance",
             "sitting_crossed",
             "sitting_glute_shelf",
             "sitting_thigh_lift",
