@@ -12298,7 +12298,8 @@ function buildChoiceControls({nodeDef, nodeId, tab, editMode, updateFootLiftButt
     const editingHere = !!editMode && [...Object.keys(combos), ...Object.values(combos)].includes(editMode.optionId);
     // The first Ledge-sit only opens its page; nothing is tagged until a plate there is used.
     const head = document.createElement("button");
-    head.type = "button"; head.className = "bucket ledge-sit-group-open";
+    head.type = "button"; head.className = "bucket bucket-target ledge-sit-group-open";
+    head.dataset.opensPage = "true";
     const first = members.find(o => o.id === "sit_ledge_sit");
     if (first.pose_class) head.dataset.poseClass = first.pose_class;
     if (first.color_slot !== undefined) { head.dataset.colorSlot = String(first.color_slot); head.dataset.colorFamily = first.color_family; }
@@ -12332,9 +12333,11 @@ function buildChoiceControls({nodeDef, nodeId, tab, editMode, updateFootLiftButt
     }
     // Drop-only: deliberately not a .bucket-target, so it has no choice of its own.
     const shelf = document.createElement("div");
-    shelf.className = "bucket ledge-sit-glute-drop";
+    shelf.className = "bucket bucket-target ledge-sit-glute-drop";
+    // Photos dropped here are on the Ledge-sit page, so they mean glute-shelf ledge-sit.
+    shelf.dataset.optId = combos.sit_ledge_sit;
     shelf.textContent = "Glute shelf";
-    shelf.title = "Drag Ledge-sit or Lap-dance pose here to add a glute shelf";
+    shelf.title = "Drag photos here for a glute-shelf ledge-sit, or drag the Lap-dance pose plate here";
     if (editingHere && Object.values(combos).includes(editMode.optionId)) shelf.classList.add("current-choice");
     shelf.addEventListener("dragover", event => {
       if (!event.dataTransfer.types.includes("application/x-glute-shelf-pair")) return;
@@ -13435,6 +13438,7 @@ window.addEventListener("mouseup", (e) => {
       routeSelectedGroup(true); return;
     }
     const targetBucket = document.elementFromPoint(e.clientX, e.clientY)?.closest(".bucket-target");
+    if (targetBucket?.dataset.opensPage) { targetBucket.click(); return; }
     if (validBucketTarget(targetBucket) && (targetBucket.dataset.optId || targetBucket.dataset.remove === "true")) {
       if (state.tab === 'camera' && targetBucket.dataset.cameraShot) { setCameraShot([...state.selected],targetBucket.dataset.cameraShot); return; }
       if (targetBucket.dataset.suggestedId && ['beauty','race','pose-actions'].includes(state.tab)) { targetBucket.click(); return; }
