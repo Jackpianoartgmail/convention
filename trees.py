@@ -1078,11 +1078,13 @@ _SURFACE_ORIGINS = {"arm_configuration", "standing_propped_surface", "kneeling_a
                     "sitting_archetype", "sitting_ledge_menu", "sitting_surface", "straddling_archetype",
                     "kneeling_prop_menu"}
 _SUPPORT_SURFACES = {
+    "cushioned_surface": ("Cushioned surface", "cushioned surface"),
     "bed": ("Bed", "bed"), "sofa": ("Sofa / couch", "sofa"),
     "chair": ("Chair", "chair"), "reversed_chair": ("Reversed chair", "reversed chair"),
     "bench": ("Bench", "bench"),
     "stool": ("Stool", "stool"), "table": ("Table", "table"),
     "desk": ("Desk", "desk"), "counter": ("Countertop", "countertop"),
+    "sink": ("Sink", "sink"),
     "window_ledge": ("Window ledge", "window ledge"), "ledge": ("Ledge", "ledge"),
     "step": ("Step / stair", "step"), "kerb": ("Kerb", "kerb"),
     "low_wall": ("Low wall", "low wall"), "railing": ("Railing", "railing"),

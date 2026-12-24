@@ -87,7 +87,7 @@ def _surface_family(oid):
         return 'low-surface'
     if oid in ('raised', 'other', 'surf_raised', 'straddle_raised_surface'):
         return 'raised-surface'
-    if oid in ('bed', 'sofa', 'chair', 'reversed_chair', 'bench', 'stool', 'armrest', 'surf_chair', 'surf_stool', 'straddle_chair', 'straddle_stool',
+    if oid in ('bed', 'sofa', 'chair', 'reversed_chair', 'cushioned_surface', 'bench', 'stool', 'armrest', 'surf_chair', 'surf_stool', 'straddle_chair', 'straddle_stool',
                'armchair', 'lounge_chair', 'reclining_chair', 'sectional_sofa', 'chaise_lounge', 'loveseat', 'booth_seat', 'padded_bench', 'vanity_stool'):
         return 'seat'
     if oid in ('modular_sofa', 'platform_sofa', 'daybed', 'ottoman', 'futon', 'footstool'):
@@ -96,7 +96,7 @@ def _surface_family(oid):
         return 'structure'
     if oid in ('table', 'desk', 'counter', 'dining_chair', 'office_chair', 'folding_chair', 'wooden_bench', 'weight_bench', 'bar_stool', 'wooden_stool', 'step_stool'):
         return 'table'
-    if oid in ('window_ledge', 'ledge', 'step', 'kerb', 'low_wall', 'railing', 'pool_edge', 'bathtub_rim', 'hot_tub_rim', 'infinity_pool_edge', 'platform', 'block', 'surf_block', 'straddle_block'):
+    if oid in ('window_ledge', 'ledge', 'step', 'kerb', 'low_wall', 'railing', 'pool_edge', 'sink', 'bathtub_rim', 'hot_tub_rim', 'infinity_pool_edge', 'platform', 'block', 'surf_block', 'straddle_block'):
         return 'built-ledge'
     if oid in ('rock', 'car_hood', 'park_bench', 'stone_bench', 'picnic_bench', 'patio_chair', 'sun_lounger'):
         return 'outdoors'
