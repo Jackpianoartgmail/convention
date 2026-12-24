@@ -87,7 +87,7 @@ class LapDanceSitTests(unittest.TestCase):
             self.assertTrue(app.trees._is_leg_config_omitted(record['state']))
             self.assertNotIn(record['pose_node_id'], ('sitting_surface', 'sitting_seat_height'))
             compiled = app.trees.compile_all_fields(record['state'])
-            self.assertEqual(compiled['POSE DESCRIPTION'], 'Sitting on a chair in a glute-shelf ledge-hover pose')
+            self.assertEqual(compiled['POSE DESCRIPTION'], 'Sitting on a chair in a glute-shelf ass-hover pose')
             self.assertFalse(compiled.get('LEG CONFIGURATION'))
 
     def test_ledge_sit_with_glute_shelf_keeps_the_ledge_support_page(self):
@@ -134,7 +134,7 @@ class LapDanceSitTests(unittest.TestCase):
             second.pop('__silent_default__', None)
             self.assertEqual(second, {'sit_ledge_sit': 'Ass sit',
                                       'sit_ledge_sit_glute_shelf': 'Ass sit + glute shelf',
-                                      'sit_ledge_sit_hover': 'Ledge-hover + glute shelf',
+                                      'sit_ledge_sit_hover': 'Ass hover + glute shelf',
                                       'sit_ledge_sit_overhang': 'Ass sit overhang',
                                       'sit_lap_dance': 'Lap-dance pose',
                                       'sit_lap_dance_glute_shelf': 'Lap-dance pose + glute shelf'})

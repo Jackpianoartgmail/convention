@@ -9716,9 +9716,9 @@ def _ledge_hover_glute_shelf_option() -> dict:
     """The glute-shelf ass-sit with the hips lifted slightly off the surface on the hands."""
     updates = dict(_ledge_sit_glute_shelf_option()["updates"])
     updates.update(pose_archetype="sitting_ledge_hover",
-                   sitting_base_text="Sitting in a glute-shelf ledge-hover pose")
+                   sitting_base_text="Sitting in a glute-shelf ass-hover pose")
     return {"id": "sit_ledge_sit_hover",
-            "label": "Sitting on a raised surface in a glute-shelf ledge-hover pose (hips lifted slightly off the surface on the hands)",
+            "label": "Sitting on a raised surface in a glute-shelf ass-hover pose (hips lifted slightly off the surface on the hands)",
             "updates": updates}
 
 
@@ -11301,7 +11301,7 @@ def _compile_sitting_pose_head_base(state: dict, heels_str: str) -> str:
         module = f"a {tier}-overhang" if tier else "an overhang"
         return f"Sitting{surf or ' on a raised surface'} in {module} ass-sit pose"
     if arch == "sitting_ledge_hover":
-        return f"Sitting{surf or ' on a raised surface'} in a glute-shelf ledge-hover pose"
+        return f"Sitting{surf or ' on a raised surface'} in a glute-shelf ass-hover pose"
     if arch == "sitting_perch_sit":
         return f"Sitting{surf} in a perch-sit pose{heels_str}"
     if arch == "sitting_glute_shelf":
