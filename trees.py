@@ -8581,7 +8581,7 @@ def _build_crouching_overhang_node(state: dict) -> dict:
     return {"id": "crouching_overhang_archetype", "title": "Crouching — Hover-Overhang",
             "prompt": "Partial or full overhang?",
             "options": [{"id": f"crouch_overhang_{tier}",
-                         "label": f"Crouching over a raised surface in a {tier} hover-overhang pose",
+                         "label": tier.capitalize(),
                          "updates": {"sitting_overhang_tier": tier}} for tier in ("partial", "full")]}
 
 
