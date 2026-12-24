@@ -1088,7 +1088,9 @@ _SUPPORT_SURFACES = {
     "window_ledge": ("Window ledge", "window ledge"), "ledge": ("Ledge", "ledge"),
     "step": ("Step / stair", "step"), "kerb": ("Kerb", "kerb"),
     "low_wall": ("Low wall", "low wall"), "railing": ("Railing", "railing"),
-    "pool_edge": ("Pool edge / rim", "pool edge"),
+    "pool_edge": ("Pool edge", "pool edge"),
+    "infinity_pool_edge": ("Infinity pool edge", "infinity pool edge"),
+    "bathtub_rim": ("Bathtub rim", "bathtub rim"), "hot_tub_rim": ("Hot tub rim", "hot tub rim"),
     "block": ("Block", "block"), "platform": ("Platform / plinth", "platform"),
     "armrest": ("Armrest", "armrest"), "rock": ("Rock / boulder", "rock"),
     "car_hood": ("Car bonnet / hood", "car bonnet"),
@@ -1169,6 +1171,34 @@ _SUPPORT_SURFACE_DETAIL_WORDS = {
 }
 
 
+# First page of the surface choice: a few groups, so nothing needs scrolling.
+_SURFACE_CATEGORIES = {
+    "surfcat_soft": ("Beds, sofas & cushions", ("cushioned_surface", "bed", "sofa")),
+    "surfcat_seats": ("Chairs & benches", ("chair", "reversed_chair", "bench", "stool", "armrest")),
+    "surfcat_tables": ("Tables & counters", ("table", "desk", "counter")),
+    "surfcat_ledges": ("Ledges, walls & steps",
+                       ("window_ledge", "ledge", "step", "kerb", "low_wall", "railing", "block", "platform")),
+    "surfcat_water": ("Pool, bath & sink",
+                      ("pool_edge", "infinity_pool_edge", "bathtub_rim", "hot_tub_rim", "sink")),
+    "surfcat_outdoors": ("Rock & car", ("rock", "car_hood")),
+}
+
+
+def _surface_category_key(origin: str) -> str:
+    return "_surface_category_" + origin
+
+
+def _surface_group_node_origin(node_id: str):
+    prefix = "support_surface_group__"
+    origin = node_id[len(prefix):] if node_id.startswith(prefix) else ""
+    return origin if origin in _SURFACE_ORIGINS else None
+
+
+def _surface_subtype_group(name: str) -> str:
+    """Objects that open a further page of types (the rims are listed directly)."""
+    return name if name in _SUPPORT_SURFACE_SUBTYPES and name != "pool_edge" else ""
+
+
 def _surface_context_key(origin: str) -> str:
     return "_surface_context_" + origin
 
@@ -1198,7 +1228,8 @@ def _surface_detail_node_origin(node_id: str):
 
 
 def _surface_any_node_origin(node_id: str):
-    return _surface_node_origin(node_id) or _surface_detail_node_origin(node_id)
+    return (_surface_node_origin(node_id) or _surface_group_node_origin(node_id)
+            or _surface_detail_node_origin(node_id))
 
 
 _SITTING_SEAT_HEIGHT_VALUES = ("low", "standard-height", "high")
@@ -1261,24 +1292,52 @@ def _build_support_surface_node(origin: str, state: dict) -> dict:
     signature = [context, state.get("_surface_source_arm_configuration", "") if origin == "arm_configuration" else ""]
     custom = ""
     options = [{"id": "__silent_default__", "label": "Unknown — keep the existing wording",
-                "surface_context": signature, "updates": {key: "", group_key: "", detail_key: ""}},
+                "surface_context": signature,
+                "updates": {key: "", group_key: "", detail_key: "", _surface_category_key(origin): ""}},
                {"id": "custom_surface", "label": "Unspecified — enter the object",
-                "surface_context": signature, "updates": {key: custom, group_key: "", detail_key: ""}}]
+                "surface_context": signature,
+                "updates": {key: custom, group_key: "", detail_key: "", _surface_category_key(origin): ""}}]
     if context == "behind":
         options.extend([
             {"id": "ground", "label": "Ground / floor", "surface_context": signature,
-             "updates": {key: "ground", group_key: "", detail_key: ""}},
+             "updates": {key: "ground", group_key: "", detail_key: "", _surface_category_key(origin): ""}},
             {"id": "raised", "label": "Raised surface (object unspecified)", "surface_context": signature,
-             "updates": {key: "raised", group_key: "", detail_key: ""}},
+             "updates": {key: "raised", group_key: "", detail_key: "", _surface_category_key(origin): ""}},
         ])
     options.extend(
-        {"id": name, "label": label, "surface_context": signature,
-         "updates": {key: name, group_key: name if name in _SUPPORT_SURFACE_SUBTYPES else "", detail_key: ""}}
+        {"id": cat, "label": label, "surface_context": signature,
+         "updates": {key: "", group_key: "", detail_key: "", _surface_category_key(origin): cat}}
+        for cat, (label, _) in _SURFACE_CATEGORIES.items()
+    )
+    options.extend(
+        {"id": name, "label": label, "surface_context": signature, "legacy_surface": True,
+         "updates": {key: name, group_key: _surface_subtype_group(name), detail_key: "",
+                     _surface_category_key(origin): ""}}
         for name, (label, _) in _SUPPORT_SURFACES.items()
     )
     target = {"behind": "the support behind the body", "low": "the low surface"}.get(context, "the raised surface")
     return {"id": "support_surface__" + origin, "title": "Choose the support surface",
             "prompt": f"What is {target}? Choose unspecified if it cannot be identified.", "options": options}
+
+
+def _build_support_surface_group_node(origin: str, state: dict) -> dict:
+    context = state.get(_surface_context_key(origin), "")
+    category = state.get(_surface_category_key(origin), "")
+    if category not in _SURFACE_CATEGORIES:
+        raise ValueError(f"Unknown support surface category: {category!r}")
+    label, names = _SURFACE_CATEGORIES[category]
+    signature = [context, state.get("_surface_source_arm_configuration", "") if origin == "arm_configuration" else "",
+                 category]
+    options = []
+    for name in names:
+        updates = {_surface_object_key(origin): name, _surface_group_key(origin): _surface_subtype_group(name),
+                   _surface_detail_key(origin): ""}
+        if origin == "sitting_surface":
+            updates["sitting_surface_type"] = ("chair" if name == "reversed_chair" else
+                                               name if name in ("chair", "stool", "block") else "raised_surface")
+        options.append({"id": name, "label": _SUPPORT_SURFACES[name][0], "surface_context": signature,
+                        "updates": updates})
+    return {"id": "support_surface_group__" + origin, "title": label, "prompt": "Which one?", "options": options}
 
 
 def _build_support_surface_detail_node(origin: str, state: dict) -> dict:
@@ -1304,6 +1363,15 @@ def _build_support_surface_detail_node(origin: str, state: dict) -> dict:
 
 
 def _surface_route(node_id: str, state: dict):
+    origin = "sitting_surface" if node_id == "sitting_surface" and state.get("_direct_sitting_surface") else (
+        _surface_node_origin(node_id))
+    if (origin and state.get(_surface_context_key(origin)) in ("raised", "behind", "low")
+            and state.get(_surface_category_key(origin)) in _SURFACE_CATEGORIES):
+        return "support_surface_group__" + origin
+    origin = _surface_group_node_origin(node_id)
+    if origin:
+        return ("support_surface_detail__" + origin
+                if state.get(_surface_group_key(origin)) in _SUPPORT_SURFACE_SUBTYPES else None)
     if node_id == "sitting_surface" and state.get("_direct_sitting_surface"):
         if (state.get(_surface_context_key("sitting_surface")) in ("raised", "low")
                 and state.get(_surface_group_key("sitting_surface")) in _SUPPORT_SURFACE_SUBTYPES):
@@ -10278,6 +10346,7 @@ def _build_sitting_surface_node(state: dict) -> dict:
             obj_key: "",
             grp_key: "",
             det_key: "",
+            _surface_category_key("sitting_surface"): "",
             **extra,
         }
 
@@ -10309,6 +10378,12 @@ def _build_sitting_surface_node(state: dict) -> dict:
         },
     ]
 
+    for cat, (label, _) in _SURFACE_CATEGORIES.items():
+        options.append({"id": cat, "label": label, "updates": _base_reset(
+            sitting_surface_clause=" on a raised surface", sitting_surface_type="raised_surface",
+            _seat_height_active=True,
+            **{ctx_key: "raised", _surface_category_key("sitting_surface"): cat})})
+
     for name, (label, _) in _SUPPORT_SURFACES.items():
         if name == "other":
             continue
@@ -10317,6 +10392,7 @@ def _build_sitting_surface_node(state: dict) -> dict:
         options.append({
             "id": name,
             "label": label,
+            "legacy_sitting_surface": True,
             "updates": _base_reset(
                 sitting_surface_clause=" on a raised surface",
                 sitting_surface_type=surf_type,
@@ -10324,7 +10400,7 @@ def _build_sitting_surface_node(state: dict) -> dict:
                 **{
                     ctx_key: "raised",
                     obj_key: name,
-                    grp_key: name if name in _SUPPORT_SURFACE_SUBTYPES else "",
+                    grp_key: _surface_subtype_group(name),
                 },
             ),
         })
@@ -17448,6 +17524,9 @@ def get_node(node_id: Optional[str], state: dict) -> dict:
     origin = _surface_node_origin(node_id)
     if origin:
         return _build_support_surface_node(origin, state)
+    group_origin = _surface_group_node_origin(node_id)
+    if group_origin:
+        return _build_support_surface_group_node(group_origin, state)
     detail_origin = _surface_detail_node_origin(node_id)
     if detail_origin:
         return _build_support_surface_detail_node(detail_origin, state)

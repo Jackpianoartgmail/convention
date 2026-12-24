@@ -2128,7 +2128,8 @@ def _build_tab_node_raw(tab: str, node_id: str, state: dict) -> dict:
     if node_id == "arm_limb_holding":
         node["ui_buckets"] = [b for b in buckets if b.get("id") not in _GRAB_PLATE_IDS]
     if trees._surface_node_origin(node_id):
-        node["ui_buckets"] = [b for b in node.get("ui_buckets", buckets) if b.get("id") != "other"]
+        hidden = {o["id"] for o in node.get("options", []) if o.get("legacy_surface")} | {"other"}
+        node["ui_buckets"] = [b for b in node.get("ui_buckets", buckets) if b.get("id") not in hidden]
     if tab == "pose" and node_id in ("sitting_archetype", "sitting_surface", "sitting_leg_details", "sitting_crossed_module", "sitting_foot_stance", "torso_pitch", "torso_lateral_and_arch", "torso_support_object", "torso_support_arm_target", "kneeling_dog_menu"):
         legacy_ids = {
             o["id"] for o in node.get("options", [])
@@ -2700,7 +2701,7 @@ def _inline_branch(tab: str, node_id: str) -> tuple[str, str]:
         return "Pose — Modules", "posture pose archetype dance locomotion knees visible"
     if origin.startswith("arm_"):
         return "Pose — Arms and hands", "arms hands elbows chest holding support braced resting figure model"
-    if origin.startswith(("support_surface__", "support_surface_detail__")) or origin in ("sitting_surface", "sitting_seat_height"):
+    if origin.startswith(("support_surface__", "support_surface_group__", "support_surface_detail__")) or origin in ("sitting_surface", "sitting_seat_height"):
         return "Pose — Support surface", "surface seat chair bench sofa couch stool transit terminal armchair low standard-height high height"
     if origin in ("sitting_crossed_module", "sitting_crossed_recline", "sitting_recline"):
         return "Pose — Modules", "posture pose module crossed standard low-sit low sit tilted hip edge sit non-reclined upright semi-reclined fully reclined leg-hook under-thigh under thigh underside exposed raised thigh"
@@ -5038,6 +5039,15 @@ class Workspace:
                 origin = pending.removeprefix("leg_side__")
                 key = _leg_pair_key(origin)
                 expect_dict = True
+            elif tab == "pose" and trees._surface_group_node_origin(pending):
+                surf_origin = trees._surface_group_node_origin(pending)
+                origin = (
+                    "sitting_surface"
+                    if surf_origin == "sitting_surface" and rec["state"].get("_direct_sitting_surface")
+                    else "support_surface__" + surf_origin
+                )
+                key = trees._surface_category_key(surf_origin)
+                expect_dict = False
             elif tab == "pose" and trees._surface_detail_node_origin(pending):
                 surf_origin = trees._surface_detail_node_origin(pending)
                 origin = (
@@ -5045,6 +5055,8 @@ class Workspace:
                     if surf_origin == "sitting_surface" and rec["state"].get("_direct_sitting_surface")
                     else "support_surface__" + surf_origin
                 )
+                if rec["state"].get(trees._surface_category_key(surf_origin)):
+                    origin = "support_surface_group__" + surf_origin
                 key = trees._surface_group_key(surf_origin)
                 expect_dict = False
             elif pending.startswith(limb_counts.COUNT_PREFIX):
@@ -12518,6 +12530,7 @@ async function renderInlineNode(host,item,image,gen,blocked) {
   const stagedParent=inlineCatalog?.items.find(x=>x.tab===item.tab && x.node_id===stagedPending)?.previous_node_id;
   const stagedOrigin=stagedPending.startsWith('leg_side__') ? stagedPending.slice('leg_side__'.length) :
     stagedPending.startsWith('limb_count__') ? stagedPending.slice('limb_count__'.length) :
+    stagedPending.startsWith('support_surface_group__') ? (stagedParent || ('support_surface__' + stagedPending.slice('support_surface_group__'.length))) :
     stagedPending.startsWith('support_surface_detail__') ? (stagedParent || ('support_surface__' + stagedPending.slice('support_surface_detail__'.length))) : '';
   const stagedEdit=itemBlocked && ((stagedPending.startsWith('seated_leg_tier__') && item.node_id===stagedParent) ||
     (!stagedPending.startsWith('seated_leg_tier__') && (stagedOrigin===item.node_id || (stagedOrigin && item.node_id===stagedParent && item.node_id.startsWith('seated_leg_tier__'))))) &&

@@ -41,6 +41,7 @@ def _build_silent_updates(node_id: str, state: Dict[str, Any]) -> Dict[str, Any]
         u[trees._surface_object_key(node_id)] = ""
         u[trees._surface_group_key(node_id)] = ""
         u[trees._surface_detail_key(node_id)] = ""
+        u[trees._surface_category_key(node_id)] = ""
         if node_id == "arm_configuration":
             u["_surface_source_arm_configuration"] = ""
 
@@ -178,6 +179,7 @@ def _build_silent_updates(node_id: str, state: Dict[str, Any]) -> Dict[str, Any]
             u[trees._surface_object_key("sitting_surface")] = ""
             u[trees._surface_group_key("sitting_surface")] = ""
             u[trees._surface_detail_key("sitting_surface")] = ""
+            u[trees._surface_category_key("sitting_surface")] = ""
     elif node_id == "pelvis_leg_regime":
         u["pelvis_side_stack"] = trees._has_camera_side_qualifier(state)
     elif node_id == "sitting_ledge_menu":
@@ -658,7 +660,7 @@ def get_node_extended(node_id: Optional[str], state: dict) -> dict:
 
     # Inject universal Silent Default at index 0
     opts = node.get("options", [])
-    if node_id not in ("pose_action", "hip_up_leg_visibility", "foreshortened_extent", "camera_vertical_facing", "kneeling_sit_type", "kneeling_feet_cross", "kneeling_upright_type", "kneeling_glute_arch_type", "kneeling_upright_menu", "kneeling_dog_menu", "kneeling_prop_menu", "sitting_overhang_archetype", "sitting_knee_pop_bend", "torso_chest_pitch_degree", "torso_twist_direction", "torso_twist_degree", "sitting_thigh_lift_cross_over", "sitting_thigh_lift_cross_depth", "sitting_leg_lift_detail", "sitting_leg_lift_thigh_cross", "sitting_leg_lift_thigh_cross_depth", "full_alignment", "sitting_hip_sit_detail", "sitting_hip_sit_thigh_angle", "sitting_hip_sit_thigh_angle_degree", "sitting_hip_sit_upper_knee", "sitting_hip_sit_lower_knee", "sitting_hip_sit_shin_direction") and not trees._secondary_node_id(node_id) and (not opts or opts[0].get("id") != "__silent_default__"):
+    if node_id not in ("pose_action", "hip_up_leg_visibility", "foreshortened_extent", "camera_vertical_facing", "kneeling_sit_type", "kneeling_feet_cross", "kneeling_upright_type", "kneeling_glute_arch_type", "kneeling_upright_menu", "kneeling_dog_menu", "kneeling_prop_menu", "sitting_overhang_archetype", "sitting_knee_pop_bend", "torso_chest_pitch_degree", "torso_twist_direction", "torso_twist_degree", "sitting_thigh_lift_cross_over", "sitting_thigh_lift_cross_depth", "sitting_leg_lift_detail", "sitting_leg_lift_thigh_cross", "sitting_leg_lift_thigh_cross_depth", "full_alignment", "sitting_hip_sit_detail", "sitting_hip_sit_thigh_angle", "sitting_hip_sit_thigh_angle_degree", "sitting_hip_sit_upper_knee", "sitting_hip_sit_lower_knee", "sitting_hip_sit_shin_direction") and not trees._secondary_node_id(node_id) and not node_id.startswith("support_surface_group__") and (not opts or opts[0].get("id") != "__silent_default__"):
         silent_opt = {
             "id": "__silent_default__",
             "label": "🔇 Silent Default (Omit this step's clause from caption)",

@@ -81,6 +81,10 @@ def _color_for_family(family):
 
 
 def _surface_family(oid):
+    category = {'surfcat_soft': 'low-surface', 'surfcat_seats': 'seat', 'surfcat_tables': 'table',
+                'surfcat_ledges': 'built-ledge', 'surfcat_water': 'raised-surface', 'surfcat_outdoors': 'outdoors'}
+    if oid in category:
+        return category[oid]
     if oid in ('ground', 'floor', 'surf_floor'):
         return 'floor'
     if oid in ('low', 'surf_low'):
@@ -373,7 +377,7 @@ def visual_family(node_id, option):
         if oid.startswith('self_'):
             return 'own-body'
         return 'person' if oid == 'person' else 'other-object'
-    if node_id.startswith(('support_surface__', 'support_surface_detail__')) or node_id in ('sitting_surface', 'straddling_archetype'):
+    if node_id.startswith(('support_surface__', 'support_surface_group__', 'support_surface_detail__')) or node_id in ('sitting_surface', 'straddling_archetype'):
         return 'raised-surface' if oid == 'surf_surface' else _surface_family(oid)
     if node_id == 'sitting_seat_height':
         if oid == 'seat_low':

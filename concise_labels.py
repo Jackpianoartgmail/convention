@@ -229,6 +229,9 @@ _ELEVATION_PLATES: dict[str, str] = {
 
 _EXACT_BY_ID: dict[str, str] = {
     "sit_ledge_sit_glute_shelf": "Ledge-sit + glute shelf",
+    "surfcat_soft": "Beds, sofas & cushions", "surfcat_seats": "Chairs & benches",
+    "surfcat_tables": "Tables & counters", "surfcat_ledges": "Ledges, walls & steps",
+    "surfcat_water": "Pool, bath & sink", "surfcat_outdoors": "Rock & car",
     "sit_ledge_sit_hover": "Ledge-hover + glute shelf",
     "sit_ledge_sit_overhang": "Ledge-sit overhang",
     "sit_overhang_partial": "Partial overhang",
