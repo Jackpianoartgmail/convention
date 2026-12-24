@@ -14871,7 +14871,7 @@ def _build_sitting_leg_details_node(state: dict) -> dict:
                     "updates": {"sitting_leg_clause": clause},
                 })
             for single_leg in ["left", "right", "near"]:
-                for out_id, out_txt in [("out", "outward"), ("wide", "wide outward"), ("sharp", "sharply outward")]:
+                for out_id, out_txt in [("out", "slightly outward"), ("wide", "wide outward"), ("sharp", "sharply outward")]:
                     clause = f"The {single_leg} leg is angled {out_txt} in a straddle-sit, tightly folded along the ground."
                     options.append({
                         "id": f"stradsit_single_{single_leg}_{out_id}",
@@ -19460,6 +19460,14 @@ _OLD_ELEVATIONS = {
     for old, new in (("eye", "upper-body"), ("chest", "upper-body"), ("torso", "midsection"),
                      ("waist", "hip"), ("hip", "hip"), ("knee", "knee"), ("ground", "ground"))}
 _OLD_ELEVATIONS["Eye-level"] = _DEFAULT_ELEVATION
+
+
+def migrate_straddle_sit_wording(state: dict) -> None:
+    """The mildest one-leg straddle-sit angle is now worded "slightly outward"."""
+    clause = state.get("sitting_leg_clause")
+    if isinstance(clause, str):
+        state["sitting_leg_clause"] = clause.replace(
+            "angled outward in a straddle-sit", "angled slightly outward in a straddle-sit")
 
 
 def migrate_elevation_wording(state: dict) -> None:
