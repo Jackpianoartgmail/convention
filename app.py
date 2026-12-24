@@ -2166,7 +2166,7 @@ def _build_tab_node_raw(tab: str, node_id: str, state: dict) -> dict:
                                   and b.get("id") not in legacy]
     if node_id == "arm_limb_holding":
         node["ui_buckets"] = [b for b in buckets if b.get("id") not in _GRAB_PLATE_IDS]
-    if trees._surface_node_origin(node_id):
+    if trees._surface_node_origin(node_id) or trees._surface_detail_node_origin(node_id):
         hidden = {o["id"] for o in node.get("options", []) if o.get("legacy_surface")} | {"other"}
         node["ui_buckets"] = [b for b in node.get("ui_buckets", buckets) if b.get("id") not in hidden]
     if tab == "pose" and node_id in ("sitting_archetype", "sitting_surface", "sitting_leg_details", "sitting_crossed_module", "sitting_foot_stance", "torso_pitch", "torso_lateral_and_arch", "torso_support_object", "torso_support_arm_target", "kneeling_dog_menu"):
@@ -5159,6 +5159,8 @@ class Workspace:
                 origin = (
                     "sitting_surface"
                     if surf_origin == "sitting_surface" and rec["state"].get("_direct_sitting_surface")
+                    else surf_origin
+                    if surf_origin == "straddling_archetype" and rec["state"].get("_direct_straddle_surface")
                     else "support_surface__" + surf_origin
                 )
                 if rec["state"].get(trees._surface_category_key(surf_origin)):

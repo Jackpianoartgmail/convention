@@ -1190,6 +1190,17 @@ _SURFACE_CATEGORIES = {
 }
 
 
+# Only things that fit between the legs, one leg down each side.
+_STRADDLE_SURFACES = (
+    "chair", "reversed_chair", "bench", "stool", "armrest", "ottoman", "chaise_lounge",
+    "window_ledge", "ledge", "low_wall", "railing", "wooden_fence", "block",
+    "pool_edge", "infinity_pool_edge", "bathtub_rim", "hot_tub_rim", "rock",
+    "motorcycle", "motor_saddle", "motorcycle_saddle", "horse_saddle", "lower_figure_crotch",
+)
+# Armchairs, car seats and the like have no side to put a leg down.
+_STRADDLE_CHAIR_TYPES = ("dining_chair", "office_chair", "folding_chair", "patio_chair", "sun_lounger")
+
+
 def _surface_category_key(origin: str) -> str:
     return "_surface_category_" + origin
 
@@ -1270,6 +1281,10 @@ def _annotate_surface_options(origin: str, node: dict) -> dict:
         updates = option.get("updates", {})
         if origin == "sitting_surface" and updates.get("_direct_sitting_surface"):
             continue
+        if origin == "straddling_archetype":
+            if updates.get("_direct_straddle_surface"):
+                continue
+            updates["_direct_straddle_surface"] = False
         choice = ""
         if origin == "arm_configuration":
             clause = updates.get("structural_arm_rule_a", updates.get("arm_pose_clause", ""))
@@ -1324,6 +1339,11 @@ def _build_support_surface_node(origin: str, state: dict) -> dict:
                      _surface_category_key(origin): ""}}
         for name, (label, _) in _SUPPORT_SURFACES.items()
     )
+    if origin == "straddling_archetype":
+        # The straddle-able objects are on the straddling page itself; the rest
+        # stay addressable for saved answers but are not shown.
+        for option in options[2:]:
+            option["legacy_surface"] = True
     target = {"behind": "the support behind the body", "low": "the low surface"}.get(context, "the raised surface")
     return {"id": "support_surface__" + origin, "title": "Choose the support surface",
             "prompt": f"What is {target}? Choose unspecified if it cannot be identified.", "options": options}
@@ -1368,6 +1388,10 @@ def _build_support_surface_detail_node(origin: str, state: dict) -> dict:
         {"id": sub_id, "label": sub_label, "surface_context": signature, "updates": {detail_key: sub_id}}
         for sub_id, (sub_label, _) in subtypes.items()
     )
+    if origin == "straddling_archetype" and group == "chair":
+        for option in options[2:]:
+            if option["id"] not in _STRADDLE_CHAIR_TYPES:
+                option["legacy_surface"] = True
     return {"id": "support_surface_detail__" + origin, "title": title, "prompt": prompt, "options": options}
 
 
@@ -1385,6 +1409,11 @@ def _surface_route(node_id: str, state: dict):
         if (state.get(_surface_context_key("sitting_surface")) in ("raised", "low")
                 and state.get(_surface_group_key("sitting_surface")) in _SUPPORT_SURFACE_SUBTYPES):
             return "support_surface_detail__sitting_surface"
+        return None
+    if node_id == "straddling_archetype" and state.get("_direct_straddle_surface"):
+        if (state.get(_surface_context_key(node_id)) == "raised"
+                and state.get(_surface_group_key(node_id)) in _SUPPORT_SURFACE_SUBTYPES):
+            return "support_surface_detail__" + node_id
         return None
     if node_id in _SURFACE_ORIGINS and state.get(_surface_context_key(node_id)) in ("raised", "behind", "low"):
         return "support_surface__" + node_id
@@ -15674,35 +15703,33 @@ def _build_sitting_leg_details_node(state: dict) -> dict:
 # 7. STRADDLING NODES
 # ----------------------------------------------------------------------------
 
+def _straddle_surface_option(name: str) -> dict:
+    origin = "straddling_archetype"
+    if name == "lower_figure_crotch":
+        word = "lower figure's crotch"
+    else:
+        word = _SUPPORT_SURFACES[name][1] if name in _SUPPORT_SURFACES else _SUPPORT_SURFACE_DETAIL_WORDS[name]
+    article = "an" if word[0] in "aeiou" else "a"
+    return {
+        "id": "straddle_" + name,
+        "label": f"Straddling {article} {word}",
+        "updates": {
+            "pose_archetype": "straddling",
+            "straddling_base_text": "Straddling a raised surface",
+            "secondary_figure_embedded_in_root": name == "lower_figure_crotch",
+            "_direct_straddle_surface": True,
+            _surface_context_key(origin): "raised",
+            _surface_object_key(origin): name,
+            _surface_group_key(origin): _surface_subtype_group(name),
+            _surface_detail_key(origin): "",
+            _surface_category_key(origin): "",
+        },
+    }
+
+
 def _build_straddling_archetype_node(state: dict) -> dict:
-    options = [
-        {
-            "id": "straddle_block",
-            "label": "Straddling a block",
-            "updates": {
-                "pose_archetype": "straddling",
-                "straddling_base_text": "Straddling a block",
-                "secondary_figure_embedded_in_root": False,
-            },
-        },
-        {
-            "id": "straddle_stool",
-            "label": "Straddling a stool",
-            "updates": {
-                "pose_archetype": "straddling",
-                "straddling_base_text": "Straddling a stool",
-                "secondary_figure_embedded_in_root": False,
-            },
-        },
-        {
-            "id": "straddle_chair",
-            "label": "Straddling a chair",
-            "updates": {
-                "pose_archetype": "straddling",
-                "straddling_base_text": "Straddling a chair",
-                "secondary_figure_embedded_in_root": False,
-            },
-        },
+    options = [_straddle_surface_option(name) for name in _STRADDLE_SURFACES]
+    options += [
         {
             "id": "straddle_raised_surface",
             "label": "Straddling a raised surface",
