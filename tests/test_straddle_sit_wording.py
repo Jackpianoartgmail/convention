@@ -16,11 +16,6 @@ class StraddleSitWordingTests(unittest.TestCase):
         app.trees.migrate_straddle_sit_wording(state)
         self.assertIn('angled slightly outward', state['sitting_leg_clause'])
 
-    def test_wide_legs_can_rest_over_chair_arms(self):
-        node = app.trees.get_node('sitting_leg_details', {'root_posture': 'sitting', 'pose_archetype': 'sitting_straddle_sit'})
-        clauses = [o['updates'].get('sitting_leg_clause') for o in node['options']]
-        self.assertIn('The legs are spread wide apart and hooked over the armrests, with the legs dangling.', clauses)
-
 
 if __name__ == '__main__':
     unittest.main()

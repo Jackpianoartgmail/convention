@@ -1199,6 +1199,8 @@ _STRADDLE_SURFACES = (
 )
 # Armchairs, car seats and the like have no side to put a leg down.
 _STRADDLE_CHAIR_TYPES = ("dining_chair", "office_chair", "folding_chair", "patio_chair", "sun_lounger")
+# Chairs whose two arms can take a wide leg-hook (folding chairs have none).
+_STRADDLE_ARMREST_CHAIRS = ("chair", "dining_chair", "office_chair", "patio_chair", "sun_lounger")
 
 
 def _surface_category_key(origin: str) -> str:
@@ -15024,14 +15026,6 @@ def _build_sitting_leg_details_node(state: dict) -> dict:
 
     # 3. Seated Straddle-Sit
     elif archetype == "sitting_straddle_sit":
-        # In a chair both sides are involved: a wide leg-hook over each arm.
-        spread = "opened laterally" if flush_side else "spread wide apart"
-        clause = f"The legs are {spread} and hooked over the armrests, with the legs dangling."
-        options.append({
-            "id": "stradsit_armrest_hooked",
-            "label": clause,
-            "updates": {"sitting_leg_clause": clause},
-        })
         if flush_side:
             for lat_id, lat_txt in [
                 ("lat", "opened laterally"),
@@ -15857,6 +15851,15 @@ def _build_straddling_leg_details_node(state: dict) -> dict:
             "prompt": "Select the straddling thigh geometry:",
             "options": options,
         }
+
+    if state.get(_surface_object_key("straddling_archetype")) in _STRADDLE_ARMREST_CHAIRS:
+        spread = "opened laterally" if flush_side else "spread wide apart"
+        clause = f"The legs are {spread} and hooked over the armrests, with the legs dangling."
+        options.append({
+            "id": "strad_armrest_hooked",
+            "label": clause,
+            "updates": {"straddling_leg_clause": clause},
+        })
 
     if flush_side:
         for bend_id, bend_txt in [("slight", "slightly bent"), ("bent", "moderately bent"), ("sharp", "sharply bent")]:

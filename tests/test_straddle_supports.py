@@ -53,6 +53,18 @@ class StraddleSupportTests(unittest.TestCase):
             self.assertEqual(record["pose_node_id"], "straddling_leg_details")
             self.assertIn("Straddling a dining chair", trees.compile_all_fields(record["state"]).values())
 
+    def test_legs_hook_over_both_armrests_only_on_a_chair_with_arms(self):
+        clause = "The legs are spread wide apart and hooked over the armrests, with the legs dangling."
+        state = self.state("straddle_chair")
+        page = trees.resolve_next_node_id("straddling_archetype", state)
+        node = trees.get_node(page, state)
+        state.update(next(o for o in node["options"] if o["id"] == "office_chair")["updates"])
+        legs = trees.get_node("straddling_leg_details", state)
+        state.update(next(o for o in legs["options"] if o["id"] == "strad_armrest_hooked")["updates"])
+        self.assertIn(clause, " ".join(map(str, trees.compile_all_fields(state).values())))
+        railing = trees.get_node("straddling_leg_details", self.state("straddle_railing"))
+        self.assertNotIn("strad_armrest_hooked", [o["id"] for o in railing["options"]])
+
     def test_widest_bent_step_is_not_called_a_frog_split(self):
         node = trees.get_node("straddling_leg_details", self.state("straddle_railing"))
         clauses = [o["updates"].get("straddling_leg_clause", "") for o in node["options"]]
