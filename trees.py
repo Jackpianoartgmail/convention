@@ -15868,7 +15868,7 @@ def _build_straddling_leg_details_node(state: dict) -> dict:
         for lat_id, lat_txt in [
             ("lat_bent", "opened laterally and bent"),
             ("deep_bent", "opened deeply laterally and bent"),
-            ("frog", "opened fully laterally in a frog split"),
+            ("frog", "opened fully laterally"),
         ]:
             for elev_id in ("up", "lvl", "down"):
                 th_txt = _straddling_thigh_phrase(elev_id)
@@ -15913,7 +15913,7 @@ def _build_straddling_leg_details_node(state: dict) -> dict:
             ("apart_sharp", "spread apart and sharply bent"),
             ("wide_bent", "spread wide apart and bent"),
             ("wide_sharp", "spread wide apart and sharply bent"),
-            ("frog", "spread fully apart in a frog split"),
+            ("frog", "spread fully apart"),
         ]:
             out_choices = ([("", ""), ("sharp", "sharply outward")]
                            if sp_id == "frog" else strad_outward_tiers)
@@ -19654,6 +19654,13 @@ def migrate_straddle_sit_wording(state: dict) -> None:
     if isinstance(clause, str):
         state["sitting_leg_clause"] = clause.replace(
             "angled outward in a straddle-sit", "angled slightly outward in a straddle-sit")
+
+
+def migrate_straddling_frog_wording(state: dict) -> None:
+    """A straddled object is no frog split; the widest step is just "fully apart"."""
+    clause = state.get("straddling_leg_clause")
+    if isinstance(clause, str):
+        state["straddling_leg_clause"] = clause.replace(" in a frog split", "")
 
 
 def migrate_inner_thigh_wording(state: dict) -> None:

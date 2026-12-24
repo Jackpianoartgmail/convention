@@ -53,6 +53,15 @@ class StraddleSupportTests(unittest.TestCase):
             self.assertEqual(record["pose_node_id"], "straddling_leg_details")
             self.assertIn("Straddling a dining chair", trees.compile_all_fields(record["state"]).values())
 
+    def test_widest_bent_step_is_not_called_a_frog_split(self):
+        node = trees.get_node("straddling_leg_details", self.state("straddle_railing"))
+        clauses = [o["updates"].get("straddling_leg_clause", "") for o in node["options"]]
+        self.assertFalse([c for c in clauses if "frog" in c])
+        self.assertTrue([c for c in clauses if c.startswith("The legs are spread fully apart, with")])
+        saved = {"straddling_leg_clause": "The legs are spread fully apart in a frog split, with the thighs level."}
+        trees.migrate_straddling_frog_wording(saved)
+        self.assertEqual(saved["straddling_leg_clause"], "The legs are spread fully apart, with the thighs level.")
+
 
 if __name__ == "__main__":
     unittest.main()
