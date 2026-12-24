@@ -61,6 +61,7 @@ class LapDanceSitTests(unittest.TestCase):
             self.assertEqual({o['id']: o['display_label'] for o in found.get('ui_buckets') or found['buckets']},
                              {'sit_overhang_partial': 'Partial overhang', 'sit_overhang_full': 'Full overhang'})
             workspace.apply_option('pose', 'sitting_overhang_archetype', 'sit_overhang_full', ['a.png'])
+            workspace.apply_option('pose', 'sitting_overhang_view', 'sit_overhang_inner_only', ['a.png'])
             workspace.apply_option('pose', 'sitting_overhang_separation', '__silent_default__', ['a.png'])
             self.assertEqual(workspace.data['a.png']['pose_node_id'], 'support_surface__sitting_ledge_menu')
             workspace.apply_option('pose', 'support_surface__sitting_ledge_menu', 'chair', ['a.png'])

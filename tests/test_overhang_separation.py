@@ -6,7 +6,7 @@ import app
 
 
 class OverhangSeparationTests(unittest.TestCase):
-    def test_air_gapped_swaps_inner_thigh_wording_for_leg_spread(self):
+    def test_visible_legs_get_leg_spread_instead_of_inner_thigh_wording(self):
         for air, option, pose_end, legs in (
                 (False, 'sit_overhang_inner_parted', 'ass-sit pose, with the inner thighs parted', None),
                 (True, 'sit_overhang_spread_apart', 'ass-sit pose', 'The legs are spread apart.')):
@@ -18,9 +18,13 @@ class OverhangSeparationTests(unittest.TestCase):
                                      ('sitting_ledge_menu', 'sit_ledge_sit_overhang'),
                                      ('sitting_overhang_archetype', 'sit_overhang_full')]:
                     workspace.apply_option('pose', node, choice, ['a.png'])
+                self.assertEqual(workspace.data['a.png']['pose_node_id'], 'sitting_overhang_view')
+                node = workspace.get_node_options('pose', 'sitting_overhang_view', 'a.png', ['a.png'])
+                self.assertEqual([o['id'] for o in node['options']],
+                                 ['sit_overhang_legs_visible', 'sit_overhang_inner_only'])
+                workspace.apply_option('pose', 'sitting_overhang_view',
+                                       'sit_overhang_legs_visible' if air else 'sit_overhang_inner_only', ['a.png'])
                 self.assertEqual(workspace.data['a.png']['pose_node_id'], 'sitting_overhang_separation')
-                if air:
-                    workspace.set_sitting_air_gapped(['a.png'], True)
                 workspace.apply_option('pose', 'sitting_overhang_separation', option, ['a.png'])
                 record = workspace.data['a.png']
                 self.assertTrue(record['pose_node_id'].startswith('support_surface'))

@@ -1180,7 +1180,7 @@ Support surface pages: the first page offers Unspecified, Custom object and the 
 
 Seated Knee-Up Family Mandate: One raised knee on a seated pose is catalogued as "knee-up", with modules "knee-pop" (other leg extended), "knee-up half-butterfly" (other leg bent out flat) and "knee-up crossed" (other leg folded in front beneath the raised knee). No lean is assumed. A torso pitched backward makes the module "semi-reclined".
 
-Overhang Ass-Sit Separation (full overhang only, where the under-thigh is visible; never partial): by default the pose description ends ", with the inner thighs pressed together / parted / fully parted". When the legs are air gapped (visible space between them), use LEG CONFIGURATION instead: "The legs are at hip width / spread apart / spread wide apart."
+Overhang Ass-Sit Separation (full overhang only, where the under-thigh is visible; never partial): first choose "Legs visible" or "Inner thigh only". For inner thigh only the pose description ends ", with the inner thighs pressed together / parted / fully parted". When the legs are visible, use LEG CONFIGURATION instead: "The legs are at hip width / spread apart / spread wide apart."
 
 
 Crouching pose workflow (replaces the earlier crouching tier and rear-braced module rules)

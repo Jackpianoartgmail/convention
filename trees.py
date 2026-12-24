@@ -9840,8 +9840,23 @@ _OVERHANG_INNER_TIERS = (("pressed", "pressed together"), ("parted", "parted"), 
 _OVERHANG_SPREAD_TIERS = (("hip", "at hip width"), ("apart", "spread apart"), ("wide", "spread wide apart"))
 
 
+def _build_sitting_overhang_view_node(state: dict) -> dict:
+    """Which wording applies depends on whether the legs can be seen."""
+    def option(option_id, label, legs_visible):
+        return {"id": option_id, "label": label, "updates": {
+            "sitting_air_gapped": legs_visible, "sitting_overhang_inner": "", "sitting_overhang_spread": ""}}
+
+    return {
+        "id": "sitting_overhang_view",
+        "title": "Overhang — What Shows",
+        "prompt": "Are the legs visible, or only the inner thighs?",
+        "options": [option("sit_overhang_legs_visible", "Legs visible", True),
+                    option("sit_overhang_inner_only", "Inner thigh only", False)],
+    }
+
+
 def _build_sitting_overhang_separation_node(state: dict) -> dict:
-    """Inner-thigh wording by default; leg-spread wording once "Air gapped" is ticked."""
+    """Leg-spread wording when the legs show, otherwise inner-thigh wording."""
     air = bool(state.get("sitting_air_gapped"))
     tiers = _OVERHANG_SPREAD_TIERS if air else _OVERHANG_INNER_TIERS
     key = "sitting_overhang_spread" if air else "sitting_overhang_inner"
@@ -9852,8 +9867,6 @@ def _build_sitting_overhang_separation_node(state: dict) -> dict:
         "prompt": "How far apart are the legs?" if air else "How far apart are the inner thighs?",
         "options": [{"id": f"sit_overhang_{'spread' if air else 'inner'}_{suffix}",
                      "label": f"{lead} {words}", "updates": {key: words}} for suffix, words in tiers],
-        "modifiers": [{"id": "sitting_air_gapped", "label": "Air gapped",
-                       "description": "There is visible air between the legs: describe leg spread instead of inner thighs."}],
     }
 
 
@@ -17369,6 +17382,7 @@ NODE_BUILDERS = {
     "sitting_archetype": _build_sitting_archetype_node,
     "sitting_ledge_menu": _build_sitting_ledge_menu_node,
     "sitting_overhang_archetype": _build_sitting_overhang_node,
+    "sitting_overhang_view": _build_sitting_overhang_view_node,
     "sitting_overhang_separation": _build_sitting_overhang_separation_node,
     "sitting_recline": _build_sitting_recline_node,
     "sitting_rear_brace": _build_sitting_rear_brace_node,
@@ -17926,6 +17940,8 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
         return "sitting_overhang_archetype"
     # Only a full overhang shows the under-thigh, so only it asks about separation.
     if current_node_id == "sitting_overhang_archetype" and state.get("sitting_overhang_tier") == "full":
+        return "sitting_overhang_view"
+    if current_node_id == "sitting_overhang_view":
         return "sitting_overhang_separation"
     if current_node_id in ("sitting_overhang_archetype", "sitting_overhang_separation"):
         return resolve_next_node_id("sitting_ledge_menu", state)
