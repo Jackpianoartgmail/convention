@@ -1181,3 +1181,13 @@ Support surface pages: the first page offers Unspecified, Custom object and the 
 Seated Knee-Up Family Mandate: One raised knee on a seated pose is catalogued as "knee-up", with modules "knee-pop" (other leg extended), "knee-up half-butterfly" (other leg bent out flat) and "knee-up crossed" (other leg folded in front beneath the raised knee). No lean is assumed. A torso pitched backward makes the module "semi-reclined".
 
 Overhang Ass-Sit Separation (full overhang only, where the under-thigh is visible; never partial): by default the pose description ends ", with the inner thighs pressed together / parted / fully parted". When the legs are air gapped (visible space between them), use LEG CONFIGURATION instead: "The legs are at hip width / spread apart / spread wide apart."
+
+
+Crouching pose workflow (replaces the earlier crouching tier and rear-braced module rules)
+- Squat names are never picked as modules; they follow from the leg answers. No lean or arm-support wording belongs to this section.
+- Thighs angled down towards the knees: semi-squat. Level or slightly upward: parallel squat. Moderately or sharply upward: deep squat.
+- Glutes touching the heels: heel squat replaces the depth name. Heels hidden: keep the depth name.
+- Legs wider than hip width: "straddle" prefix at every depth, e.g. "Crouching in a straddle heel squat pose". "Frog squat" is not used.
+- Knee rotation is its own step. With no feet visible, shins may be angled slightly, moderately or sharply inward.
+- Glute-shelf is a checkbox, e.g. "Crouching in a glute-shelf heel squat pose".
+- Hip thrust and step-out / side lunge have their own plates; their detail is still to be decided.

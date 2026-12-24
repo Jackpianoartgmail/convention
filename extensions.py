@@ -163,6 +163,21 @@ def _build_silent_updates(node_id: str, state: Dict[str, Any]) -> Dict[str, Any]
         u["standing_foot_stance_clause"] = ""
     elif node_id == "crouching_foot_stance":
         u["crouching_foot_clause"] = ""
+        u["crouch_foot_clause"] = ""
+    elif node_id == "crouching_archetype":
+        u.update({"pose_archetype": "crouching_squat", "crouch_mode": "squat", "crouch_flow": True,
+                  "crouch_figure_relation": "", "crouch_rear_brace_clause": "",
+                  **trees._CROUCH_ANSWER_RESET, **trees._SITTING_KNEE_ROTATION_RESET})
+    elif node_id == "crouching_thigh_angle":
+        u.update({"crouch_depth": "", "crouch_heel_contact": False, "_silenced_leg_config": True})
+    elif node_id == "crouching_heel_contact":
+        u["crouch_heel_contact"] = False
+    elif node_id == "crouching_leg_width":
+        u["crouch_leg_width"] = ""
+    elif node_id == "crouching_shin_angle":
+        u["crouch_shin_inward"] = ""
+    elif node_id in ("crouching_knee_rotation", "crouching_knee_rotation_tier"):
+        u.update(trees._SITTING_KNEE_ROTATION_RESET)
     elif node_id == "kneeling_shin_details":
         u["kneeling_shin_clause"] = ""
     elif node_id == "sitting_surface":
@@ -1067,23 +1082,8 @@ def resolve_next_node_id_extended(current_node_id: Optional[str], state: dict) -
         return _resolve_post_leg_phase3_entry_ext(state)
 
     # 4. Crouching
-    if current_node_id == "crouching_archetype":
-        if (
-            trees._is_leg_config_omitted(state)
-            or state.get("crouching_skip_legs", False)
-            or state.get("crouch_mode") == "cropped"
-        ):
-            return _resolve_post_leg_phase3_entry_ext(state)
-        return "crouching_leg_details"
-
-    if current_node_id == "crouching_leg_details":
-        skip_feet = state.get("crouching_skip_feet", state.get("crouch_skip_feet", False))
-        if vis["feet_visible"] and not skip_feet and not state.get("_silenced_leg_config", False):
-            return "crouching_foot_stance"
-        return _resolve_post_leg_phase3_entry_ext(state)
-
-    if current_node_id == "crouching_foot_stance":
-        return _resolve_post_leg_phase3_entry_ext(state)
+    if (current_node_id or "").startswith("crouching_"):
+        return trees.crouching_next_node(current_node_id, state) or _resolve_post_leg_phase3_entry_ext(state)
 
     # 5. Kneeling
     if current_node_id == "kneeling_archetype" and trees.kneel_menu_page(state):
@@ -1783,6 +1783,7 @@ def _compile_pose_description_ext(state: dict) -> Optional[str]:
         base = CROUCH.get(
             state.get("pose_archetype", "crouching_base"), "Crouching"
         )
+        base = trees.crouching_pose_name(state) or base
         base = _inject_heels_into_base(base, heels_str)
         base = trees._crouching_figure_description(base, state)
         rear = state.get("crouch_rear_brace_clause", "")
@@ -1913,10 +1914,16 @@ def _compile_leg_configuration_ext(state: dict) -> Optional[str]:
     elif root == "crouching":
         if state.get("crouching_skip_legs", False):
             return None
-        clause = trees._normalize_leg_with_chain(state.get("crouching_leg_clause") or state.get(
-            "crouch_leg_clause",
-            "The legs are at hip width and sharply bent, with the thighs angled upward and the shins angled forward.",
-        ))
+        if trees.uses_crouching_squat_clause(state):
+            clause = trees.crouching_squat_clause(state)
+            if not clause:
+                return None
+        else:
+            clause = state.get("crouching_leg_clause") or state.get(
+                "crouch_leg_clause",
+                "The legs are at hip width and sharply bent, with the thighs angled upward and the shins angled forward.",
+            )
+        clause = trees._normalize_leg_with_chain(clause)
         skip_feet = state.get("crouching_skip_feet", state.get("crouch_skip_feet", False))
         if vis["feet_visible"] and not skip_feet:
             foot_clause = state.get("crouching_foot_clause") or state.get("crouch_foot_clause", "")

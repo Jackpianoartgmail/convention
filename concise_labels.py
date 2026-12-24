@@ -51,7 +51,7 @@ _NODE_HEADERS: dict[str, tuple[str, str | None]] = {
     "standing_archetype": ("Standing — Pose", "Standing pose module:"),
     "bending_over_archetype": ("Bending Over — Pose", "Cropped forward-bend / glute-arch module:"),
     "nadir_undershot_archetype": ("Pelvic Undershot — Pose", "Undershot pose module:"),
-    "crouching_archetype": ("Crouching / Squatting — Pose", "Squat or crouching module:"),
+    "crouching_archetype": ("Crouching / Squatting — Pose", "Which kind of crouch?"),
     "kneeling_archetype": ("Kneeling — Pose", "Kneeling or floor-fold module:"),
     "sitting_archetype": ("Sitting — Pose", "Seated pose module:"),
     "sitting_ledge_menu": ("Sitting — Ass sit", "Which pose?"),

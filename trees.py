@@ -281,7 +281,7 @@ ENTRY_PROFILES: List[Dict[str, Any]] = [
     {
         "id": "crouching",
         "label": "Crouching / Squatting",
-        "description": "Crouching across the 4-tier squat scale (half squat, parallel squat, deep squat, squat on the heels), heel squat, frog squat, rear-view glute-shelf, rear-braced crouching, and asymmetrical crouches.",
+        "description": "Crouching: semi-squat, parallel, deep and heel squats (straddle when wider than the hips), hip thrusts, and step-outs / side lunges.",
         "initial_state": {
             "root_posture": "crouching",
             "posture_group": "upright",
@@ -8473,151 +8473,222 @@ def _build_nadir_undershot_archetype_node(state: Dict[str, Any]) -> Dict[str, An
 # 7C. CROUCHING NODES
 # ----------------------------------------------------------------------------
 
+# Crouching: no squat modules are picked directly. The squat name is derived
+# from the thigh angle, heel contact and leg width answered on later pages.
+_CROUCH_SQUAT_ARCHETYPES = ("crouching_squat", "crouching_hip_thrust")
+_CROUCH_DEPTH_NAMES = {"semi": "semi-squat", "parallel": "parallel squat", "deep": "deep squat"}
+_CROUCH_THIGH_WORDS = {"semi": "angled downward", "parallel": "level", "deep": "angled upward"}
+_CROUCH_STRADDLE_WIDTHS = ("spread apart", "spread wide apart", "opened laterally")
+_CROUCH_ANSWER_RESET = {
+    "crouch_depth": "", "crouch_heel_contact": False, "crouch_leg_width": "", "crouch_shin_inward": "",
+    "crouch_leg_clause": "", "crouch_foot_clause": "", "crouch_skip_feet": False,
+}
+_CROUCH_GLUTE_SHELF_MODIFIER = {
+    "id": "crouch_glute_shelf", "label": "Glute-shelf",
+    "description": "Rear or angled-rear view where the glutes form a shelf.",
+}
+
+
 def _build_crouching_archetype_node(state: Dict[str, Any]) -> Dict[str, Any]:
-    node = {
+    def plate(option_id, label, archetype, mode, figure=""):
+        updates = {
+            "pose_archetype": archetype, "crouch_mode": mode, "crouch_flow": True,
+            "crouch_rear_brace_clause": "", "crouch_figure_relation": figure,
+            "secondary_figure_embedded_in_root": False,
+            **_CROUCH_ANSWER_RESET, **_SITTING_KNEE_ROTATION_RESET,
+        }
+        if mode == "asymmetrical":
+            # Its leg options carry their own wording; keep the normal default.
+            del updates["crouch_leg_clause"]
+        return {"id": option_id, "label": label, "updates": updates}
+
+    return {
         "id": "crouching_archetype",
-        "title": "Phase 2 (Crouching) — Squat Archetype & Rear-Braced State",
-        "prompt": "Select the crouching archetype and any rear-braced / pelvic-thrust modifier:",
+        "title": "Crouching — Pose",
+        "prompt": "Which kind of crouch is it? Squat names follow from the leg answers.",
         "options": [
-            {
-                "id": "crouching_base",
-                "label": "Crouching (Standard half squat, parallel squat, or deep squat without inward frog shin convergence)",
-                "updates": {
-                    "pose_archetype": "crouching_base",
-                    "crouch_mode": "same_mode",
-                    "crouch_rear_brace_clause": "",
-                },
-            },
-            {
-                "id": "crouching_glute_shelf",
-                "label": "Crouching in a glute-shelf pose (rear / angled-rear squat; choose visible leg details)",
-                "updates": {
-                    "pose_archetype": "crouching_glute_shelf",
-                    "crouch_mode": "glute_shelf",
-                    "crouch_rear_brace_clause": "",
-                },
-            },
-            {
-                "id": "crouching_over_lower_figure",
-                "label": "Crouching over a lower figure (no contact implied; choose the squat geometry)",
-                "updates": {"pose_archetype": "crouching_base", "crouch_mode": "all_squat_geometries",
-                            "crouch_rear_brace_clause": "", "crouch_figure_relation": "over"},
-            },
-            {
-                "id": "crouching_straddling_lower_figure",
-                "label": "Crouching while straddling a lower figure (figure between the legs; choose the squat geometry)",
-                "updates": {"pose_archetype": "crouching_base", "crouch_mode": "all_squat_geometries",
-                            "crouch_rear_brace_clause": "", "crouch_figure_relation": "straddling"},
-            },
-            {
-                "id": "crouching_glute_shelf_over_lower_figure",
-                "label": "Crouching over a lower figure in a glute-shelf pose (rear / angled rear)",
-                "updates": {"pose_archetype": "crouching_glute_shelf", "crouch_mode": "all_squat_geometries",
-                            "crouch_rear_brace_clause": "", "crouch_figure_relation": "over"},
-            },
-            {
-                "id": "crouching_glute_shelf_straddling_lower_figure",
-                "label": "Crouching in a glute-shelf pose while straddling a lower figure (rear / angled rear)",
-                "updates": {"pose_archetype": "crouching_glute_shelf", "crouch_mode": "all_squat_geometries",
-                            "crouch_rear_brace_clause": "", "crouch_figure_relation": "straddling"},
-            },
-            {
-                "id": "crouching_heel_squat",
-                "label": "Crouching in a heel squat pose (Tier 4 squat on the heels with vertical/un-converged shins, including rear-view wide/tiptoe heel squats)",
-                "updates": {
-                    "pose_archetype": "crouching_heel_squat",
-                    "crouch_mode": "heel_squat",
-                    "crouch_rear_brace_clause": "",
-                },
-            },
-            {
-                "id": "crouching_frog_squat",
-                "label": "Crouching in a frog squat pose (Knees spread apart/wide apart in parallel, deep, or heel squat with shins angled inward to close/together feet)",
-                "updates": {
-                    "pose_archetype": "crouching_frog_squat",
-                    "crouch_mode": "frog_squat",
-                    "crouch_rear_brace_clause": "",
-                },
-            },
-            {
-                "id": "crouching_rear_braced_hands",
-                "label": "Crouching, leaning backward with the hands braced on the ground",
-                "updates": {
-                    "pose_archetype": "crouching_base",
-                    "crouch_mode": "same_mode",
-                    "crouch_rear_brace_clause": ", leaning backward with the hands braced on the ground",
-                },
-            },
-            {
-                "id": "crouching_rear_braced_arms_behind",
-                "label": "Crouching, leaning backward with the arms braced behind the body (Load-bearing hands/elbows occluded)",
-                "updates": {
-                    "pose_archetype": "crouching_base",
-                    "crouch_mode": "same_mode",
-                    "crouch_rear_brace_clause": ", leaning backward with the arms braced behind the body",
-                },
-            },
-            {
-                "id": "crouching_frog_rear_braced_hands",
-                "label": "Crouching in a frog squat pose, leaning backward with the hands braced on the ground",
-                "updates": {
-                    "pose_archetype": "crouching_frog_squat",
-                    "crouch_mode": "frog_squat",
-                    "crouch_rear_brace_clause": ", leaning backward with the hands braced on the ground",
-                },
-            },
-            {
-                "id": "crouching_heel_rear_braced_hands",
-                "label": "Crouching in a heel squat pose, leaning backward with the hands braced on the ground",
-                "updates": {
-                    "pose_archetype": "crouching_heel_squat",
-                    "crouch_mode": "heel_squat",
-                    "crouch_rear_brace_clause": ", leaning backward with the hands braced on the ground",
-                },
-            },
-            {
-                "id": "crouching_hip_thrust_hands",
-                "label": "Crouching, leaning backward with the hands braced on the ground and the hips thrust upward",
-                "updates": {
-                    "pose_archetype": "crouching_base",
-                    "crouch_mode": "same_mode",
-                    "crouch_rear_brace_clause": ", leaning backward with the hands braced on the ground and the hips thrust upward",
-                },
-            },
-            {
-                "id": "crouching_hip_thrust_arms_behind",
-                "label": "Crouching, leaning backward with the arms braced behind the body and the hips thrust upward",
-                "updates": {
-                    "pose_archetype": "crouching_base",
-                    "crouch_mode": "same_mode",
-                    "crouch_rear_brace_clause": ", leaning backward with the arms braced behind the body and the hips thrust upward",
-                },
-            },
-            {
-                "id": "crouching_asymmetrical",
-                "label": "Crouching (Asymmetrical step-out crouch or side-lunge / Cossack squat)",
-                "updates": {
-                    "pose_archetype": "crouching_base",
-                    "crouch_mode": "asymmetrical",
-                    "crouch_rear_brace_clause": "",
-                },
-            },
-            {
-                "id": "crouching_single_leg",
-                "label": "Crouching (Single-leg occlusion in side/angled view)",
-                "updates": {
-                    "pose_archetype": "crouching_base",
-                    "crouch_mode": "single_leg",
-                    "crouch_rear_brace_clause": "",
-                },
-            },
+            plate("crouching_squat", "Squatting", "crouching_squat", "squat"),
+            plate("crouching_hip_thrust", "Hip thrust", "crouching_hip_thrust", "squat"),
+            plate("crouching_asymmetrical", "Step-out / side lunge", "crouching_side_step", "asymmetrical"),
+            plate("crouching_over_lower_figure", "Squatting over a lower figure (no contact implied)",
+                  "crouching_squat", "squat", "over"),
+            plate("crouching_straddling_lower_figure", "Squatting while straddling a lower figure",
+                  "crouching_squat", "squat", "straddling"),
+        ],
+        "modifiers": [dict(_CROUCH_GLUTE_SHELF_MODIFIER)],
+    }
+
+
+def _build_crouching_thigh_angle_node(state: Dict[str, Any]) -> Dict[str, Any]:
+    def option(depth, label):
+        return {"id": f"crouch_thigh_{depth}", "label": label,
+                "updates": {"crouch_depth": depth, "crouch_heel_contact": False, "_silenced_leg_config": False}}
+
+    return {
+        "id": "crouching_thigh_angle",
+        "title": "Crouching — Thigh Angle",
+        "prompt": "Which way are the thighs angled, from the hips to the knees?",
+        "options": [
+            option("semi", "Angled down towards the knees (semi-squat)"),
+            option("parallel", "Level or slightly upward (parallel squat)"),
+            option("deep", "Moderately or sharply upward (deep squat)"),
+        ],
+        "modifiers": [dict(_CROUCH_GLUTE_SHELF_MODIFIER)],
+    }
+
+
+def _build_crouching_heel_contact_node(state: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "id": "crouching_heel_contact",
+        "title": "Crouching — Glutes and Heels",
+        "prompt": "Do the glutes touch the heels?",
+        "options": [
+            {"id": "crouch_heels_touching", "label": "Yes — the glutes touch the heels (heel squat)",
+             "updates": {"crouch_heel_contact": True}},
+            {"id": "crouch_heels_not_touching", "label": "No, or the heels are hidden",
+             "updates": {"crouch_heel_contact": False}},
         ],
     }
-    for option in node["options"]:
-        # Changing the squat choice must not carry over a former figure.
-        option["updates"].setdefault("crouch_figure_relation", "")
-        option["updates"]["secondary_figure_embedded_in_root"] = False
+
+
+def _build_crouching_leg_width_node(state: Dict[str, Any]) -> Dict[str, Any]:
+    if is_flush_side_view(state):
+        widths = ["held together", "loosely held together", "opened laterally"]
+    else:
+        widths = ["held together", "loosely held together", "at hip width", "spread apart", "spread wide apart"]
+    return {
+        "id": "crouching_leg_width",
+        "title": "Crouching — Leg Width",
+        "prompt": "How far apart are the legs? Wider than hip width makes it a straddle.",
+        "options": [{"id": f"crouch_width_{width.replace(' ', '_')}", "label": f"Legs {width}",
+                     "updates": {"crouch_leg_width": width, "_silenced_leg_config": False}} for width in widths],
+    }
+
+
+def _build_crouching_shin_angle_node(state: Dict[str, Any]) -> Dict[str, Any]:
+    options = [{"id": "crouch_shins_neutral", "label": "Shins not angled inward",
+                "updates": {"crouch_shin_inward": ""}}]
+    for suffix, word in (("slight", "slightly"), ("moderate", "moderately"), ("sharp", "sharply")):
+        options.append({"id": f"crouch_shins_{suffix}", "label": f"Shins angled {word} inward",
+                        "updates": {"crouch_shin_inward": word}})
+    return {
+        "id": "crouching_shin_angle",
+        "title": "Crouching — Shins",
+        "prompt": "With no feet to go by, are the shins angled inward?",
+        "options": options,
+    }
+
+
+def _crouching_visible_knee_anchors(state: dict) -> list:
+    if state.get("root_posture") != "crouching":
+        return []
+    if _is_leg_config_omitted(state) or state.get("_silenced_leg_config", False):
+        return []
+    if not compute_visibility_flags(state)["knees_visible"]:
+        return []
+    hidden = _secondary_hidden_leg_parts(state, "knee")
+    return [a for a in get_leg_pair_labels(state) if a not in hidden]
+
+
+def _crouching_knee_rotation_eligible(state: dict) -> bool:
+    return bool(state.get("crouch_flow")
+                and state.get("pose_archetype") in _CROUCH_SQUAT_ARCHETYPES
+                and _crouching_visible_knee_anchors(state))
+
+
+def _build_crouching_knee_rotation_node(state: dict) -> dict:
+    node = _build_sitting_knee_rotation_node(state, _crouching_visible_knee_anchors(state))
+    node.update(id="crouching_knee_rotation", title="Crouching — Knee Rotation")
     return node
+
+
+def _build_crouching_knee_rotation_tier_node(state: dict) -> dict:
+    node = _build_sitting_knee_rotation_tier_node(state)
+    node.update(id="crouching_knee_rotation_tier", title="Crouching — Knee Rotation Degree")
+    return node
+
+
+def crouching_next_node(current: str, state: dict) -> Optional[str]:
+    """Next leg/foot page of the squat flow; None once the legs are finished."""
+    vis = compute_visibility_flags(state)
+    silenced = state.get("_silenced_leg_config", False)
+    if current == "crouching_archetype":
+        if (_is_leg_config_omitted(state) or state.get("crouching_skip_legs", False)
+                or state.get("crouch_mode") == "cropped"):
+            return None
+        if state.get("crouch_flow") and state.get("pose_archetype") in _CROUCH_SQUAT_ARCHETYPES:
+            return "crouching_thigh_angle"
+        return "crouching_leg_details"
+    if current == "crouching_leg_details":
+        skip_feet = state.get("crouching_skip_feet", state.get("crouch_skip_feet", False))
+        return "crouching_foot_stance" if vis["feet_visible"] and not skip_feet and not silenced else None
+    if current == "crouching_thigh_angle":
+        if silenced:
+            return None
+        if state.get("pose_archetype") == "crouching_squat" and state.get("crouch_depth") in ("parallel", "deep"):
+            return "crouching_heel_contact"
+        return "crouching_leg_width"
+    if current == "crouching_heel_contact":
+        return "crouching_leg_width"
+    if current == "crouching_leg_width":
+        if silenced:
+            return None
+        if _crouching_knee_rotation_eligible(state):
+            return "crouching_knee_rotation"
+    if current == "crouching_knee_rotation" and _sitting_has_knee_rotation(state):
+        return "crouching_knee_rotation_tier"
+    if current in ("crouching_leg_width", "crouching_knee_rotation", "crouching_knee_rotation_tier"):
+        return "crouching_foot_stance" if vis["feet_visible"] else "crouching_shin_angle"
+    if current == "crouching_foot_stance":
+        # Feet left out: the shins still need describing.
+        if (state.get("crouch_flow") and state.get("pose_archetype") in _CROUCH_SQUAT_ARCHETYPES
+                and not state.get("crouch_foot_clause")):
+            return "crouching_shin_angle"
+    return None
+
+
+def crouching_pose_name(state: dict) -> Optional[str]:
+    """Pose description for the squat flow (None for saved pre-flow choices)."""
+    if not state.get("crouch_flow"):
+        # Saved choices keep their wording unless the new checkbox is ticked.
+        return "Crouching in a glute-shelf pose" if state.get("crouch_glute_shelf") else None
+    words = ["glute-shelf"] if state.get("crouch_glute_shelf") else []
+    arch = state.get("pose_archetype")
+    if arch == "crouching_hip_thrust":
+        words.append("hip-thrust")
+    elif arch == "crouching_squat" and not (_is_leg_config_omitted(state) or state.get("_silenced_leg_config")):
+        if state.get("crouch_leg_width") in _CROUCH_STRADDLE_WIDTHS:
+            words.append("straddle")
+        depth = _CROUCH_DEPTH_NAMES.get(state.get("crouch_depth"))
+        if depth:
+            words.append("heel squat" if state.get("crouch_heel_contact") else depth)
+    return f"Crouching in a {' '.join(words)} pose" if words else "Crouching"
+
+
+def crouching_squat_clause(state: dict) -> Optional[str]:
+    """Leg wording built from the squat answers ("" when none were given)."""
+    depth = state.get("crouch_depth")
+    width = state.get("crouch_leg_width")
+    out = width in ("spread wide apart", "opened laterally")
+    thigh = ""
+    if state.get("crouch_heel_contact") and depth in ("parallel", "deep"):
+        thigh = "resting against the shins" + (" and angled outward" if out else "")
+    elif depth in _CROUCH_THIGH_WORDS:
+        thigh = _CROUCH_THIGH_WORDS[depth] + ((" and angled outward" if depth == "parallel" else " and outward") if out else "")
+    if not thigh:
+        return ""
+    clause = f"The legs are {width}, with the thighs {thigh}." if width else f"The thighs are {thigh}."
+    shins = state.get("crouch_shin_inward")
+    if shins:
+        clause = clause[:-1] + f", and the shins angled {shins} inward."
+    if _crouching_knee_rotation_eligible(state) and _sitting_has_knee_rotation(state):
+        clause = _knee_rotation_clause(state, clause, _crouching_visible_knee_anchors(state))
+    return clause
+
+
+def uses_crouching_squat_clause(state: dict) -> bool:
+    return bool(state.get("root_posture") == "crouching" and state.get("crouch_flow")
+                and state.get("pose_archetype") in _CROUCH_SQUAT_ARCHETYPES)
 
 
 def _build_crouching_leg_details_node(state: Dict[str, Any]) -> Dict[str, Any]:
@@ -8785,32 +8856,32 @@ def _build_crouching_foot_stance_node(state: Dict[str, Any]) -> Dict[str, Any]:
             {
                 "id": "feet_together",
                 "label": ", with the feet together",
-                "updates": {"crouch_foot_clause": ", with the feet together"},
+                "updates": {"crouch_foot_clause": ", with the feet together", "crouch_shin_inward": ""},
             },
             {
                 "id": "feet_close_together",
-                "label": ", with the feet close together (Standard for converged frog squat)",
-                "updates": {"crouch_foot_clause": ", with the feet close together"},
+                "label": ", with the feet close together",
+                "updates": {"crouch_foot_clause": ", with the feet close together", "crouch_shin_inward": ""},
             },
             {
                 "id": "feet_hip_width",
                 "label": ", with the feet at hip width",
-                "updates": {"crouch_foot_clause": ", with the feet at hip width"},
+                "updates": {"crouch_foot_clause": ", with the feet at hip width", "crouch_shin_inward": ""},
             },
             {
                 "id": "feet_wide_apart",
                 "label": ", with the feet wide apart",
-                "updates": {"crouch_foot_clause": ", with the feet wide apart"},
+                "updates": {"crouch_foot_clause": ", with the feet wide apart", "crouch_shin_inward": ""},
             },
             {
                 "id": "feet_inward_hip_width",
                 "label": ", with the feet at hip width and angled inward",
-                "updates": {"crouch_foot_clause": ", with the feet at hip width and angled inward"},
+                "updates": {"crouch_foot_clause": ", with the feet at hip width and angled inward", "crouch_shin_inward": ""},
             },
             {
                 "id": "omit_crouch_feet",
                 "label": "Omit foot stance (Feet cropped out or occluded)",
-                "updates": {"crouch_foot_clause": ""},
+                "updates": {"crouch_foot_clause": "", "crouch_shin_inward": ""},
             },
         ],
     }
@@ -13858,8 +13929,8 @@ def _resolve_sitting_post_leg_entry(state: dict, phase3_fn=None) -> str:
     return phase3_fn(state)
 
 
-def _build_sitting_knee_rotation_node(state: dict) -> dict:
-    anchors = _sitting_visible_knee_anchors(state)
+def _build_sitting_knee_rotation_node(state: dict, anchors: Optional[list] = None) -> dict:
+    anchors = anchors or _sitting_visible_knee_anchors(state)
     if not anchors:
         anchors = list(get_leg_pair_labels(state))
     both_available = len(anchors) >= 2 and not is_flush_side_view(state)
@@ -13995,6 +14066,10 @@ def _append_sitting_knee_rotation(state: dict, clause: str) -> str:
     anchors = _sitting_visible_knee_anchors(state)
     if not anchors:
         return clause
+    return _knee_rotation_clause(state, clause, anchors)
+
+
+def _knee_rotation_clause(state: dict, clause: str, anchors: list) -> str:
     tier_word = _SITTING_KNEE_ROTATION_TIER_WORDS.get(
         state.get("sitting_knee_rot_tier") or "moderate",
         "moderately",
@@ -17217,6 +17292,12 @@ NODE_BUILDERS = {
     "crouching_archetype": _build_crouching_archetype_node,
     "crouching_leg_details": _build_crouching_leg_details_node,
     "crouching_foot_stance": _build_crouching_foot_stance_node,
+    "crouching_thigh_angle": _build_crouching_thigh_angle_node,
+    "crouching_heel_contact": _build_crouching_heel_contact_node,
+    "crouching_leg_width": _build_crouching_leg_width_node,
+    "crouching_knee_rotation": _build_crouching_knee_rotation_node,
+    "crouching_knee_rotation_tier": _build_crouching_knee_rotation_tier_node,
+    "crouching_shin_angle": _build_crouching_shin_angle_node,
     "kneeling_archetype": _build_kneeling_archetype_node,
     "kneeling_sit_type": _build_kneeling_sit_type_node,
     "kneeling_feet_cross": _build_kneeling_feet_cross_node,
@@ -18065,18 +18146,8 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
         return _resolve_post_leg_phase3_entry(state)
 
     # 4. Crouching
-    if current_node_id == "crouching_archetype":
-        if _is_leg_config_omitted(state) or state.get("crouch_mode") == "cropped":
-            return _resolve_post_leg_phase3_entry(state)
-        return "crouching_leg_details"
-
-    if current_node_id == "crouching_leg_details":
-        if vis["feet_visible"] and not state.get("crouch_skip_feet", False):
-            return "crouching_foot_stance"
-        return _resolve_post_leg_phase3_entry(state)
-
-    if current_node_id == "crouching_foot_stance":
-        return _resolve_post_leg_phase3_entry(state)
+    if (current_node_id or "").startswith("crouching_"):
+        return crouching_next_node(current_node_id, state) or _resolve_post_leg_phase3_entry(state)
 
     # 5. Kneeling
     if current_node_id == "kneeling_archetype" and kneel_menu_page(state):
@@ -18953,6 +19024,9 @@ def _compile_pose_description(state: dict) -> str:
         else:
             base = f"Crouching{heels_str}"
 
+        name = crouching_pose_name(state)
+        if name:
+            base = name.replace("Crouching", f"Crouching{heels_str}", 1)
         base = _crouching_figure_description(base, state)
         rear_brace = state.get("crouch_rear_brace_clause", "")
         if rear_brace:
@@ -19217,10 +19291,16 @@ def _compile_leg_configuration(state: dict) -> Optional[str]:
         clause = _add_standing_thigh_contact(state, clause)
 
     elif root == "crouching":
-        clause = _normalize_leg_with_chain(state.get(
-            "crouch_leg_clause",
-            "The legs are at hip width and sharply bent, with the thighs angled upward and the shins angled forward.",
-        ))
+        if uses_crouching_squat_clause(state):
+            clause = crouching_squat_clause(state)
+            if not clause:
+                return None
+        else:
+            clause = state.get(
+                "crouch_leg_clause",
+                "The legs are at hip width and sharply bent, with the thighs angled upward and the shins angled forward.",
+            )
+        clause = _normalize_leg_with_chain(clause)
         if vis["feet_visible"] and not state.get("crouch_skip_feet", False):
             foot_clause = state.get("crouch_foot_clause", "")
             if foot_clause:
