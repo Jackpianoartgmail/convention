@@ -1094,10 +1094,11 @@ _SUPPORT_SURFACES = {
 }
 _SUPPORT_SURFACE_SUBTYPES = {
     "pool_edge": (
-        "Pool edge or bathtub rim?",
+        "Which pool edge or rim?",
         "Keep generic 'a pool edge', or choose a more specific one.",
         {"infinity_pool_edge": ("Infinity pool edge", "infinity pool edge"),
-         "bathtub_rim": ("Bathtub rim", "bathtub rim")},
+         "bathtub_rim": ("Bathtub rim", "bathtub rim"),
+         "hot_tub_rim": ("Hot tub rim", "hot tub rim")},
     ),
     "sofa": (
         "Choose the sofa / couch type",
