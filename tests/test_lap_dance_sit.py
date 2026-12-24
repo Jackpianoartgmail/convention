@@ -43,7 +43,7 @@ class LapDanceSitTests(unittest.TestCase):
             record['pose_node_id'] = 'sitting_archetype'
             found = workspace.get_node_options('pose', 'sitting_archetype', 'a.png', ['a.png'])
             ids = {o['id'] for o in found.get('ui_buckets') or found['buckets']} - {'__silent_default__'}
-            self.assertEqual(ids, {'sit_ledge_menu', 'sit_straddling', 'sit_cropped_standard', 'move_to_kneeling'})
+            self.assertEqual(ids, {'sit_ledge_menu', 'sit_straddling', 'sit_cropped_standard', 'move_to_crouching', 'move_to_kneeling'})
 
     def test_overhang_ledge_sit(self):
         with tempfile.TemporaryDirectory() as temp:
