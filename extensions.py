@@ -168,8 +168,6 @@ def _build_silent_updates(node_id: str, state: Dict[str, Any]) -> Dict[str, Any]
         u.update({"pose_archetype": "crouching_squat", "crouch_mode": "squat", "crouch_flow": True,
                   "crouch_figure_relation": "", "crouch_rear_brace_clause": "",
                   **trees._CROUCH_ANSWER_RESET, **trees._SITTING_KNEE_ROTATION_RESET})
-    elif node_id == "crouching_lower_figure":
-        u["crouch_figure_relation"] = ""
     elif node_id == "crouching_thigh_angle":
         u.update({"crouch_depth": "", "crouch_heel_contact": False, "_silenced_leg_config": True})
     elif node_id == "crouching_heel_contact":

@@ -8490,10 +8490,10 @@ _CROUCH_GLUTE_SHELF_MODIFIER = {
 
 
 def _build_crouching_archetype_node(state: Dict[str, Any]) -> Dict[str, Any]:
-    def plate(option_id, label, archetype, mode):
+    def plate(option_id, label, archetype, mode, figure=""):
         updates = {
             "pose_archetype": archetype, "crouch_mode": mode, "crouch_flow": True,
-            "crouch_rear_brace_clause": "", "crouch_figure_relation": "",
+            "crouch_rear_brace_clause": "", "crouch_figure_relation": figure,
             "secondary_figure_embedded_in_root": False,
             **_CROUCH_ANSWER_RESET, **_SITTING_KNEE_ROTATION_RESET,
         }
@@ -8510,21 +8510,12 @@ def _build_crouching_archetype_node(state: Dict[str, Any]) -> Dict[str, Any]:
             plate("crouching_squat", "Squatting", "crouching_squat", "squat"),
             plate("crouching_hip_thrust", "Hip thrust", "crouching_hip_thrust", "squat"),
             plate("crouching_asymmetrical", "Step-out / side lunge", "crouching_side_step", "asymmetrical"),
+            plate("crouching_over_lower_figure", "Squatting over a lower figure (no contact implied)",
+                  "crouching_squat", "squat", "over"),
+            plate("crouching_straddling_lower_figure", "Squatting while straddling a lower figure",
+                  "crouching_squat", "squat", "straddling"),
         ],
         "modifiers": [dict(_CROUCH_GLUTE_SHELF_MODIFIER)],
-    }
-
-
-def _build_crouching_lower_figure_node(state: Dict[str, Any]) -> Dict[str, Any]:
-    return {
-        "id": "crouching_lower_figure",
-        "title": "Crouching — Lower Figure",
-        "prompt": "Is the crouch over a lower figure?",
-        "options": [
-            {"id": "crouch_not_over_figure", "label": "No", "updates": {"crouch_figure_relation": ""}},
-            {"id": "crouch_over_figure", "label": "Yes — over a lower figure",
-             "updates": {"crouch_figure_relation": "over"}},
-        ],
     }
 
 
@@ -8621,9 +8612,7 @@ def crouching_next_node(current: str, state: dict) -> Optional[str]:
     """Next leg/foot page of the squat flow; None once the legs are finished."""
     vis = compute_visibility_flags(state)
     silenced = state.get("_silenced_leg_config", False)
-    if current == "crouching_archetype" and state.get("crouch_flow"):
-        return "crouching_lower_figure"
-    if current in ("crouching_archetype", "crouching_lower_figure"):
+    if current == "crouching_archetype":
         if (_is_leg_config_omitted(state) or state.get("crouching_skip_legs", False)
                 or state.get("crouch_mode") == "cropped"):
             return None
@@ -17303,7 +17292,6 @@ NODE_BUILDERS = {
     "crouching_archetype": _build_crouching_archetype_node,
     "crouching_leg_details": _build_crouching_leg_details_node,
     "crouching_foot_stance": _build_crouching_foot_stance_node,
-    "crouching_lower_figure": _build_crouching_lower_figure_node,
     "crouching_thigh_angle": _build_crouching_thigh_angle_node,
     "crouching_heel_contact": _build_crouching_heel_contact_node,
     "crouching_leg_width": _build_crouching_leg_width_node,
