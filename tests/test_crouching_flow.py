@@ -52,7 +52,7 @@ class CrouchingFlowTests(unittest.TestCase):
         self.assertEqual(run(["crouching_squat", "crouch_thigh_parallel", "crouch_heels_not_touching",
                               "crouch_width_spread_apart", "knee_rot_both_inward", "knee_rot_tier_slight",
                               "feet_wide_apart"])[:2],
-                         ("Crouching in a straddle parallel squat pose",
+                         ("Crouching in a parallel squat pose",
                           "The legs are spread apart, with the thighs level, the knees rotated slightly inward, "
                           "and the feet wide apart."))
 

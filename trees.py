@@ -8478,7 +8478,7 @@ def _build_nadir_undershot_archetype_node(state: Dict[str, Any]) -> Dict[str, An
 _CROUCH_SQUAT_ARCHETYPES = ("crouching_squat", "crouching_hip_thrust")
 _CROUCH_DEPTH_NAMES = {"semi": "semi-squat", "parallel": "parallel squat", "deep": "deep squat"}
 _CROUCH_THIGH_WORDS = {"semi": "angled downward", "parallel": "level", "deep": "angled upward"}
-_CROUCH_STRADDLE_WIDTHS = ("spread apart", "spread wide apart", "opened laterally")
+_CROUCH_STRADDLE_WIDTHS = ("spread wide apart",)
 _CROUCH_ANSWER_RESET = {
     "crouch_depth": "", "crouch_heel_contact": False, "crouch_leg_width": "", "crouch_shin_inward": "",
     "crouch_leg_clause": "", "crouch_foot_clause": "", "crouch_skip_feet": False,
@@ -8568,7 +8568,7 @@ def _build_crouching_leg_width_node(state: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "id": "crouching_leg_width",
         "title": "Crouching — Leg Width",
-        "prompt": "How far apart are the legs? Wider than hip width makes it a straddle.",
+        "prompt": "How far apart are the legs?",
         "options": [{"id": f"crouch_width_{width.replace(' ', '_')}", "label": f"Legs {width}",
                      "updates": {"crouch_leg_width": width, "_silenced_leg_config": False}} for width in widths],
     }

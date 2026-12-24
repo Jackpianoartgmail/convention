@@ -1187,7 +1187,7 @@ Crouching pose workflow (replaces the earlier crouching tier and rear-braced mod
 - Squat names are never picked as modules; they follow from the leg answers. No lean or arm-support wording belongs to this section.
 - Thighs angled down towards the knees: semi-squat. Level or slightly upward: parallel squat. Moderately or sharply upward: deep squat.
 - Glutes touching the heels: heel squat replaces the depth name. Heels hidden: keep the depth name.
-- Legs wider than hip width: "straddle" prefix at every depth, e.g. "Crouching in a straddle heel squat pose". "Frog squat" is not used.
+- Legs spread wide apart (only that width): "straddle" prefix at every depth, e.g. "Crouching in a straddle heel squat pose". "Frog squat" is not used.
 - "Over a lower figure" is a yes/no step of its own, straight after Squatting. There is no straddling-a-figure choice.
 - Knee rotation is its own step. With no feet visible, shins may be angled slightly, moderately or sharply inward.
 - Glute-shelf is a checkbox, e.g. "Crouching in a glute-shelf heel squat pose".
