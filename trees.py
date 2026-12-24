@@ -1079,7 +1079,8 @@ _SURFACE_ORIGINS = {"arm_configuration", "standing_propped_surface", "kneeling_a
                     "kneeling_prop_menu"}
 _SUPPORT_SURFACES = {
     "bed": ("Bed", "bed"), "sofa": ("Sofa / couch", "sofa"),
-    "chair": ("Chair", "chair"), "bench": ("Bench", "bench"),
+    "chair": ("Chair", "chair"), "reversed_chair": ("Reversed chair", "reversed chair"),
+    "bench": ("Bench", "bench"),
     "stool": ("Stool", "stool"), "table": ("Table", "table"),
     "desk": ("Desk", "desk"), "counter": ("Countertop", "countertop"),
     "window_ledge": ("Window ledge", "window ledge"), "ledge": ("Ledge", "ledge"),
@@ -1092,6 +1093,11 @@ _SUPPORT_SURFACES = {
     "other": ("Other raised surface (unspecified object)", "raised surface"),
 }
 _SUPPORT_SURFACE_SUBTYPES = {
+    "pool_edge": (
+        "Pool edge or bathtub rim?",
+        "Keep generic 'a pool edge', or choose the bathtub rim.",
+        {"bathtub_rim": ("Bathtub rim", "bathtub rim")},
+    ),
     "sofa": (
         "Choose the sofa / couch type",
         "Specify the type of sofa or lounge platform, or keep generic 'a sofa'.",
@@ -1365,6 +1371,7 @@ def _surface_compile_state(state: dict) -> dict:
                     for key in keys:
                         txt = result.get(key)
                         if isinstance(txt, str):
+                            txt = txt.replace("a reversed chair", f"a {seat_height} reversed chair")
                             result[key] = txt.replace(f"a {st_type}", f"a {seat_height} {st_type}").replace(
                                 f"the {st_type}", f"the {seat_height} {st_type}")
                 elif st_type in ("raised_surface", "low_surface") and seat_height in _SITTING_SEAT_HEIGHT_VALUES:
@@ -10301,7 +10308,8 @@ def _build_sitting_surface_node(state: dict) -> dict:
     for name, (label, _) in _SUPPORT_SURFACES.items():
         if name == "other":
             continue
-        surf_type = name if name in ("chair", "stool", "block") else "raised_surface"
+        surf_type = "chair" if name == "reversed_chair" else (
+            name if name in ("chair", "stool", "block") else "raised_surface")
         options.append({
             "id": name,
             "label": label,
@@ -10565,6 +10573,8 @@ def _sitting_crossed_hook_target(state: dict) -> str:
         return "armrest"
     if sub_id in ("daybed", "ottoman"):
         return "raised edge"
+    if surf_id == "reversed_chair":
+        return "backrest"
     if surf_id in ("chair", "sofa") or state.get("sitting_surface_type") == "chair":
         return "armrest"
     if surf_id == "custom":
