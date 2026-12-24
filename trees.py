@@ -9859,7 +9859,7 @@ def _build_sitting_archetype_node(state: dict) -> dict:
             "sitting_base_text": "Sitting",
             "sitting_rear_braced_flow": True,
             "sitting_knee_pop_flow": True,
-            "sitting_knee_pop_upright": False,
+            "sitting_knee_pop_upright": True,
             "sitting_rear_brace_clause": "",
             "sitting_rear_braced_module": "knee-pop",
             "sitting_recline_flow": False,

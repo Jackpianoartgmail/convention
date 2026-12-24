@@ -19,7 +19,7 @@ class SittingKneePopTests(unittest.TestCase):
             return record
 
     def test_knee_pop_has_its_own_plate(self):
-        for brace, lean in (('knee_pop_upright', False), ('rear_hands_braced_ground', True)):
+        for brace, lean in (('knee_pop_upright', False), ('__silent_default__', False), ('rear_hands_braced_ground', True)):
             with self.subTest(brace=brace):
                 record = self._walk('sit_knee_pop', brace)
                 self.assertEqual(record['pose_node_id'], 'sitting_surface')
