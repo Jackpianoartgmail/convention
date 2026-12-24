@@ -206,6 +206,8 @@ def _build_silent_updates(node_id: str, state: Dict[str, Any]) -> Dict[str, Any]
         u["sitting_semi_reclined"] = False
     elif node_id == "sitting_rear_brace":
         u["sitting_rear_brace_clause"] = ""
+    elif node_id == "sitting_knee_up_module":
+        u["sitting_rear_braced_module"] = "knee-up"
     elif node_id == "sitting_rear_braced_module":
         u["sitting_rear_braced_module"] = ""
     elif node_id == "sitting_lift_count":
@@ -1111,7 +1113,7 @@ def resolve_next_node_id_extended(current_node_id: Optional[str], state: dict) -
         if arch in ("sitting_straddling", "straddling"):
             return "straddling_archetype"
         if arch == "sitting_rear_braced" and state.get("sitting_rear_braced_flow"):
-            return "sitting_rear_brace"
+            return "sitting_knee_up_module" if state.get("sitting_knee_pop_flow") else "sitting_rear_brace"
         if arch in ("sitting_ledge_overhang", "sitting_ledge_hover") or arch == "sitting_glute_shelf" and (
                 trees._is_ledge_sit(state) or "lap-dance" in state.get("sitting_base_text", "")):
             return _resolve_post_leg_phase3_entry_ext(state)
@@ -1145,7 +1147,7 @@ def resolve_next_node_id_extended(current_node_id: Optional[str], state: dict) -
     if current_node_id == "sitting_recline":
         return "sitting_surface"
 
-    if current_node_id == "sitting_rear_brace":
+    if current_node_id in ("sitting_rear_brace", "sitting_knee_up_module"):
         return "sitting_surface"
 
     if current_node_id == "sitting_rear_braced_module":
@@ -1229,11 +1231,13 @@ def resolve_next_node_id_extended(current_node_id: Optional[str], state: dict) -
     if current_node_id == "sitting_thigh_lift_cross_depth":
         return trees._resolve_sitting_post_leg_entry(state, _resolve_post_leg_phase3_entry_ext)
 
-    if current_node_id == "sitting_knee_pop_side":
-        return "sitting_knee_pop_bend" if trees.compute_visibility_flags(state)["knees_visible"] else "sitting_knee_pop_detail"
+    if current_node_id == "sitting_knee_pop_side" and trees.compute_visibility_flags(state)["knees_visible"]:
+        return "sitting_knee_pop_bend"
 
-    if current_node_id == "sitting_knee_pop_bend":
-        return "sitting_knee_pop_detail"
+    if current_node_id in ("sitting_knee_pop_side", "sitting_knee_pop_bend"):
+        if state.get("sitting_rear_braced_module") == "knee-pop":
+            return "sitting_knee_pop_detail"
+        return trees._resolve_sitting_post_leg_entry(state, _resolve_post_leg_phase3_entry_ext)
 
     if current_node_id == "sitting_knee_pop_detail":
         return trees._resolve_sitting_post_leg_entry(state, _resolve_post_leg_phase3_entry_ext)

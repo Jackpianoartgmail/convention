@@ -9852,8 +9852,8 @@ def _build_sitting_archetype_node(state: dict) -> dict:
     })
 
     options.append({
-        "id": "sit_knee_pop",
-        "label": "Sitting in a knee-pop pose (one knee raised; upright or leaning back)",
+        "id": "sit_knee_up",
+        "label": "Sitting in a knee-up pose (one knee raised; then choose the other leg)",
         "updates": {
             "pose_archetype": "sitting_rear_braced",
             "sitting_base_text": "Sitting",
@@ -9861,7 +9861,7 @@ def _build_sitting_archetype_node(state: dict) -> dict:
             "sitting_knee_pop_flow": True,
             "sitting_knee_pop_upright": True,
             "sitting_rear_brace_clause": "",
-            "sitting_rear_braced_module": "knee-pop",
+            "sitting_rear_braced_module": "knee-up",
             "sitting_recline_flow": False,
             "sitting_semi_reclined": False,
             "sitting_leg_lift_v2": False,
@@ -11314,17 +11314,18 @@ def _compile_sitting_pose_head_base(state: dict, heels_str: str) -> str:
                 if brace.startswith(",")
                 else (f", leaning backward {brace}" if brace else ", leaning backward")
             )
-            if state.get("sitting_rear_braced_module") == "knee-pop":
+            if state.get("sitting_rear_braced_module") in _SITTING_KNEE_UP_MODULES:
                 torso_pitch = state.get("torso_base_pitch", "")
                 sharply_backward = bool(re.search(r"\bsharply\b.*\bbackward\b|\bbackward\b.*\bsharply\b", torso_pitch, re.I))
                 sharp_backward_lean = (state.get("torso_lean_direction") == "backward"
                                        and state.get("torso_lean_degree") == "sharply")
-                module = "semi-reclined knee-pop" if (
+                name = state["sitting_rear_braced_module"]
+                module = f"semi-reclined {name}" if (
                     _sitting_recline_prefix(state) == "semi-reclined"
                     or sharply_backward or sharp_backward_lean
-                ) else "knee-pop"
+                ) else name
                 if state.get("sitting_knee_pop_upright"):
-                    return f"Sitting{surf} in a knee-pop pose{heels_str}"
+                    return f"Sitting{surf} in a {name} pose{heels_str}"
                 return f"Sitting{surf} in a {module} pose{heels_str}{tail}"
             return f"Sitting{surf}{heels_str}{tail}"
         raw = state.get("sitting_base_text", "Sitting, leaning backward with the hands braced on the ground")
@@ -11360,6 +11361,10 @@ def _compile_sitting_pose_head_base(state: dict, heels_str: str) -> str:
 
 def _sitting_has_sharp_backward_pitch(state: dict) -> bool:
     torso_pitch = state.get("torso_base_pitch", "")
+    # The knee-up family turns semi-reclined as soon as the torso is pitched back.
+    if (state.get("pose_archetype") == "sitting_rear_braced" and state.get("sitting_knee_pop_flow")
+            and "pitched backward" in torso_pitch.lower()):
+        return True
     return bool(
         re.search(r"\bsharply\b.*\bbackward\b|\bbackward\b.*\bsharply\b", torso_pitch, re.I)
         or (state.get("torso_lean_direction") == "backward"
@@ -11454,7 +11459,7 @@ def _build_sitting_recline_node(state: dict) -> dict:
 
 
 def _build_sitting_rear_brace_node(state: dict) -> dict:
-    node = {
+    return {
         "id": "sitting_rear_brace",
         "title": "Rear-Braced Sitting — Hand / Arm / Elbow Support",
         "prompt": "Choose how the backward-leaning sit is braced:",
@@ -11491,19 +11496,6 @@ def _build_sitting_rear_brace_node(state: dict) -> dict:
             },
         ],
     }
-
-    if not state.get("sitting_knee_pop_flow"):
-        return node
-    for option in node["options"]:
-        option["updates"]["sitting_knee_pop_upright"] = False
-    node["title"] = "Seated Knee-Pop — Upright or Leaning Back"
-    node["prompt"] = "Sitting upright, or leaning backward with which support?"
-    node["options"].insert(0, {
-        "id": "knee_pop_upright",
-        "label": "Upright — not leaning back",
-        "updates": {"sitting_rear_brace_clause": "", "sitting_knee_pop_upright": True},
-    })
-    return node
 
 
 def _build_sitting_rear_braced_module_node(state: dict) -> dict:
@@ -12043,11 +12035,53 @@ def _compile_sitting_leg_lift_dimensions(state: dict) -> str:
     return f"{pose}; the thighs are level, with {elevation}{cross}."
 
 
+_SITTING_KNEE_UP_MODULES = ("knee-up", "knee-pop", "knee-up half-butterfly", "knee-up crossed")
+
+
+def _build_sitting_knee_up_module_node(state: dict) -> dict:
+    return {
+        "id": "sitting_knee_up_module",
+        "title": "Knee-Up — Other Leg",
+        "prompt": "One knee is raised. What is the other leg doing?",
+        "options": [
+            {"id": option_id, "label": label, "updates": {"sitting_rear_braced_module": module}}
+            for option_id, label, module in (
+                ("__silent_default__", "Knee-up (other leg not specified)", "knee-up"),
+                ("knee_up_pop", "Knee-pop (other leg extended)", "knee-pop"),
+                ("knee_up_half_butterfly", "Knee-up half-butterfly (other leg bent out flat)", "knee-up half-butterfly"),
+                ("knee_up_crossed", "Knee-up crossed (other leg folded in front, under the raised knee)", "knee-up crossed"),
+            )
+        ],
+    }
+
+
+def _sitting_knee_up_templates(state: dict) -> list[tuple[str, str, str]]:
+    """The single leg clause for the knee-up modules that need no detail page."""
+    module = state.get("sitting_rear_braced_module")
+    visible = compute_visibility_flags(state)["knees_visible"]
+    phrases = _sitting_single_side_phrases(state, "sitting_knee_pop_side")
+    leg, thigh, other_leg, other_thigh = phrases[0], phrases[1], phrases[3], phrases[4]
+    ground = "ground" if state.get("sitting_surface_type", "floor") == "floor" else "raised surface"
+    if not visible:
+        thigh = phrases[6]
+        raised = f"{thigh} is angled upward"
+        rest = {"knee-up half-butterfly": f", while {other_thigh} is level and angled outward",
+                "knee-up crossed": f", while {other_thigh} is level and angled inward beneath it"}
+    else:
+        bend = {"slight": "slightly bent", "sharp": "sharply bent"}.get(
+            state.get("sitting_knee_pop_bend_tier"), "bent")
+        raised = f"{leg} is {bend} with the knee raised"
+        rest = {"knee-up half-butterfly": f", while {other_leg} is bent and lies flat on the {ground}, angled out to the side",
+                "knee-up crossed": f", while {other_leg} is folded in front along the {ground}, crossed beneath the raised knee"}
+    clause = f"{raised}{rest.get(module, '')}__TOE_PROP__."
+    return [("knee_up", "", clause[0].upper() + clause[1:])]
+
+
 def _build_sitting_knee_pop_side_node(state: dict) -> dict:
     vis = compute_visibility_flags(state)
     unit = "leg" if vis["knees_visible"] else "thigh"
     leg1, leg2 = get_leg_pair_labels(state)
-    return {
+    node = {
         "id": "sitting_knee_pop_side",
         "title": "Seated Knee-Pop — Bent-Upward Leg",
         "prompt": f"Which {unit} is bent upward in the knee-pop?",
@@ -12072,12 +12106,19 @@ def _build_sitting_knee_pop_side_node(state: dict) -> dict:
         ],
     }
 
+    if state.get("sitting_rear_braced_module") != "knee-pop":
+        node["title"] = "Knee-Up — Raised Leg"
+        node["prompt"] = f"Which {unit} has the raised knee?"
+        names = ("Unspecified", f"{leg1.capitalize()} {unit} raised", f"{leg2.capitalize()} {unit} raised")
+        for option, name in zip(node["options"], names):
+            option["label"] = name
+    return node
 
 
 def _build_sitting_knee_pop_bend_node(state: dict) -> dict:
     return {
         "id": "sitting_knee_pop_bend",
-        "title": "Seated Knee-Pop — Raised Knee Bend",
+        "title": "Knee-Up — Raised Knee Bend",
         "prompt": "How sharply is the raised knee bent?",
         "options": [
             {"id": "kneepop_bend_slight", "label": "Slightly bent", "updates": {"sitting_knee_pop_bend_tier": "slight", "sitting_knee_pop_choice": ""}},
@@ -12087,6 +12128,8 @@ def _build_sitting_knee_pop_bend_node(state: dict) -> dict:
     }
 
 def _sitting_knee_pop_templates(state: dict) -> list[tuple[str, str, str]]:
+    if state.get("sitting_rear_braced_module") in ("knee-up", "knee-up half-butterfly", "knee-up crossed"):
+        return _sitting_knee_up_templates(state)
     vis = compute_visibility_flags(state)
     surf_type = state.get("sitting_surface_type", "floor")
     surf_noun = "ground" if surf_type == "floor" else "raised surface"
@@ -13377,7 +13420,7 @@ def _is_sitting_structured_legs_active(state: dict) -> bool:
         return True
     if arch == "sitting_leg_lift" and state.get("sitting_leg_lift_v2"):
         return state.get("sitting_lift_count", "both") in ("both", "single")
-    if arch == "sitting_rear_braced" and state.get("sitting_rear_braced_flow") and state.get("sitting_rear_braced_module") == "knee-pop":
+    if arch == "sitting_rear_braced" and state.get("sitting_rear_braced_flow") and state.get("sitting_rear_braced_module") in _SITTING_KNEE_UP_MODULES:
         return True
     return False
 
@@ -13593,7 +13636,7 @@ def _raw_sitting_leg_entry(state: dict, phase3_fn=None) -> str:
     arch = state.get("pose_archetype", "")
     if arch == "sitting_crossed":
         return "sitting_crossed_over_leg"
-    if arch == "sitting_rear_braced" and state.get("sitting_rear_braced_flow") and state.get("sitting_rear_braced_module") == "knee-pop":
+    if arch == "sitting_rear_braced" and state.get("sitting_rear_braced_flow") and state.get("sitting_rear_braced_module") in _SITTING_KNEE_UP_MODULES:
         return "sitting_knee_pop_side"
     if arch == "sitting_l_tuck":
         return "sitting_l_tuck_thigh_fold"
@@ -14042,7 +14085,7 @@ def _sitting_stagger_eligible(state: dict) -> bool:
         "sitting_thigh_lift",
     ):
         return False
-    if arch == "sitting_rear_braced" and state.get("sitting_rear_braced_flow") and state.get("sitting_rear_braced_module") == "knee-pop":
+    if arch == "sitting_rear_braced" and state.get("sitting_rear_braced_flow") and state.get("sitting_rear_braced_module") in _SITTING_KNEE_UP_MODULES:
         return False
     if state.get("sitting_crossed_flow") or _is_sitting_crossed_active(state) or bool(state.get("crossed_legs_modifier")):
         return False
@@ -14146,7 +14189,7 @@ def _sitting_shin_cross_eligible(state: dict) -> bool:
         "straddling",
     ):
         return False
-    if arch == "sitting_rear_braced" and state.get("sitting_rear_braced_flow") and state.get("sitting_rear_braced_module") == "knee-pop":
+    if arch == "sitting_rear_braced" and state.get("sitting_rear_braced_flow") and state.get("sitting_rear_braced_module") in _SITTING_KNEE_UP_MODULES:
         return False
     if arch in ("sitting_thigh_lift", "sitting_leg_lift") and state.get("sitting_lift_count", "both") != "both":
         return False
@@ -17191,6 +17234,7 @@ NODE_BUILDERS = {
     "sitting_leg_lift_detail": _build_sitting_leg_lift_detail_node,
     "sitting_leg_lift_thigh_cross": _build_sitting_leg_lift_thigh_cross_node,
     "sitting_leg_lift_thigh_cross_depth": _build_sitting_leg_lift_thigh_cross_depth_node,
+    "sitting_knee_up_module": _build_sitting_knee_up_module_node,
     "sitting_knee_pop_side": _build_sitting_knee_pop_side_node,
     "sitting_knee_pop_bend": _build_sitting_knee_pop_bend_node,
     "sitting_knee_pop_detail": _build_sitting_knee_pop_detail_node,
@@ -18040,7 +18084,7 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
         if arch in ("sitting_straddling", "straddling"):
             return "straddling_archetype"
         if arch == "sitting_rear_braced" and state.get("sitting_rear_braced_flow"):
-            return "sitting_rear_brace"
+            return "sitting_knee_up_module" if state.get("sitting_knee_pop_flow") else "sitting_rear_brace"
         if arch in ("sitting_ledge_overhang", "sitting_ledge_hover") or arch == "sitting_glute_shelf" and (
                 _is_ledge_sit(state) or "lap-dance" in state.get("sitting_base_text", "")):
             return _resolve_post_leg_phase3_entry(state)
@@ -18074,7 +18118,7 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
     if current_node_id == "sitting_recline":
         return "sitting_surface"
 
-    if current_node_id == "sitting_rear_brace":
+    if current_node_id in ("sitting_rear_brace", "sitting_knee_up_module"):
         return "sitting_surface"
 
     if current_node_id == "sitting_rear_braced_module":
@@ -18156,11 +18200,13 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
     if current_node_id == "sitting_leg_lift_thigh_cross_depth":
         return _resolve_sitting_post_leg_entry(state)
 
-    if current_node_id == "sitting_knee_pop_side":
-        return "sitting_knee_pop_bend" if compute_visibility_flags(state)["knees_visible"] else "sitting_knee_pop_detail"
+    if current_node_id == "sitting_knee_pop_side" and compute_visibility_flags(state)["knees_visible"]:
+        return "sitting_knee_pop_bend"
 
-    if current_node_id == "sitting_knee_pop_bend":
-        return "sitting_knee_pop_detail"
+    if current_node_id in ("sitting_knee_pop_side", "sitting_knee_pop_bend"):
+        if state.get("sitting_rear_braced_module") == "knee-pop":
+            return "sitting_knee_pop_detail"
+        return _resolve_sitting_post_leg_entry(state)
 
     if current_node_id == "sitting_knee_pop_detail":
         return _resolve_sitting_post_leg_entry(state)

@@ -128,7 +128,8 @@ _NODE_HEADERS: dict[str, tuple[str, str | None]] = {
     "sitting_thigh_lift_cross_over": ("Thigh-Lift — Thigh Crossing", "Are the thighs crossed? If so, which thigh crosses over which?"),
     "sitting_thigh_lift_cross_depth": ("Thigh-Lift — Crossing Depth", "How deeply do the thighs cross?"),
     "sitting_leg_lift_detail": ("Seated Shin-Lift — Shin Height", "How high is the shin raised from its lowered position?"),
-    "sitting_knee_pop_side": ("Seated Knee-Pop — Bent-Upward Leg", "Which leg is bent upward?"),
+    "sitting_knee_pop_side": ("Knee-Up — Raised Leg", "Which leg has the raised knee?"),
+    "sitting_knee_up_module": ("Knee-Up — Other Leg", "What is the other leg doing?"),
     "sitting_knee_pop_detail": ("Seated Knee-Pop — Legs", "Bent-leg and extended-leg geometry:"),
     "sitting_spread_detail": ("Seated Spread — Legs", "Spread width, knee bend, and shin angle:"),
     "sitting_splay_mode": ("Seated Splay-Sit — Symmetry", "Symmetrical vs. asymmetrical splay-sit:"),
@@ -1171,9 +1172,6 @@ def _dynamic_header(tab: str, node_id: str, node: dict, state: dict) -> tuple[st
                 return (f"{reg} — Cause", "Frame edge, mirror edge, or occluding object:")
             if stage == "more":
                 return ("Cutoff / Occlusion — Add Another?", node.get("prompt"))
-
-    if node_id == "sitting_rear_brace" and any(o.get("id") == "knee_pop_upright" for o in node.get("options", [])):
-        return ("Seated Knee-Pop — Upright or Leaning Back", "Sitting upright, or leaning back with which support?")
 
     return _NODE_HEADERS.get(node_id, (None, None))
 
