@@ -135,6 +135,7 @@ class LapDanceSitTests(unittest.TestCase):
             second = plates('sitting_ledge_menu')
             second.pop('__silent_default__', None)
             self.assertEqual(second, {'sit_ledge_sit': 'Ass sit',
+                                      'sit_ledge_sit_knee_pop': 'Knee-pop ass-sit',
                                       'sit_ledge_sit_glute_shelf': 'Ass sit + glute shelf',
                                       'sit_ledge_sit_hover': 'Ass hover + glute shelf',
                                       'sit_ledge_sit_overhang': 'Ass sit overhang',

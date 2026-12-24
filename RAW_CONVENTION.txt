@@ -1175,6 +1175,8 @@ Ass-sit page: ass-sit, ass-sit with glute shelf, and overhang ass-sit are chosen
 Ass-hover glute-shelf (Sitting on a raised surface in a glute-shelf ass-hover pose): the same pose as the glute-shelf ass-sit, but the model has lifted the hips slightly off the surface with the hands. Chosen behind the Ass sit plate; leg configuration is omitted.
 Hover-overhang (Crouching page): the overhang while hovering over the object instead of sitting on it (Crouching over a raised surface / a chair in a partial hover-overhang / full hover-overhang pose). It asks the same questions as the overhang ass-sit (partial or full; full only: legs visible or inner thigh only, then leg spread or inner thighs), then the object. It asks no squat leg questions and takes no glute-shelf wording.
 
+Knee-pop ass-sit (Sitting on a raised surface in a knee-pop ass-sit pose): chosen behind the Ass sit plate. One knee is raised and the other leg extended, using the seated knee-pop questions (raised side, knee bend, then the extended leg: along the surface, loosely extended, or down off the edge).
+
 Overhang tiers: after choosing the overhang ass-sit, choose Partial overhang or Full overhang (Sitting on a raised surface in a partial-overhang / full-overhang ass-sit pose).
 Support surfaces: Reversed chair is a chair turned around and sat on the other way (a reversed chair). Infinity pool edge (an infinity pool edge), Bathtub rim (a bathtub rim) and Hot tub rim (a hot tub rim) are chosen behind Pool edge / rim.
 Further support surfaces: Cushioned surface (a cushioned surface), a generic choice for something soft that cannot be identified, and Sink (a sink).

@@ -1126,6 +1126,8 @@ def resolve_next_node_id_extended(current_node_id: Optional[str], state: dict) -
     if current_node_id in ("sitting_archetype", "sitting_ledge_menu"):
         if arch in ("sitting_straddling", "straddling"):
             return "straddling_archetype"
+        if trees._is_knee_pop_ass_sit(state):
+            return trees._raw_sitting_leg_entry(state, _resolve_post_leg_phase3_entry_ext)
         if arch == "sitting_rear_braced" and state.get("sitting_rear_braced_flow"):
             return "sitting_knee_up_module" if state.get("sitting_knee_pop_flow") else "sitting_rear_brace"
         if arch in ("sitting_ledge_overhang", "sitting_ledge_hover") or arch == "sitting_glute_shelf" and (

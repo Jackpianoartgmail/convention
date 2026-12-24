@@ -1257,6 +1257,8 @@ _SITTING_SEAT_HEIGHT_VALUES = ("low", "standard-height", "high")
 def _is_ledge_sit(state: Dict[str, Any]) -> bool:
     """Ass-sit, alone, overhanging, or combined with a glute shelf."""
     arch = state.get("pose_archetype")
+    if _is_knee_pop_ass_sit(state):
+        return True
     return arch in ("sitting_ledge_sit", "sitting_ledge_overhang", "sitting_ledge_hover") or (
         arch == "sitting_glute_shelf" and any(t in state.get("sitting_base_text", "") for t in ("ass-sit", "ledge-sit")))
 
@@ -9915,6 +9917,23 @@ def _ledge_sit_glute_shelf_option() -> dict:
             "label": "Sitting on a raised surface in a glute-shelf ass-sit pose", "updates": updates}
 
 
+def _ledge_sit_knee_pop_option() -> dict:
+    """Ass-sit with the seated knee-pop legs: one knee raised, the other leg extended."""
+    updates = dict(_ledge_sit_archetype_option()["updates"])
+    updates.update(pose_archetype="sitting_rear_braced", sitting_base_text="Sitting in a knee-pop ass-sit pose",
+                   sitting_rear_braced_flow=True, sitting_knee_pop_flow=True, sitting_knee_pop_upright=True,
+                   sitting_rear_braced_module="knee-pop", sitting_rear_brace_clause="",
+                   sitting_recline_flow=False, sitting_leg_lift_v2=False, _silenced_leg_config=False)
+    return {"id": "sit_ledge_sit_knee_pop",
+            "label": "Sitting on a raised surface in a knee-pop ass-sit pose (one knee raised, the other leg extended)",
+            "updates": updates}
+
+
+def _is_knee_pop_ass_sit(state: dict) -> bool:
+    return (state.get("pose_archetype") == "sitting_rear_braced"
+            and "knee-pop ass-sit" in state.get("sitting_base_text", ""))
+
+
 def _ledge_sit_overhang_option() -> dict:
     """The glute-shelf ass-sit with the overhang module in place of the glute shelf."""
     updates = dict(_ledge_sit_glute_shelf_option()["updates"])
@@ -10000,12 +10019,14 @@ def is_ledge_menu_pose(state: dict) -> bool:
     base = state.get("sitting_base_text", "")
     return (arch in ("sitting_ledge_menu_group", "sitting_ledge_sit", "sitting_ledge_overhang",
                      "sitting_ledge_hover", "sitting_lap_dance")
+            or _is_knee_pop_ass_sit(state)
             or arch == "sitting_glute_shelf" and ("ass-sit" in base or "ledge-sit" in base or "lap-dance" in base))
 
 
 def _build_sitting_ledge_menu_node(state: dict) -> dict:
     return {"id": "sitting_ledge_menu", "title": "Sitting — Ass sit", "prompt": "Which pose?",
-            "options": [_ledge_sit_archetype_option(), _ledge_sit_glute_shelf_option(),
+            "options": [_ledge_sit_archetype_option(), _ledge_sit_knee_pop_option(),
+                        _ledge_sit_glute_shelf_option(),
                         _ledge_hover_glute_shelf_option(), _ledge_sit_overhang_option(), *_lap_dance_sit_options()]}
 
 
@@ -11543,6 +11564,8 @@ def _compile_sitting_pose_head_base(state: dict, heels_str: str) -> str:
             head, sep, tail = raw.partition(",")
             return f"{head}{surf} in {art} {full_mod} pose{heels_str}{sep}{tail}"
         return f"Sitting{surf} in {art} {full_mod} pose{heels_str}"
+    if _is_knee_pop_ass_sit(state):
+        return f"Sitting{surf or ' on a raised surface'} in a knee-pop ass-sit pose{heels_str}"
     if arch == "sitting_ledge_sit":
         return f"Sitting{surf or ' on a raised surface'} in an ass-sit pose{heels_str}"
     if arch == "sitting_lap_dance":
@@ -18376,6 +18399,8 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
     if current_node_id in ("sitting_archetype", "sitting_ledge_menu"):
         if arch in ("sitting_straddling", "straddling"):
             return "straddling_archetype"
+        if _is_knee_pop_ass_sit(state):
+            return _raw_sitting_leg_entry(state)
         if arch == "sitting_rear_braced" and state.get("sitting_rear_braced_flow"):
             return "sitting_knee_up_module" if state.get("sitting_knee_pop_flow") else "sitting_rear_brace"
         if arch in ("sitting_ledge_overhang", "sitting_ledge_hover") or arch == "sitting_glute_shelf" and (
