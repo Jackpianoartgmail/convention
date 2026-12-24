@@ -3864,6 +3864,7 @@ class Workspace:
                     _migrate_ledge_sit_choices(data[img])
                     trees.migrate_elevation_wording(data[img]['state'])
                     trees.migrate_straddle_sit_wording(data[img]['state'])
+                    trees.migrate_inner_thigh_wording(data[img]['state'])
                 else:
                     data[img] = _default_image_record()
             self.folder, self.images, self.data = p, images, data

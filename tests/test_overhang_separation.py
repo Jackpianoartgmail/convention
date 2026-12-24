@@ -8,7 +8,7 @@ import app
 class OverhangSeparationTests(unittest.TestCase):
     def test_visible_legs_get_leg_spread_instead_of_inner_thigh_wording(self):
         for air, option, pose_end, legs in (
-                (False, 'sit_overhang_inner_parted', 'ass-sit pose, with the inner thighs parted', None),
+                (False, 'sit_overhang_inner_parted', 'ass-sit pose, with the inner thighs open', None),
                 (True, 'sit_overhang_spread_apart', 'ass-sit pose', 'The legs are spread apart.')):
             with self.subTest(air=air), tempfile.TemporaryDirectory() as temp:
                 (Path(temp) / 'a.png').write_bytes(b'x')
@@ -31,6 +31,13 @@ class OverhangSeparationTests(unittest.TestCase):
                 fields = app.trees.compile_all_fields(record['state'])
                 self.assertTrue(fields['POSE DESCRIPTION'].rstrip('.').endswith(pose_end), fields['POSE DESCRIPTION'])
                 self.assertEqual(fields.get('LEG CONFIGURATION'), legs)
+
+    def test_saved_parted_wording_becomes_open(self):
+        state = {'sitting_overhang_inner': 'fully parted', 'macro_inner_thigh_state': 'parted',
+                 'supine_base_text': 'Lying on back, with the inner thighs parted'}
+        app.trees.migrate_inner_thigh_wording(state)
+        self.assertEqual(state, {'sitting_overhang_inner': 'wide open', 'macro_inner_thigh_state': 'open',
+                                 'supine_base_text': 'Lying on back, with the inner thighs open'})
 
     def test_partial_overhang_skips_the_separation_page(self):
         with tempfile.TemporaryDirectory() as temp:

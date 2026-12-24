@@ -5267,20 +5267,20 @@ def _build_standing_archetype_node(state: Dict[str, Any]) -> Dict[str, Any]:
             },
             {
                 "id": "standing_slab_parted",
-                "label": "Standing, with the inner thighs parted (Hip-cropped macro slab)",
+                "label": "Standing, with the inner thighs open (Hip-cropped macro slab)",
                 "updates": {
                     "pose_archetype": "standing_macro_slab",
                     "standing_mode": "macro_slab",
-                    "macro_inner_thigh_state": ", with the inner thighs parted",
+                    "macro_inner_thigh_state": ", with the inner thighs open",
                 },
             },
             {
                 "id": "standing_slab_fully_parted",
-                "label": "Standing, with the inner thighs fully parted (Hip-cropped macro slab)",
+                "label": "Standing, with the inner thighs wide open (Hip-cropped macro slab)",
                 "updates": {
                     "pose_archetype": "standing_macro_slab",
                     "standing_mode": "macro_slab",
-                    "macro_inner_thigh_state": ", with the inner thighs fully parted",
+                    "macro_inner_thigh_state": ", with the inner thighs wide open",
                 },
             },
         ]
@@ -8322,20 +8322,20 @@ def _build_bending_over_archetype_node(state: Dict[str, Any]) -> Dict[str, Any]:
         },
         {
             "id": "bo_glute_crest_parted",
-            "label": "Bending over in a glute-crest pose, with the inner thighs parted (Torso & pelvis 100% omitted)",
+            "label": "Bending over in a glute-crest pose, with the inner thighs open (Torso & pelvis 100% omitted)",
             "updates": {
                 "pose_archetype": "bending_over_glute_crest",
-                "macro_inner_thigh_state": ", with the inner thighs parted",
+                "macro_inner_thigh_state": ", with the inner thighs open",
                 "prop_occlusion": "glute_crest_torso_and_legs_occluded",
                 "primary_framing": "Hip-cropped framing",
             },
         },
         {
             "id": "bo_glute_crest_fully_parted",
-            "label": "Bending over in a glute-crest pose, with the inner thighs fully parted (Torso & pelvis 100% omitted)",
+            "label": "Bending over in a glute-crest pose, with the inner thighs wide open (Torso & pelvis 100% omitted)",
             "updates": {
                 "pose_archetype": "bending_over_glute_crest",
-                "macro_inner_thigh_state": ", with the inner thighs fully parted",
+                "macro_inner_thigh_state": ", with the inner thighs wide open",
                 "prop_occlusion": "glute_crest_torso_and_legs_occluded",
                 "primary_framing": "Hip-cropped framing",
             },
@@ -8373,19 +8373,19 @@ def _build_nadir_undershot_archetype_node(state: Dict[str, Any]) -> Dict[str, An
             },
             {
                 "id": "pu_glute_crest_parted",
-                "label": "Pelvic undershot in a glute-crest pose, with the inner thighs parted",
+                "label": "Pelvic undershot in a glute-crest pose, with the inner thighs open",
                 "updates": {
                     "pose_archetype": "pelvic_undershot_glute_crest",
-                    "macro_inner_thigh_state": ", with the inner thighs parted",
+                    "macro_inner_thigh_state": ", with the inner thighs open",
                     "prop_occlusion": "glute_crest_torso_and_legs_occluded",
                 },
             },
             {
                 "id": "pu_glute_crest_fully_parted",
-                "label": "Pelvic undershot in a glute-crest pose, with the inner thighs fully parted",
+                "label": "Pelvic undershot in a glute-crest pose, with the inner thighs wide open",
                 "updates": {
                     "pose_archetype": "pelvic_undershot_glute_crest",
-                    "macro_inner_thigh_state": ", with the inner thighs fully parted",
+                    "macro_inner_thigh_state": ", with the inner thighs wide open",
                     "prop_occlusion": "glute_crest_torso_and_legs_occluded",
                 },
             },
@@ -9836,7 +9836,7 @@ def _build_sitting_overhang_node(state: dict) -> dict:
                          "updates": {"sitting_overhang_tier": tier}} for tier in ("partial", "full")]}
 
 
-_OVERHANG_INNER_TIERS = (("pressed", "pressed together"), ("parted", "parted"), ("fully_parted", "fully parted"))
+_OVERHANG_INNER_TIERS = (("pressed", "pressed together"), ("parted", "open"), ("fully_parted", "wide open"))
 _OVERHANG_SPREAD_TIERS = (("hip", "at hip width"), ("apart", "spread apart"), ("wide", "spread wide apart"))
 
 
@@ -15987,8 +15987,8 @@ def _build_lying_on_back_archetype_node(state: dict) -> dict:
     if not knees_vis:
         for slab_id, slab_txt in [
             ("pressed", "pressed together"),
-            ("parted", "parted"),
-            ("fully_parted", "fully parted"),
+            ("parted", "open"),
+            ("fully_parted", "wide open"),
         ]:
             options.append({
                 "id": f"supine_macro_slab_{slab_id}",
@@ -19619,6 +19619,18 @@ def migrate_straddle_sit_wording(state: dict) -> None:
     if isinstance(clause, str):
         state["sitting_leg_clause"] = clause.replace(
             "angled outward in a straddle-sit", "angled slightly outward in a straddle-sit")
+
+
+def migrate_inner_thigh_wording(state: dict) -> None:
+    """Inner thighs are "open" / "wide open"; "parted" suggested a gap."""
+    for key, value in state.items():
+        if not isinstance(value, str):
+            continue
+        if key in ("macro_inner_thigh_state", "sitting_overhang_inner") and value in ("parted", "fully parted"):
+            state[key] = {"parted": "open", "fully parted": "wide open"}[value]
+        else:
+            state[key] = value.replace("inner thighs fully parted", "inner thighs wide open").replace(
+                "inner thighs parted", "inner thighs open")
 
 
 def migrate_elevation_wording(state: dict) -> None:
