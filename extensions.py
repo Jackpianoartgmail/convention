@@ -658,7 +658,7 @@ def get_node_extended(node_id: Optional[str], state: dict) -> dict:
 
     # Inject universal Silent Default at index 0
     opts = node.get("options", [])
-    if node_id not in ("pose_action", "hip_up_leg_visibility", "foreshortened_extent", "camera_vertical_facing", "kneeling_sit_type", "kneeling_feet_cross", "kneeling_upright_type", "kneeling_glute_arch_type", "kneeling_upright_menu", "kneeling_dog_menu", "kneeling_prop_menu", "sitting_knee_pop_bend", "torso_chest_pitch_degree", "torso_twist_direction", "torso_twist_degree", "sitting_thigh_lift_cross_over", "sitting_thigh_lift_cross_depth", "sitting_leg_lift_detail", "sitting_leg_lift_thigh_cross", "sitting_leg_lift_thigh_cross_depth", "full_alignment", "sitting_hip_sit_detail", "sitting_hip_sit_thigh_angle", "sitting_hip_sit_thigh_angle_degree", "sitting_hip_sit_upper_knee", "sitting_hip_sit_lower_knee", "sitting_hip_sit_shin_direction") and not trees._secondary_node_id(node_id) and (not opts or opts[0].get("id") != "__silent_default__"):
+    if node_id not in ("pose_action", "hip_up_leg_visibility", "foreshortened_extent", "camera_vertical_facing", "kneeling_sit_type", "kneeling_feet_cross", "kneeling_upright_type", "kneeling_glute_arch_type", "kneeling_upright_menu", "kneeling_dog_menu", "kneeling_prop_menu", "sitting_overhang_archetype", "sitting_knee_pop_bend", "torso_chest_pitch_degree", "torso_twist_direction", "torso_twist_degree", "sitting_thigh_lift_cross_over", "sitting_thigh_lift_cross_depth", "sitting_leg_lift_detail", "sitting_leg_lift_thigh_cross", "sitting_leg_lift_thigh_cross_depth", "full_alignment", "sitting_hip_sit_detail", "sitting_hip_sit_thigh_angle", "sitting_hip_sit_thigh_angle_degree", "sitting_hip_sit_upper_knee", "sitting_hip_sit_lower_knee", "sitting_hip_sit_shin_direction") and not trees._secondary_node_id(node_id) and (not opts or opts[0].get("id") != "__silent_default__"):
         silent_opt = {
             "id": "__silent_default__",
             "label": "🔇 Silent Default (Omit this step's clause from caption)",
@@ -755,6 +755,12 @@ def _resolve_post_leg_phase3_entry_ext(state: dict) -> str:
 def resolve_next_node_id_extended(current_node_id: Optional[str], state: dict) -> str:
     if not current_node_id:
         return "primary_framing"
+
+    if (current_node_id == "sitting_ledge_menu" and state.get("pose_archetype") == "sitting_ledge_overhang"
+            and not state.get("sitting_overhang_tier")):
+        return "sitting_overhang_archetype"
+    if current_node_id == "sitting_overhang_archetype":
+        return resolve_next_node_id_extended("sitting_ledge_menu", state)
 
     surface_next = trees._surface_route(current_node_id, state)
     if surface_next:

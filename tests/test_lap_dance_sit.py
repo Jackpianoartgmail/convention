@@ -56,13 +56,18 @@ class LapDanceSitTests(unittest.TestCase):
             record['pose_node_id'] = 'sitting_archetype'
             workspace.apply_option('pose', 'sitting_archetype', 'sit_ledge_menu', ['a.png'])
             workspace.apply_option('pose', 'sitting_ledge_menu', 'sit_ledge_sit_overhang', ['a.png'])
+            self.assertEqual(workspace.data['a.png']['pose_node_id'], 'sitting_overhang_archetype')
+            found = workspace.get_node_options('pose', 'sitting_overhang_archetype', 'a.png', ['a.png'])
+            self.assertEqual({o['id']: o['display_label'] for o in found.get('ui_buckets') or found['buckets']},
+                             {'sit_overhang_partial': 'Partial overhang', 'sit_overhang_full': 'Full overhang'})
+            workspace.apply_option('pose', 'sitting_overhang_archetype', 'sit_overhang_full', ['a.png'])
             self.assertEqual(workspace.data['a.png']['pose_node_id'], 'support_surface__sitting_ledge_menu')
             workspace.apply_option('pose', 'support_surface__sitting_ledge_menu', 'chair', ['a.png'])
             record = workspace.data['a.png']
             self.assertTrue(app.trees._is_leg_config_omitted(record['state']))
             self.assertNotIn(record['pose_node_id'], ('sitting_surface', 'sitting_seat_height'))
             compiled = app.trees.compile_all_fields(record['state'])
-            self.assertEqual(compiled['POSE DESCRIPTION'], 'Sitting on a chair in an overhang ledge-sit pose')
+            self.assertEqual(compiled['POSE DESCRIPTION'], 'Sitting on a chair in a full-overhang ledge-sit pose')
             self.assertFalse(compiled.get('LEG CONFIGURATION'))
 
     def test_ledge_hover_glute_shelf(self):

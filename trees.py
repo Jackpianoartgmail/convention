@@ -9619,10 +9619,18 @@ def _ledge_sit_overhang_option() -> dict:
     """The glute-shelf ledge-sit with the overhang module in place of the glute shelf."""
     updates = dict(_ledge_sit_glute_shelf_option()["updates"])
     updates.update(pose_archetype="sitting_ledge_overhang",
-                   sitting_base_text="Sitting in an overhang ledge-sit pose")
+                   sitting_base_text="Sitting in an overhang ledge-sit pose", sitting_overhang_tier="")
     return {"id": "sit_ledge_sit_overhang",
             "label": "Sitting on a raised surface in an overhang ledge-sit pose (partly off the back edge, sit bone airborne)",
             "updates": updates}
+
+
+def _build_sitting_overhang_node(state: dict) -> dict:
+    """The page behind the overhang plate: how far over the back edge."""
+    return {"id": "sitting_overhang_archetype", "title": "Sitting — Overhang", "prompt": "Partial or full overhang?",
+            "options": [{"id": f"sit_overhang_{tier}",
+                         "label": f"Sitting on a raised surface in a {tier}-overhang ledge-sit pose",
+                         "updates": {"sitting_overhang_tier": tier}} for tier in ("partial", "full")]}
 
 
 def _ledge_hover_glute_shelf_option() -> dict:
@@ -11177,7 +11185,9 @@ def _compile_sitting_pose_head_base(state: dict, heels_str: str) -> str:
     if arch == "sitting_glute_shelf" and _is_ledge_sit(state):
         return f"Sitting{surf or ' on a raised surface'} in a glute-shelf ledge-sit pose"
     if arch == "sitting_ledge_overhang":
-        return f"Sitting{surf or ' on a raised surface'} in an overhang ledge-sit pose"
+        tier = state.get("sitting_overhang_tier")
+        module = f"a {tier}-overhang" if tier else "an overhang"
+        return f"Sitting{surf or ' on a raised surface'} in {module} ledge-sit pose"
     if arch == "sitting_ledge_hover":
         return f"Sitting{surf or ' on a raised surface'} in a glute-shelf ledge-hover pose"
     if arch == "sitting_perch_sit":
@@ -17029,6 +17039,7 @@ NODE_BUILDERS = {
     "pelvis_leg_regime": _build_pelvis_leg_regime_node,
     "sitting_archetype": _build_sitting_archetype_node,
     "sitting_ledge_menu": _build_sitting_ledge_menu_node,
+    "sitting_overhang_archetype": _build_sitting_overhang_node,
     "sitting_recline": _build_sitting_recline_node,
     "sitting_rear_brace": _build_sitting_rear_brace_node,
     "sitting_rear_braced_module": _build_sitting_rear_braced_module_node,
@@ -17575,6 +17586,12 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
     vis = compute_visibility_flags(state)
     root = state.get("root_posture", "standing")
     arch = state.get("pose_archetype", "")
+
+    if (current_node_id == "sitting_ledge_menu" and state.get("pose_archetype") == "sitting_ledge_overhang"
+            and not state.get("sitting_overhang_tier")):
+        return "sitting_overhang_archetype"
+    if current_node_id == "sitting_overhang_archetype":
+        return resolve_next_node_id("sitting_ledge_menu", state)
 
     surface_next = _surface_route(current_node_id, state)
     if surface_next:

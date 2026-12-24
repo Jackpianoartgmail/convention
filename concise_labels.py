@@ -55,6 +55,7 @@ _NODE_HEADERS: dict[str, tuple[str, str | None]] = {
     "kneeling_archetype": ("Kneeling — Pose", "Kneeling or floor-fold module:"),
     "sitting_archetype": ("Sitting — Pose", "Seated pose module:"),
     "sitting_ledge_menu": ("Sitting — Ledge-sit", "Which pose?"),
+    "sitting_overhang_archetype": ("Sitting — Overhang", "Partial or full overhang?"),
     "straddling_archetype": ("Straddling — Support", "Straddled prop or figure:"),
     "lying_on_back_archetype": ("Lying on Back — Pose", "Supine pose module:"),
     "lying_on_side_archetype": ("Lying on Side — Pose", "Side-lying pose module:"),
@@ -230,6 +231,8 @@ _EXACT_BY_ID: dict[str, str] = {
     "sit_ledge_sit_glute_shelf": "Ledge-sit + glute shelf",
     "sit_ledge_sit_hover": "Ledge-hover + glute shelf",
     "sit_ledge_sit_overhang": "Ledge-sit overhang",
+    "sit_overhang_partial": "Partial overhang",
+    "sit_overhang_full": "Full overhang",
     "sit_lap_dance": "Lap-dance pose",
     "sit_lap_dance_glute_shelf": "Lap-dance pose + glute shelf",
     # Entry profile

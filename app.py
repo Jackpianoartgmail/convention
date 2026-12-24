@@ -1374,7 +1374,7 @@ def _independent_distal_node(state: dict, raw: dict, group: dict) -> dict:
 # The later Phase 2 mechanics and all other workflow pages retain their labels.
 _POSE_ARCHETYPE_NODES = frozenset({
     "kneeling_sit_type", "kneeling_upright_type", "kneeling_glute_arch_type", "kneeling_upright_menu", "kneeling_dog_menu", "kneeling_prop_menu", "standing_archetype", "bending_over_archetype", "nadir_undershot_archetype",
-    "crouching_archetype", "kneeling_archetype", "sitting_archetype", "sitting_ledge_menu",
+    "crouching_archetype", "kneeling_archetype", "sitting_archetype", "sitting_ledge_menu", "sitting_overhang_archetype",
     "straddling_archetype", "lying_on_back_archetype", "lying_on_side_archetype",
     "lying_on_stomach_archetype",
 })
