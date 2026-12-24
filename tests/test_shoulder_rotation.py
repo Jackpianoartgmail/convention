@@ -18,6 +18,14 @@ class ShoulderRotationTests(unittest.TestCase):
         state.update(updates)
         return state
 
+    def test_rotated_shoulders_tick_needs_no_chest_twist(self):
+        node = trees.get_node("shoulder_tilt", self.state())
+        self.assertEqual([m["id"] for m in node["modifiers"]], ["head_tilted", "shoulder_rotated"])
+        state = self.state(torso_axial_twist=False, shoulder_rotated=True)
+        self.assertIn("with the shoulders rotated", trees.compile_all_fields(state)["TORSO ORIENTATION"])
+        state.update(shoulder_tilt_active=True, shoulder_tilt_side="left")
+        self.assertIn("the shoulders tilted left and rotated", trees.compile_all_fields(state)["TORSO ORIENTATION"])
+
     def test_twist_is_asked_once_and_captioned_once(self):
         state = self.state()
         self.assertEqual(trees.resolve_next_node_id("torso_twist_degree", state),

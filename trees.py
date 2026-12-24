@@ -4585,9 +4585,7 @@ def _needs_shoulder_tilt(state: Dict[str, Any]) -> bool:
 
 
 def _shoulder_rotation_available(state: Dict[str, Any]) -> bool:
-    """The former shoulder-rotation toggle only applies to an explicit torso twist."""
-    if not state.get("torso_axial_twist") or state.get("_silenced_torso_twist", False):
-        return False
+    """Shoulder rotation is noted on its own, with or without a chest twist."""
     if _is_torso_omitted(state) or state.get("secondary_crop") == "upper_torso_cropped":
         return False
     return not any(region in ("head_shoulders", "upper_torso", "torso", "torso_pelvis") and level == "entire"
@@ -4602,7 +4600,9 @@ def _build_shoulder_tilt_node(state: Dict[str, Any]) -> Dict[str, Any]:
                     "shoulder_tilt_context": list(anchors), "updates": {"shoulder_tilt_side": side}}
                    for side in anchors)
     modifiers = [{"id": "head_tilted", "label": "Tilted head",
-                  "description": "Optionally note a tilted head independently of shoulder tilt; no direction is inferred."}]
+                  "description": "Optionally note a tilted head independently of shoulder tilt; no direction is inferred."},
+                 {"id": "shoulder_rotated", "label": "Rotated shoulders",
+                  "description": "The shoulders are rotated without the chest twisting; no direction is inferred."}]
     return {"id": "shoulder_tilt", "title": "Shoulder Tilt",
             "prompt": "Choose the side toward the lower shoulder.",
             "options": options, "modifiers": modifiers}
@@ -4625,11 +4625,11 @@ def _append_shoulder_tilt(state: Dict[str, Any], text: str) -> str:
 def _append_shoulder_rotation(state: Dict[str, Any], text: str) -> str:
     if not _shoulder_rotation_available(state):
         return text
-    # Preserve captions in older saved workspaces created with the former toggle.
-    if state.get("shoulder_rotated"):
-        legacy = "the shoulders rotated slightly to the side"
-        return "With " + _join_parallel_details([text[5:] if text.startswith("With ") else text, legacy])
-    return text
+    if not state.get("shoulder_rotated"):
+        return text
+    if text.startswith("With the shoulders tilted "):
+        return text + " and rotated"
+    return "With the shoulders rotated"
 
 
 def _build_pelvis_orientation_node(state: Dict[str, Any]) -> Dict[str, Any]:

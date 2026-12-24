@@ -28,15 +28,7 @@ class TorsoChestTwistTierTests(unittest.TestCase):
         self.assertEqual([o["updates"]["torso_axial_twist_direction"] for o in node["options"]],
                          ["towards_camera", "away_from_camera"])
 
-    def test_camera_relative_rotation_requires_an_explicit_twist(self):
-        self.assertTrue(trees._shoulder_rotation_available({
-            "root_posture": "standing", "primary_framing": "Full-body framing",
-            "torso_axial_twist": True,
-        }))
-        self.assertFalse(trees._shoulder_rotation_available({
-            "root_posture": "standing", "primary_framing": "Full-body framing",
-            "torso_axial_twist": False, "shoulder_tilt_active": True,
-        }))
+    def test_old_rotation_direction_answers_stay_silent(self):
         state = {"root_posture": "standing", "primary_framing": "Full-body framing",
                  "torso_axial_twist": False, "shoulder_rotation_direction": "away_from_camera",
                  "shoulder_rotation_degree": "strong"}

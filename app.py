@@ -2693,7 +2693,9 @@ def _choice_path(rec, tab):
             if tab == "pose" and node_id == "pelvis_orientation":
                 entry["pose_modifiers"] = ["side-sway"] if st.get("pelvis_side_sway", False) else []
             if tab == "pose" and node_id == "shoulder_tilt":
-                entry["pose_modifiers"] = ["head tilted"] if st.get("head_tilted", False) else []
+                entry["pose_modifiers"] = [word for key, word in (("head_tilted", "head tilted"),
+                                                                 ("shoulder_rotated", "rotated shoulders"))
+                                          if st.get(key, False)]
             if tab == "pose" and node_id in ("standing_lift_height", "standing_leg_details") and st.get("standing_wall_braced"):
                 entry["pose_modifiers"] = ["foot braced against a vertical surface"]
             if (
@@ -11820,7 +11822,7 @@ async function renderBuckets() {
       state.items[img]?.state?.[modifier.id] !== false : !!state.items[img]?.state?.[modifier.id]);
     const enabled = modifierStates.length > 0 && modifierStates.every(Boolean);
     const mixed = modifierStates.some(Boolean) && !enabled;
-    const isCheckbox = ["head_tilted", "standing_wall_braced", "knee_up_knees_visible", "pose_dance", "pose_locomotion", "sitting_quarantined", "sitting_crossed_under_thigh", "sitting_hip_sit_edge", "crouch_glute_shelf", "torso_bent_laterally", "torso_support_arm_bent"].includes(modifier.id);
+    const isCheckbox = ["head_tilted", "shoulder_rotated", "standing_wall_braced", "knee_up_knees_visible", "pose_dance", "pose_locomotion", "sitting_quarantined", "sitting_crossed_under_thigh", "sitting_hip_sit_edge", "crouch_glute_shelf", "torso_bent_laterally", "torso_support_arm_bent"].includes(modifier.id);
     button.setAttribute(isCheckbox ? "aria-checked" : "aria-pressed", mixed ? "mixed" : String(enabled));
     button.disabled = modifierStates.length === 0 || (!!editMode && modifier.id === "sitting_quarantined");
     if (modifier.id === "sitting_quarantined") {
@@ -11829,7 +11831,7 @@ async function renderBuckets() {
         ? modifier.description
         : "Select misplaced images (or drag onto this button) to quarantine them.";
     } else {
-      const stableShoulderToggle = modifier.id === "head_tilted";
+      const stableShoulderToggle = modifier.id === "head_tilted" || modifier.id === "shoulder_rotated";
       button.firstChild.textContent = stableShoulderToggle || ["knee_up_knees_visible", "pose_dance", "pose_locomotion", "sitting_crossed_under_thigh", "sitting_hip_sit_edge", "crouch_glute_shelf", "torso_bent_laterally", "torso_support_arm_bent"].includes(modifier.id) ? modifier.label :
         `${modifier.label} — pose modifier (${mixed ? "Mixed" : enabled ? "On" : "Off"})`;
       button.querySelector(".modifier-note").textContent = stableShoulderToggle
@@ -12085,7 +12087,7 @@ function buildChoiceControls({nodeDef, nodeId, tab, editMode, updateFootLiftButt
     b.type = "button";
     b.className = "bucket bucket-target modifier-bucket";
     b.dataset.optId = modifier.id;
-    if (["head_tilted", "standing_wall_braced", "knee_up_knees_visible", "pose_dance", "pose_locomotion", "sitting_quarantined", "sitting_crossed_under_thigh", "sitting_hip_sit_edge", "crouch_glute_shelf", "torso_bent_laterally", "torso_support_arm_bent"].includes(modifier.id)) b.setAttribute("role", "checkbox");
+    if (["head_tilted", "shoulder_rotated", "standing_wall_braced", "knee_up_knees_visible", "pose_dance", "pose_locomotion", "sitting_quarantined", "sitting_crossed_under_thigh", "sitting_hip_sit_edge", "crouch_glute_shelf", "torso_bent_laterally", "torso_support_arm_bent"].includes(modifier.id)) b.setAttribute("role", "checkbox");
     b.append(document.createTextNode(""));
     const note = document.createElement("span");
     note.className = "modifier-note";
@@ -12644,7 +12646,7 @@ async function renderInlineNode(host,item,image,gen,blocked) {
     (!stagedPending.startsWith('seated_leg_tier__') && (stagedOrigin===item.node_id || (stagedOrigin && item.node_id===stagedParent && item.node_id.startsWith('seated_leg_tier__'))))) &&
     item.tab===(state.tab==='pose-actions'?'pose':state.tab);
   const values=()=>state.items[image]?.state || {};
-  const checkIds=['head_tilted','standing_wall_braced','knee_up_knees_visible','pose_dance','pose_locomotion','sitting_quarantined','sitting_crossed_under_thigh','sitting_hip_sit_edge','crouch_glute_shelf','torso_bent_laterally','torso_support_arm_bent'];
+  const checkIds=['head_tilted','shoulder_rotated','standing_wall_braced','knee_up_knees_visible','pose_dance','pose_locomotion','sitting_quarantined','sitting_crossed_under_thigh','sitting_hip_sit_edge','crouch_glute_shelf','torso_bent_laterally','torso_support_arm_bent'];
   function modifierButton(button,modifier) {
     if(!item.pending && modifier.id==='sitting_quarantined'){button.hidden=true;button.disabled=true;return;}
     if(modifier.id==='sitting_crossed_under_thigh' && item.node_id==='sitting_crossed_recline' && values().sitting_crossed_module==='under-thigh cross'){
@@ -12670,7 +12672,7 @@ async function renderInlineNode(host,item,image,gen,blocked) {
       return;
     }
     if(mod){
-      const endpoints={head_tilted:'/api/head_tilt',standing_wall_braced:'/api/standing_wall_braced',sitting_crossed_under_thigh:'/api/sitting_crossed_under_thigh',sitting_hip_sit_edge:'/api/sitting_hip_sit_edge',crouch_glute_shelf:'/api/crouch_glute_shelf',torso_bent_laterally:'/api/torso_bent_laterally',torso_support_arm_bent:'/api/torso_support_arm_bent',knee_up_knees_visible:'/api/knee_up_knees_visible',pose_dance:'/api/pose_motion',pose_locomotion:'/api/pose_motion',pelvis_side_sway:'/api/pelvis_side_sway',sitting_quarantined:'/api/sitting_quarantine'};
+      const endpoints={head_tilted:'/api/head_tilt',shoulder_rotated:'/api/shoulder_rotation',standing_wall_braced:'/api/standing_wall_braced',sitting_crossed_under_thigh:'/api/sitting_crossed_under_thigh',sitting_hip_sit_edge:'/api/sitting_hip_sit_edge',crouch_glute_shelf:'/api/crouch_glute_shelf',torso_bent_laterally:'/api/torso_bent_laterally',torso_support_arm_bent:'/api/torso_support_arm_bent',knee_up_knees_visible:'/api/knee_up_knees_visible',pose_dance:'/api/pose_motion',pose_locomotion:'/api/pose_motion',pelvis_side_sway:'/api/pelvis_side_sway',sitting_quarantined:'/api/sitting_quarantine'};
       const endpoint=endpoints[optionId];if(!endpoint) return;
       const enabled=optionId==='knee_up_knees_visible' ? values()[optionId]===false : !values()[optionId];
       return inlineRequest(item,image,endpoint,{images:[image],enabled,editing:!item.pending,key:optionId,node_id:item.node_id});
@@ -13090,7 +13092,7 @@ async function assignBucket(optionId, optionGroup = null, remove = false, surfac
     form.querySelector("input").focus();
     return;
   }
-  if (["pelvis_side_sway", "head_tilted", "standing_wall_braced", "sitting_crossed_under_thigh", "sitting_hip_sit_edge", "crouch_glute_shelf", "torso_bent_laterally", "torso_support_arm_bent", "knee_up_knees_visible", "pose_dance", "pose_locomotion", "sitting_quarantined"].includes(optionId)) {
+  if (["pelvis_side_sway", "head_tilted", "shoulder_rotated", "standing_wall_braced", "sitting_crossed_under_thigh", "sitting_hip_sit_edge", "crouch_glute_shelf", "torso_bent_laterally", "torso_support_arm_bent", "knee_up_knees_visible", "pose_dance", "pose_locomotion", "sitting_quarantined"].includes(optionId)) {
     if (modifierPending) return;
     const editing = !!editMode;
     const images = editing ? [editMode.image] : Array.from(state.selected);
@@ -13101,6 +13103,7 @@ async function assignBucket(optionId, optionGroup = null, remove = false, surfac
     list.classList.add("loading-options");
     try {
       const endpoint = optionId === "head_tilted" ? "/api/head_tilt" :
+        optionId === "shoulder_rotated" ? "/api/shoulder_rotation" :
         optionId === "standing_wall_braced" ? "/api/standing_wall_braced" :
         optionId === "sitting_crossed_under_thigh" ? "/api/sitting_crossed_under_thigh" :
         optionId === "sitting_hip_sit_edge" ? "/api/sitting_hip_sit_edge" :
