@@ -7989,7 +7989,9 @@ INDEX_HTML = r"""<!DOCTYPE html>
   .modifier-bucket[data-opt-id="torso_support_arm_bent"][aria-checked="true"] { border-color: #4ade80; background: #166534; color: #f0fdf4; }
   .modifier-bucket[data-opt-id="torso_support_arm_bent"][aria-checked="true"] .modifier-note { color: #dcfce7; }
   .modifier-bucket[data-opt-id="torso_support_arm_bent"][aria-checked="true"]::before { background: #16a34a; border-color: #86efac; }
-  .modifier-bucket[role="checkbox"]::before { content: ""; display: inline-flex; justify-content: center; align-items: center; width: 15px; height: 15px; margin-right: 8px; vertical-align: -3px; border: 1px solid #e5dcf7; border-radius: 3px; }
+  /* Same height ticked or not, so nothing below moves. */
+  .modifier-bucket[role="checkbox"] { display: flex; align-items: center; }
+  .modifier-bucket[role="checkbox"]::before { content: ""; display: inline-flex; justify-content: center; align-items: center; width: 15px; height: 15px; margin-right: 8px; flex-shrink: 0; border: 1px solid #e5dcf7; border-radius: 3px; }
   .modifier-bucket[aria-checked="true"]::before { content: "✓"; }
   .modifier-bucket[aria-checked="mixed"]::before { content: "−"; }
   .bucket[data-opt-id="move_to_crouching"], .bucket[data-opt-id="move_to_kneeling"] { background: #b91c1c !important; border-color: #fca5a5 !important; color: #fff !important; margin-top: 18px; }
@@ -7999,7 +8001,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
   .modifier-bucket[data-opt-id="sitting_quarantined"][aria-checked="true"] { border-color: #fbbf24; background: #78350f; }
   .modifier-bucket[data-opt-id="sitting_quarantined"][aria-checked="mixed"] { border-color: #f59e0b; background: #452408; }
   .modifier-bucket:disabled { opacity: .65; cursor: default; }
-  .modifier-note { display: block; margin-top: 3px; color: #c4b5fd; font-size: 11px; font-weight: 400; }
+  .modifier-note { display: none; margin-top: 3px; color: #c4b5fd; font-size: 11px; font-weight: 400; }
   .bucket.leg-first { background: #f97316; color: #000; }
   .bucket.leg-second { background: #facc15; color: #000; }
 
@@ -11818,14 +11820,14 @@ async function renderBuckets() {
       button.setAttribute("aria-checked", "true");
       button.disabled = true;
       button.firstChild.textContent = modifier.label;
-      button.querySelector(".modifier-note").textContent = "Already active via Under-thigh cross module.";
+      button.title = button.querySelector(".modifier-note").textContent = "Already active via Under-thigh cross module.";
       return;
     }
     const modifierStates = modifierImages.map(img => modifier.id === "knee_up_knees_visible" ?
       state.items[img]?.state?.[modifier.id] !== false : !!state.items[img]?.state?.[modifier.id]);
     const enabled = modifierStates.length > 0 && modifierStates.every(Boolean);
     const mixed = modifierStates.some(Boolean) && !enabled;
-    const isCheckbox = ["head_tilted", "shoulder_rotated", "standing_wall_braced", "knee_up_knees_visible", "pose_dance", "pose_locomotion", "sitting_quarantined", "sitting_crossed_under_thigh", "sitting_hip_sit_edge", "crouch_glute_shelf", "torso_bent_laterally", "torso_support_arm_bent"].includes(modifier.id);
+    const isCheckbox = ["head_tilted", "shoulder_rotated", "pelvis_side_sway", "standing_wall_braced", "knee_up_knees_visible", "pose_dance", "pose_locomotion", "sitting_quarantined", "sitting_crossed_under_thigh", "sitting_hip_sit_edge", "crouch_glute_shelf", "torso_bent_laterally", "torso_support_arm_bent"].includes(modifier.id);
     button.setAttribute(isCheckbox ? "aria-checked" : "aria-pressed", mixed ? "mixed" : String(enabled));
     button.disabled = modifierStates.length === 0 || (!!editMode && modifier.id === "sitting_quarantined");
     if (modifier.id === "sitting_quarantined") {
@@ -11833,15 +11835,11 @@ async function renderBuckets() {
       button.querySelector(".modifier-note").textContent = modifierStates.length
         ? modifier.description
         : "Select misplaced images (or drag onto this button) to quarantine them.";
+      button.title = button.querySelector(".modifier-note").textContent;
     } else {
-      const stableShoulderToggle = modifier.id === "head_tilted" || modifier.id === "shoulder_rotated";
-      button.firstChild.textContent = stableShoulderToggle || ["knee_up_knees_visible", "pose_dance", "pose_locomotion", "sitting_crossed_under_thigh", "sitting_hip_sit_edge", "crouch_glute_shelf", "torso_bent_laterally", "torso_support_arm_bent"].includes(modifier.id) ? modifier.label :
-        `${modifier.label} — pose modifier (${mixed ? "Mixed" : enabled ? "On" : "Off"})`;
-      button.querySelector(".modifier-note").textContent = stableShoulderToggle
-        ? modifier.description + " Select images to toggle."
-        : modifierStates.length
-          ? modifier.description + " Toggle saves immediately without leaving this page."
-          : "Select images to toggle this modifier.";
+      button.firstChild.textContent = modifier.label;
+      button.title = button.querySelector(".modifier-note").textContent = modifierStates.length
+        ? modifier.description : "Select images to toggle this modifier.";
     }
   }
   const panelTitle = (editMode ? "Edit choice — " : "") + (nodeDef.display_title || nodeDef.title || nodeId);
@@ -12090,7 +12088,7 @@ function buildChoiceControls({nodeDef, nodeId, tab, editMode, updateFootLiftButt
     b.type = "button";
     b.className = "bucket bucket-target modifier-bucket";
     b.dataset.optId = modifier.id;
-    if (["head_tilted", "shoulder_rotated", "standing_wall_braced", "knee_up_knees_visible", "pose_dance", "pose_locomotion", "sitting_quarantined", "sitting_crossed_under_thigh", "sitting_hip_sit_edge", "crouch_glute_shelf", "torso_bent_laterally", "torso_support_arm_bent"].includes(modifier.id)) b.setAttribute("role", "checkbox");
+    if (["head_tilted", "shoulder_rotated", "pelvis_side_sway", "standing_wall_braced", "knee_up_knees_visible", "pose_dance", "pose_locomotion", "sitting_quarantined", "sitting_crossed_under_thigh", "sitting_hip_sit_edge", "crouch_glute_shelf", "torso_bent_laterally", "torso_support_arm_bent"].includes(modifier.id)) b.setAttribute("role", "checkbox");
     b.append(document.createTextNode(""));
     const note = document.createElement("span");
     note.className = "modifier-note";
@@ -12649,7 +12647,7 @@ async function renderInlineNode(host,item,image,gen,blocked) {
     (!stagedPending.startsWith('seated_leg_tier__') && (stagedOrigin===item.node_id || (stagedOrigin && item.node_id===stagedParent && item.node_id.startsWith('seated_leg_tier__'))))) &&
     item.tab===(state.tab==='pose-actions'?'pose':state.tab);
   const values=()=>state.items[image]?.state || {};
-  const checkIds=['head_tilted','shoulder_rotated','standing_wall_braced','knee_up_knees_visible','pose_dance','pose_locomotion','sitting_quarantined','sitting_crossed_under_thigh','sitting_hip_sit_edge','crouch_glute_shelf','torso_bent_laterally','torso_support_arm_bent'];
+  const checkIds=['head_tilted','shoulder_rotated','pelvis_side_sway','standing_wall_braced','knee_up_knees_visible','pose_dance','pose_locomotion','sitting_quarantined','sitting_crossed_under_thigh','sitting_hip_sit_edge','crouch_glute_shelf','torso_bent_laterally','torso_support_arm_bent'];
   function modifierButton(button,modifier) {
     if(!item.pending && modifier.id==='sitting_quarantined'){button.hidden=true;button.disabled=true;return;}
     if(modifier.id==='sitting_crossed_under_thigh' && item.node_id==='sitting_crossed_recline' && values().sitting_crossed_module==='under-thigh cross'){
@@ -12661,8 +12659,8 @@ async function renderInlineNode(host,item,image,gen,blocked) {
     const enabled=modifier.id==='knee_up_knees_visible' ? values()[modifier.id]!==false : !!values()[modifier.id];
     button.setAttribute(checkIds.includes(modifier.id)?'aria-checked':'aria-pressed',String(enabled));
     button.disabled=itemBlocked;
-    button.firstChild.textContent=checkIds.includes(modifier.id) ? modifier.label : `${modifier.label} — pose modifier (${enabled?'On':'Off'})`;
-    button.querySelector('.modifier-note').textContent=modifier.description||'';
+    button.firstChild.textContent=modifier.label;
+    button.title=button.querySelector('.modifier-note').textContent=modifier.description||'';
   }
   function footButtons(container){for(const b of container.querySelectorAll('.foot-lift-choice')){b.setAttribute('aria-pressed',String((values().standing_lifted_foot||'none')===b.dataset.lift));b.disabled=itemBlocked;}}
   function liftSelects(container){for(const select of container.querySelectorAll('.lift-mechanics-select')){select.value=values()[select.dataset.key]||'';select.disabled=itemBlocked;}}
