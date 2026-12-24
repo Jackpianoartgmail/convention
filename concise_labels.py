@@ -123,7 +123,7 @@ _NODE_HEADERS: dict[str, tuple[str, str | None]] = {
     "sitting_half_tuck_cross_depth": ("Half-Tuck — Thigh Cross Depth", "Thigh cross-depth tier:"),
     "sitting_half_tuck_thigh_occlusion": ("Half-Tuck — Thigh Occlusion", "How much are the thighs occluded?"),
     "sitting_half_tuck_knee_bend": ("Half-Tuck — Lower Leg Fold", "Lower-leg fold-back tier:"),
-    "sitting_half_tuck_shin_visibility": ("Half-Tuck — Lower Leg Visibility", "Is the lower leg visible?"),
+    "sitting_half_tuck_shin_visibility": ("Half-Tuck — Lower Leg Visibility", "How much of the lower leg is occluded?"),
     "sitting_thigh_lift_detail": ("Seated Thigh-Lift — Legs", "Leg spacing, thigh pitch, and shin angle:"),
     "sitting_thigh_lift_cross_over": ("Thigh-Lift — Thigh Crossing", "Are the thighs crossed? If so, which thigh crosses over which?"),
     "sitting_thigh_lift_cross_depth": ("Thigh-Lift — Crossing Depth", "How deeply do the thighs cross?"),

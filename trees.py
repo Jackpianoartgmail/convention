@@ -14819,9 +14819,13 @@ def _build_sitting_half_tuck_knee_bend_node(state: dict) -> dict:
 
 def _build_sitting_half_tuck_shin_visibility_node(state: dict) -> dict:
     return {"id": "sitting_half_tuck_shin_visibility", "title": "Half-Tuck — Lower Leg Visibility",
-            "prompt": "Is the lower leg visible, or occluded beneath the thighs?", "options": [
-        {"id": "__silent_default__", "label": "Lower leg occluded beneath the thighs (default)", "updates": {"sitting_half_tuck_shin_visibility": "occluded"}},
+            "prompt": "How much of the lower leg is occluded beneath the thighs?", "options": [
+        {"id": "__silent_default__", "label": "Lower leg fully occluded beneath the thighs (default)", "updates": {"sitting_half_tuck_shin_visibility": "occluded"}},
         {"id": "half_tuck_shins_visible", "label": "Lower leg visible", "updates": {"sitting_half_tuck_shin_visibility": "visible"}},
+        {"id": "half_tuck_shins_partially_occluded", "label": "Lower leg partially occluded",
+         "updates": {"sitting_half_tuck_shin_visibility": "partially_occluded"}},
+        {"id": "half_tuck_shins_mostly_occluded", "label": "Lower leg mostly occluded",
+         "updates": {"sitting_half_tuck_shin_visibility": "mostly_occluded"}},
     ]}
 
 
@@ -14878,15 +14882,19 @@ def _compile_sitting_half_tuck_legs(state: dict) -> str:
     crossing_clause = f" and {cross_depth}" if cross_depth else ""
     caption = (f"The legs are asymmetrical: the upper leg is extended along the {support}, "
                f"while the lower thigh is {angle}{crossing_clause}; the thighs are {thigh_visibility}")
-    lower_leg_occluded = (vis["shins_visible"]
-                          and state.get("sitting_half_tuck_shin_visibility", "occluded") == "occluded")
+    # "occluded" is the fully hidden default; the partial tiers say how much is hidden.
+    lower_leg_occluded = vis["shins_visible"] and {
+        "occluded": "occluded",
+        "partially_occluded": "partially occluded",
+        "mostly_occluded": "mostly occluded",
+    }.get(state.get("sitting_half_tuck_shin_visibility", "occluded"), "")
     if vis["knees_visible"]:
         lower_leg_clause = f"its lower leg is {bend}"
         if lower_leg_occluded:
-            lower_leg_clause += " but occluded beneath the upper thigh"
+            lower_leg_clause += f" but {lower_leg_occluded} beneath the upper thigh"
         caption += f", and {lower_leg_clause}"
     elif lower_leg_occluded:
-        caption += "; its lower leg is occluded beneath the upper thigh"
+        caption += f"; its lower leg is {lower_leg_occluded} beneath the upper thigh"
     return caption + "."
 
 

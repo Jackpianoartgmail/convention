@@ -85,6 +85,13 @@ class SittingHalfTuckWorkflowTests(unittest.TestCase):
         self.assertEqual(labels, ["Lower leg slightly folded back", "Lower leg moderately folded back", "Lower leg tightly folded back"])
         self.assertNotIn("sitting_half_tuck_shin_angle", trees.NODE_BUILDERS)
 
+    def test_lower_leg_can_be_partially_or_mostly_occluded(self):
+        for value, words in (("partially_occluded", "partially occluded"), ("mostly_occluded", "mostly occluded"),
+                             ("occluded", "occluded"), ("visible", "")):
+            caption = trees._compile_sitting_half_tuck_legs(self.state(sitting_half_tuck_shin_visibility=value))
+            expected = f"but {words} beneath the upper thigh"
+            (self.assertIn if words else self.assertNotIn)(expected if words else "beneath the upper", caption)
+
     def test_single_lower_leg_fold_choice_and_visibility_routing(self):
         s = self.state(sitting_half_tuck_shin_visibility="visible")
         self.assertEqual(extensions.resolve_next_node_id_extended("sitting_half_tuck_thigh_angle", s),
