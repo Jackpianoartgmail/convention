@@ -12447,6 +12447,11 @@ def _sitting_knee_pop_templates(state: dict) -> list[tuple[str, str, str]]:
                 f"{crop_popped_thigh.capitalize()} angled upward, {crop_ext_thigh} angled downward",
                 f"Asymmetrical; {crop_popped_thigh} is angled upward, while {crop_ext_thigh} is angled downward.",
             ),
+            (
+                "kneepop_crop_other_hidden",
+                f"{crop_popped_thigh.capitalize()} angled upward; other leg not visible",
+                f"{crop_popped_thigh[0].upper()}{crop_popped_thigh[1:]} is angled upward.",
+            ),
         ]
     bend = state.get("sitting_knee_pop_bend_tier", "moderate")
     bend_word = {"slight": "slightly bent", "moderate": "moderately bent", "sharp": "sharply bent"}.get(bend, "moderately bent")
@@ -12468,6 +12473,11 @@ def _sitting_knee_pop_templates(state: dict) -> list[tuple[str, str, str]]:
             f"{popped_leg.capitalize()} {bend_word} (thigh angled upward, shin vertical); {ext_leg} extended downward off the edge",
             f"Asymmetrical; {popped_leg} is {bend_word} with {popped_thigh} angled upward and {popped_shin} vertical, while {ext_leg} is extended downward off the edge__TOE_PROP__.",
         ))
+    templates.append((
+        "kneepop_other_hidden",
+        f"{popped_leg.capitalize()} {bend_word} (thigh angled upward, shin vertical); other leg not visible",
+        f"{popped_leg[0].upper()}{popped_leg[1:]} is {bend_word} with {popped_thigh} angled upward and {popped_shin} vertical__TOE_PROP__.",
+    ))
     return templates
 
 
