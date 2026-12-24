@@ -1346,6 +1346,12 @@ def _build_support_surface_node(origin: str, state: dict) -> dict:
                      _surface_category_key(origin): ""}}
         for name, (label, _) in _SUPPORT_SURFACES.items()
     )
+    if state.get("pose_archetype") in ("sitting_ledge_overhang", "crouching_hover_overhang"):
+        # The group holds one object, so the overhangs offer it directly as "Crotch".
+        options = [option for option in options if option["id"] != "surfcat_figure"]
+        for option in options:
+            if option["id"] == "lower_figure_crotch":
+                option.pop("legacy_surface")
     if origin == "straddling_archetype":
         # The straddle-able objects are on the straddling page itself; the rest
         # stay addressable for saved answers but are not shown.

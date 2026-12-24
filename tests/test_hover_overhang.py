@@ -48,5 +48,16 @@ class HoverOverhangTests(unittest.TestCase):
         self.assertEqual(pages[-1], "crouching_lower_figure")
 
 
+class OverhangCrotchPlateTests(unittest.TestCase):
+    def test_both_overhangs_offer_crotch_instead_of_lower_figure(self):
+        for origin, archetype in (("crouching_archetype", "crouching_hover_overhang"),
+                                  ("sitting_ledge_menu", "sitting_ledge_overhang")):
+            node = trees.get_node("support_surface__" + origin,
+                                  {"pose_archetype": archetype, "_surface_context_" + origin: "raised"})
+            shown = {o["id"]: o["label"] for o in node["options"] if not o.get("legacy_surface")}
+            self.assertEqual(shown.get("lower_figure_crotch"), "Crotch")
+            self.assertNotIn("surfcat_figure", shown)
+
+
 if __name__ == "__main__":
     unittest.main()
