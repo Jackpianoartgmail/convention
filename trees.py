@@ -11320,7 +11320,7 @@ def _compile_sitting_pose_head_base(state: dict, heels_str: str) -> str:
     if arch == "sitting_ledge_overhang":
         tier = state.get("sitting_overhang_tier")
         module = f"a {tier}-overhang" if tier else "an overhang"
-        inner = "" if state.get("sitting_air_gapped") else state.get("sitting_overhang_inner", "")
+        inner = "" if state.get("sitting_air_gapped") or tier != "full" else state.get("sitting_overhang_inner", "")
         inner = f", with the inner thighs {inner}" if inner else ""
         return f"Sitting{surf or ' on a raised surface'} in {module} ass-sit pose{inner}"
     if arch == "sitting_ledge_hover":
@@ -17788,9 +17788,10 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
     if (current_node_id == "sitting_ledge_menu" and state.get("pose_archetype") == "sitting_ledge_overhang"
             and not state.get("sitting_overhang_tier")):
         return "sitting_overhang_archetype"
-    if current_node_id == "sitting_overhang_archetype":
+    # Only a full overhang shows the under-thigh, so only it asks about separation.
+    if current_node_id == "sitting_overhang_archetype" and state.get("sitting_overhang_tier") == "full":
         return "sitting_overhang_separation"
-    if current_node_id == "sitting_overhang_separation":
+    if current_node_id in ("sitting_overhang_archetype", "sitting_overhang_separation"):
         return resolve_next_node_id("sitting_ledge_menu", state)
 
     surface_next = _surface_route(current_node_id, state)
@@ -19157,6 +19158,7 @@ def _compile_leg_configuration(state: dict) -> Optional[str]:
     if _hidden_standing_base_foot(state):
         return None
     if (state.get("pose_archetype") == "sitting_ledge_overhang" and state.get("sitting_air_gapped")
+            and state.get("sitting_overhang_tier") == "full"
             and state.get("sitting_overhang_spread") and not state.get("_silenced_leg_config")):
         return f"The legs are {state['sitting_overhang_spread']}."
     if _is_leg_config_omitted(state):

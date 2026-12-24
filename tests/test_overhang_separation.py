@@ -28,6 +28,17 @@ class OverhangSeparationTests(unittest.TestCase):
                 self.assertTrue(fields['POSE DESCRIPTION'].rstrip('.').endswith(pose_end), fields['POSE DESCRIPTION'])
                 self.assertEqual(fields.get('LEG CONFIGURATION'), legs)
 
+    def test_partial_overhang_skips_the_separation_page(self):
+        with tempfile.TemporaryDirectory() as temp:
+            (Path(temp) / 'a.png').write_bytes(b'x')
+            workspace = app.Workspace()
+            workspace.load_folder(temp)
+            for node, choice in [('entry_profile', 'sitting'), ('sitting_archetype', 'sit_ledge_menu'),
+                                 ('sitting_ledge_menu', 'sit_ledge_sit_overhang'),
+                                 ('sitting_overhang_archetype', 'sit_overhang_partial')]:
+                workspace.apply_option('pose', node, choice, ['a.png'])
+            self.assertTrue(workspace.data['a.png']['pose_node_id'].startswith('support_surface'))
+
     def test_reload_keeps_the_ass_sit_surface_and_recovers_wiped_ones(self):
         with tempfile.TemporaryDirectory() as temp:
             (Path(temp) / 'a.png').write_bytes(b'x')
