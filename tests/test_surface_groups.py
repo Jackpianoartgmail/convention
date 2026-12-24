@@ -34,6 +34,19 @@ class SurfaceGroupTests(unittest.TestCase):
             self.assertEqual(app.trees.compile_all_fields(workspace.data['a.png']['state'])['POSE DESCRIPTION'],
                              'Sitting on a hot tub rim in an ass-sit pose')
 
+    def test_saddles_and_a_lower_figures_crotch(self):
+        for category, option, noun in (
+                ('surfcat_outdoors', 'motorcycle_saddle', 'a motorcycle saddle'),
+                ('surfcat_outdoors', 'horse_saddle', 'a horse saddle'),
+                ('surfcat_figure', 'lower_figure_crotch', "a lower figure's crotch")):
+            state = {'root_posture': 'sitting', 'pose_archetype': 'sitting_standard',
+                     'primary_framing': 'Full-body framing', 'camera_azimuth': 'Front view'}
+            for node_id, pick in (('sitting_surface', category), ('support_surface_group__sitting_surface', option)):
+                node = app.trees.get_node(node_id, state)
+                state.update(next(o for o in node['options'] if o['id'] == pick)['updates'])
+            self.assertIn('Sitting on ' + noun, app.trees.compile_all_fields(state)['POSE DESCRIPTION'])
+            self.assertEqual(app.trees._sitting_seat_height_eligible(state), option != 'lower_figure_crotch')
+
     def test_every_surface_belongs_to_one_group(self):
         grouped = [name for _, names in app.trees._SURFACE_CATEGORIES.values() for name in names]
         self.assertEqual(sorted(grouped), sorted(set(app.trees._SUPPORT_SURFACES) - {'other'}))

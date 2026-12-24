@@ -1094,6 +1094,9 @@ _SUPPORT_SURFACES = {
     "block": ("Block", "block"), "platform": ("Platform / plinth", "platform"),
     "armrest": ("Armrest", "armrest"), "rock": ("Rock / boulder", "rock"),
     "car_hood": ("Car bonnet / hood", "car bonnet"),
+    "motorcycle_saddle": ("Motorcycle saddle", "motorcycle saddle"),
+    "horse_saddle": ("Horse saddle", "horse saddle"),
+    "lower_figure_crotch": ("Crotch", "lower figure's crotch"),
     "other": ("Other raised surface (unspecified object)", "raised surface"),
 }
 _SUPPORT_SURFACE_SUBTYPES = {
@@ -1180,7 +1183,8 @@ _SURFACE_CATEGORIES = {
                        ("window_ledge", "ledge", "step", "kerb", "low_wall", "railing", "block", "platform")),
     "surfcat_water": ("Pool, bath & sink",
                       ("pool_edge", "infinity_pool_edge", "bathtub_rim", "hot_tub_rim", "sink")),
-    "surfcat_outdoors": ("Rock & car", ("rock", "car_hood")),
+    "surfcat_outdoors": ("Rock & car", ("rock", "car_hood", "motorcycle_saddle", "horse_saddle")),
+    "surfcat_figure": ("Lower figure", ("lower_figure_crotch",)),
 }
 
 
@@ -1246,6 +1250,9 @@ def _sitting_seat_height_eligible(state: Dict[str, Any]) -> bool:
     if state.get("root_posture") != "sitting" or _is_ledge_sit(state):
         return False
     if compute_visibility_flags(state)["legs_visible"] != "full":
+        return False
+    # A person is not furniture, so it has no seat height.
+    if state.get(_surface_object_key("sitting_surface")) == "lower_figure_crotch":
         return False
     return state.get("sitting_surface_type") not in ("", "floor", "figure")
 

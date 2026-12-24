@@ -82,7 +82,9 @@ def _color_for_family(family):
 
 def _surface_family(oid):
     category = {'surfcat_soft': 'low-surface', 'surfcat_seats': 'seat', 'surfcat_tables': 'table',
-                'surfcat_ledges': 'built-ledge', 'surfcat_water': 'raised-surface', 'surfcat_outdoors': 'outdoors'}
+                'surfcat_ledges': 'built-ledge', 'surfcat_water': 'raised-surface', 'surfcat_outdoors': 'outdoors',
+                'surfcat_figure': 'person', 'lower_figure_crotch': 'person',
+                'motorcycle_saddle': 'outdoors', 'horse_saddle': 'outdoors'}
     if oid in category:
         return category[oid]
     if oid in ('ground', 'floor', 'surf_floor'):

@@ -233,6 +233,7 @@ _EXACT_BY_ID: dict[str, str] = {
     "surfcat_soft": "Beds, sofas & cushions", "surfcat_seats": "Chairs & benches",
     "surfcat_tables": "Tables & counters", "surfcat_ledges": "Ledges, walls & steps",
     "surfcat_water": "Pool, bath & sink", "surfcat_outdoors": "Rock & car",
+    "surfcat_figure": "Lower figure",
     "sit_ledge_sit_hover": "Ass hover + glute shelf",
     "sit_ledge_sit_overhang": "Ass sit overhang",
     "sit_overhang_partial": "Partial overhang",
