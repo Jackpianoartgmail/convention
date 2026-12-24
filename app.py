@@ -3140,7 +3140,7 @@ _HEADSTART_LEG_NODES = frozenset({
     'standing_stagger_side', 'standing_foot_stance', 'standing_distal_orientation',
     'standing_distal_angle_tier', 'standing_lift_height', 'crouching_leg_details',
     'crouching_foot_stance', 'kneeling_leg_details', 'kneeling_feet_cross', 'kneeling_shin_details',
-    'sitting_recline', 'sitting_rear_brace', 'sitting_rear_braced_module',
+    'sitting_recline', 'sitting_rear_brace', 'sitting_rear_braced_module', 'sitting_knee_pop_flow', 'sitting_knee_pop_upright',
     'sitting_surface', 'sitting_seat_height',
     'sitting_lift_count', 'sitting_lift_side', 'sitting_thigh_lift_detail', 'sitting_leg_lift_detail',
     'sitting_thigh_lift_other_leg', 'sitting_thigh_lift_other_shin_direction', 'sitting_thigh_lift_other_shin_degree',
@@ -3275,16 +3275,17 @@ def _headstart_leg_context(rec):
             candidate['sitting_semi_reclined'] = (rec_level == 'semi-reclined')
             return candidate, 'sitting_archetype', pose, None
     norm_pose = _headstart_pose_phrase(pose)
-    if norm_pose.startswith('sitting in a knee pop pose, leaning backward') or norm_pose.startswith('sitting, leaning backward'):
+    if norm_pose.startswith('sitting in a knee pop pose') or norm_pose.startswith('sitting, leaning backward'):
         candidate = copy.deepcopy(state); candidate.pop('suggestion_locks', None)
         profile = next(o for o in build_entry_profile_node()['options'] if o['id'] == 'sitting')
         candidate.update(copy.deepcopy(profile['updates']))
+        plate = 'sit_knee_pop' if norm_pose.startswith('sitting in a knee pop pose') else 'sit_rear_braced'
         option = next((o for o in _node_choices(get_tab_node('pose', 'sitting_archetype', candidate))
-                       if o.get('id') == 'sit_rear_braced'), None)
+                       if o.get('id') == plate), None)
         if not option: raise ValueError('This pose is not available with the current visibility.')
         candidate.update(copy.deepcopy(option['updates']))
-        if norm_pose.startswith('sitting in a knee pop pose'):
-            candidate['sitting_rear_braced_module'] = 'knee-pop'
+        if plate == 'sit_knee_pop':
+            candidate['sitting_knee_pop_upright'] = 'leaning backward' not in norm_pose
         for brace_opt in trees._build_sitting_rear_brace_node(candidate)['options']:
             clause = brace_opt['updates']['sitting_rear_brace_clause']
             if _headstart_pose_phrase(clause.lstrip(', ')) in norm_pose:

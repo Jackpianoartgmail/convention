@@ -9851,14 +9851,36 @@ def _build_sitting_archetype_node(state: dict) -> dict:
         },
     })
 
-    # Collapsed Rear-Braced Sitting (hand / arm / elbow bracing + optional knee-pop downstream)
+    options.append({
+        "id": "sit_knee_pop",
+        "label": "Sitting in a knee-pop pose (one knee raised; upright or leaning back)",
+        "updates": {
+            "pose_archetype": "sitting_rear_braced",
+            "sitting_base_text": "Sitting",
+            "sitting_rear_braced_flow": True,
+            "sitting_knee_pop_flow": True,
+            "sitting_knee_pop_upright": False,
+            "sitting_rear_brace_clause": "",
+            "sitting_rear_braced_module": "knee-pop",
+            "sitting_recline_flow": False,
+            "sitting_semi_reclined": False,
+            "sitting_leg_lift_v2": False,
+            "sitting_side_hip_stack": False,
+            "sitting_surface_clause": "",
+            "crossed_legs_modifier": "",
+        },
+    })
+
+    # Collapsed Rear-Braced Sitting (hand / arm / elbow bracing)
     options.append({
         "id": "sit_rear_braced",
-        "label": "Sitting, leaning backward — rear-braced sit (choose a hand, arm, or elbow brace and optional knee-pop)",
+        "label": "Sitting, leaning backward — rear-braced sit (choose a hand, arm, or elbow brace)",
         "updates": {
             "pose_archetype": "sitting_rear_braced",
             "sitting_base_text": "Sitting, leaning backward",
             "sitting_rear_braced_flow": True,
+            "sitting_knee_pop_flow": False,
+            "sitting_knee_pop_upright": False,
             "sitting_rear_brace_clause": "",
             "sitting_rear_braced_module": "",
             "sitting_recline_flow": False,
@@ -11301,6 +11323,8 @@ def _compile_sitting_pose_head_base(state: dict, heels_str: str) -> str:
                     _sitting_recline_prefix(state) == "semi-reclined"
                     or sharply_backward or sharp_backward_lean
                 ) else "knee-pop"
+                if state.get("sitting_knee_pop_upright"):
+                    return f"Sitting{surf} in a knee-pop pose{heels_str}"
                 return f"Sitting{surf} in a {module} pose{heels_str}{tail}"
             return f"Sitting{surf}{heels_str}{tail}"
         raw = state.get("sitting_base_text", "Sitting, leaning backward with the hands braced on the ground")
@@ -11430,7 +11454,7 @@ def _build_sitting_recline_node(state: dict) -> dict:
 
 
 def _build_sitting_rear_brace_node(state: dict) -> dict:
-    return {
+    node = {
         "id": "sitting_rear_brace",
         "title": "Rear-Braced Sitting — Hand / Arm / Elbow Support",
         "prompt": "Choose how the backward-leaning sit is braced:",
@@ -11467,6 +11491,19 @@ def _build_sitting_rear_brace_node(state: dict) -> dict:
             },
         ],
     }
+
+    if not state.get("sitting_knee_pop_flow"):
+        return node
+    for option in node["options"]:
+        option["updates"]["sitting_knee_pop_upright"] = False
+    node["title"] = "Seated Knee-Pop — Upright or Leaning Back"
+    node["prompt"] = "Sitting upright, or leaning backward with which support?"
+    node["options"].insert(0, {
+        "id": "knee_pop_upright",
+        "label": "Upright — not leaning back",
+        "updates": {"sitting_rear_brace_clause": "", "sitting_knee_pop_upright": True},
+    })
+    return node
 
 
 def _build_sitting_rear_braced_module_node(state: dict) -> dict:
@@ -18038,7 +18075,7 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
         return "sitting_surface"
 
     if current_node_id == "sitting_rear_brace":
-        return "sitting_rear_braced_module"
+        return "sitting_surface"
 
     if current_node_id == "sitting_rear_braced_module":
         return "sitting_surface"

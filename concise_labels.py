@@ -1172,6 +1172,9 @@ def _dynamic_header(tab: str, node_id: str, node: dict, state: dict) -> tuple[st
             if stage == "more":
                 return ("Cutoff / Occlusion — Add Another?", node.get("prompt"))
 
+    if node_id == "sitting_rear_brace" and any(o.get("id") == "knee_pop_upright" for o in node.get("options", [])):
+        return ("Seated Knee-Pop — Upright or Leaning Back", "Sitting upright, or leaning back with which support?")
+
     return _NODE_HEADERS.get(node_id, (None, None))
 
 

@@ -192,6 +192,8 @@ def _build_silent_updates(node_id: str, state: Dict[str, Any]) -> Dict[str, Any]
         u["sitting_semi_reclined"] = False
         u["sitting_recline_flow"] = False
         u["sitting_rear_braced_flow"] = False
+        u["sitting_knee_pop_flow"] = False
+        u["sitting_knee_pop_upright"] = False
         u["sitting_rear_brace_clause"] = ""
         u["sitting_rear_braced_module"] = ""
         u["sitting_leg_lift_v2"] = False
@@ -1144,7 +1146,7 @@ def resolve_next_node_id_extended(current_node_id: Optional[str], state: dict) -
         return "sitting_surface"
 
     if current_node_id == "sitting_rear_brace":
-        return "sitting_rear_braced_module"
+        return "sitting_surface"
 
     if current_node_id == "sitting_rear_braced_module":
         return "sitting_surface"
