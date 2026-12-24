@@ -12975,7 +12975,7 @@ function updateSelectionDOM() {
   document.querySelectorAll(".card").forEach(card => {
     card.classList.toggle("selected", state.selected.has(card.dataset.img));
   });
-  renderBuckets();
+  bucketRender = renderBuckets();
   updateInspector();
 }
 
@@ -13379,6 +13379,25 @@ async function exportTxt() {
 
 // Unified Mouse Interaction: Click / Ctrl-Shift Toggle / Marquee Box / Drag-to-Bucket
 let dragState = null;
+// Dragging an unselected image selects it, which reloads the plates.
+let bucketRender = Promise.resolve();
+
+function highlightDragTarget(x, y) {
+  const target = document.elementFromPoint(x, y)?.closest(".bucket-target");
+  document.querySelectorAll(".bucket-target").forEach(b => {
+    b.classList.toggle("drag-over", b === target && validBucketTarget(target));
+  });
+}
+
+// The plate under the pointer, even while the list is still loading and inert.
+function loadingPlateAt(x, y) {
+  const list = document.getElementById("bucket-list");
+  if (!list.classList.contains("loading-options")) return null;
+  list.classList.remove("loading-options");
+  const plate = document.elementFromPoint(x, y)?.closest(".bucket-target") || null;
+  list.classList.add("loading-options");
+  return plate;
+}
 function validBucketTarget(target) {
   if (target?.dataset.suggestedId && (poseSuggestionKey !== poseSuggestionsContext(editMode?.tab || state.tab, editMode?.nodeId || state.activeNode) || renderedBucketContext !== bucketContext())) return false;
   if (target?.dataset.suggestedId && ['beauty','race','pose-actions'].includes(state.tab)) return true;
@@ -13417,7 +13436,11 @@ window.addEventListener("mousemove", (e) => {
   if (dragState.mode === "bucket") {
     if (dragState.cardImg && !dragState.wasSelected) {
       state.selected = new Set([dragState.cardImg]);
+      dragState.wasSelected = true;
       updateSelectionDOM();
+      const ds = dragState;
+      // Light the plate once it is ready, even if the pointer is holding still.
+      bucketRender.then(() => { if (dragState === ds) highlightDragTarget(ds.lastX, ds.lastY); });
     }
     const ghost = document.getElementById("drag-ghost");
     ghost.style.display = "block";
@@ -13433,10 +13456,7 @@ window.addEventListener("mousemove", (e) => {
       ghost.textContent = `Copy tags to ${copyTo.images.length} image(s)`;
     }
     document.getElementById("tab-group").classList.toggle("group-drop", state.tab === "pose" && !!atPoint?.closest("#tab-group"));
-    const target = atPoint?.closest(".bucket-target");
-    document.querySelectorAll(".bucket-target").forEach(b => {
-      b.classList.toggle("drag-over", b === target && validBucketTarget(target));
-    });
+    highlightDragTarget(e.clientX, e.clientY);
   } else if (dragState.mode === "marquee") {
     const mq = document.getElementById("marquee");
     const x1 = Math.min(dragState.startX, e.clientX);
@@ -13466,6 +13486,21 @@ window.addEventListener("scroll", () => {
     window.dispatchEvent(new MouseEvent("mousemove", {clientX: dragState.lastX, clientY: dragState.lastY}));
   }
 }, true);
+
+function dropOnBucket(ds, x, y) {
+  const targetBucket = document.elementFromPoint(x, y)?.closest(".bucket-target");
+  if (validBucketTarget(targetBucket) && (targetBucket.dataset.optId || targetBucket.dataset.remove === "true")) {
+    if (state.tab === 'camera' && targetBucket.dataset.cameraShot) { setCameraShot([...state.selected],targetBucket.dataset.cameraShot); return; }
+    if (targetBucket.dataset.suggestedId && ['beauty','race','pose-actions'].includes(state.tab)) { targetBucket.click(); return; }
+    if (targetBucket.dataset.sideTab) {
+      const images = state.selected.has(ds.cardImg) ? Array.from(state.selected).filter(isImageVisible) : [ds.cardImg];
+      setSubjectLabel(targetBucket.dataset.group, targetBucket.dataset.optId || '', images, targetBucket.dataset.remove === 'true', targetBucket.dataset.sideTab);
+      return;
+    }
+    if ((isPoseActionView() || isGroupActionView() || (state.tab === 'group' && state.activeNode === 'male_position')) && !state.selected.has(ds.cardImg)) state.selected = new Set([ds.cardImg]);
+    assignBucket(targetBucket.dataset.optId || "", targetBucket.dataset.group, targetBucket.dataset.remove === "true");
+  }
+}
 
 window.addEventListener("mouseup", (e) => {
   if (!dragState) return;
@@ -13514,18 +13549,17 @@ window.addEventListener("mouseup", (e) => {
     if (state.tab === "pose" && document.elementFromPoint(e.clientX, e.clientY)?.closest("#tab-group")) {
       routeSelectedGroup(true); return;
     }
-    const targetBucket = document.elementFromPoint(e.clientX, e.clientY)?.closest(".bucket-target");
-    if (validBucketTarget(targetBucket) && (targetBucket.dataset.optId || targetBucket.dataset.remove === "true")) {
-      if (state.tab === 'camera' && targetBucket.dataset.cameraShot) { setCameraShot([...state.selected],targetBucket.dataset.cameraShot); return; }
-      if (targetBucket.dataset.suggestedId && ['beauty','race','pose-actions'].includes(state.tab)) { targetBucket.click(); return; }
-      if (targetBucket.dataset.sideTab) {
-        const images = state.selected.has(ds.cardImg) ? Array.from(state.selected).filter(isImageVisible) : [ds.cardImg];
-        setSubjectLabel(targetBucket.dataset.group, targetBucket.dataset.optId || '', images, targetBucket.dataset.remove === 'true', targetBucket.dataset.sideTab);
-        return;
-      }
-      if ((isPoseActionView() || isGroupActionView() || (state.tab === 'group' && state.activeNode === 'male_position')) && !state.selected.has(ds.cardImg)) state.selected = new Set([ds.cardImg]);
-      assignBucket(targetBucket.dataset.optId || "", targetBucket.dataset.group, targetBucket.dataset.remove === "true");
-    }
+    const x = e.clientX, y = e.clientY;
+    const seen = loadingPlateAt(x, y);
+    if (!seen) { dropOnBucket(ds, x, y); return; }
+    // Released before the plates finished loading: finish the drop when they
+    // have, but only if the same plate is still under that point.
+    const selection = JSON.stringify([...state.selected]);
+    bucketRender.then(() => {
+      const now = document.elementFromPoint(x, y)?.closest(".bucket-target");
+      if (now && now.dataset.optId === seen.dataset.optId && now.dataset.group === seen.dataset.group &&
+          JSON.stringify([...state.selected]) === selection) dropOnBucket(ds, x, y);
+    });
   } else if (ds.mode === "marquee") {
     if (state.tab === "group" && groupDirty && (state.selected.size !== ds.baseSelection.size || [...state.selected].some(img => !ds.baseSelection.has(img)))) {
       if (!confirmGroupDiscard()) state.selected = new Set(ds.baseSelection);
