@@ -1094,7 +1094,9 @@ _SUPPORT_SURFACES = {
     "block": ("Block", "block"), "platform": ("Platform / plinth", "platform"),
     "armrest": ("Armrest", "armrest"), "rock": ("Rock / boulder", "rock"),
     "car_hood": ("Car bonnet / hood", "car bonnet"),
+    "motorcycle": ("Motorcycle", "motorcycle"), "motor_saddle": ("Motor saddle", "motor saddle"),
     "motorcycle_saddle": ("Motorcycle saddle", "motorcycle saddle"),
+    "wooden_fence": ("Wooden fence", "wooden fence"),
     "horse_saddle": ("Horse saddle", "horse saddle"),
     "lower_figure_crotch": ("Crotch", "lower figure's crotch"),
     "other": ("Other raised surface (unspecified object)", "raised surface"),
@@ -1180,10 +1182,10 @@ _SURFACE_CATEGORIES = {
     "surfcat_seats": ("Chairs & benches", ("chair", "reversed_chair", "bench", "stool", "armrest")),
     "surfcat_tables": ("Tables & counters", ("table", "desk", "counter")),
     "surfcat_ledges": ("Ledges, walls & steps",
-                       ("window_ledge", "ledge", "step", "kerb", "low_wall", "railing", "block", "platform")),
+                       ("window_ledge", "ledge", "step", "kerb", "low_wall", "railing", "wooden_fence", "block", "platform")),
     "surfcat_water": ("Pool, bath & sink",
                       ("pool_edge", "infinity_pool_edge", "bathtub_rim", "hot_tub_rim", "sink")),
-    "surfcat_outdoors": ("Rock & car", ("rock", "car_hood", "motorcycle_saddle", "horse_saddle")),
+    "surfcat_outdoors": ("Rock & car", ("rock", "car_hood", "motorcycle", "motor_saddle", "motorcycle_saddle", "horse_saddle")),
     "surfcat_figure": ("Lower figure", ("lower_figure_crotch",)),
 }
 

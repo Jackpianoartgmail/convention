@@ -37,6 +37,9 @@ class SurfaceGroupTests(unittest.TestCase):
     def test_saddles_and_a_lower_figures_crotch(self):
         for category, option, noun in (
                 ('surfcat_outdoors', 'motorcycle_saddle', 'a motorcycle saddle'),
+                ('surfcat_outdoors', 'motorcycle', 'a motorcycle'),
+                ('surfcat_outdoors', 'motor_saddle', 'a motor saddle'),
+                ('surfcat_ledges', 'wooden_fence', 'a wooden fence'),
                 ('surfcat_outdoors', 'horse_saddle', 'a horse saddle'),
                 ('surfcat_figure', 'lower_figure_crotch', "a lower figure's crotch")):
             state = {'root_posture': 'sitting', 'pose_archetype': 'sitting_standard',
