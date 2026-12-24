@@ -604,6 +604,10 @@ def _migrate_ledge_sit_choices(record: dict) -> None:
                         "updates": copy.deepcopy(group["updates"])}
 
 
+_TO_KNEELING_PLATE = {"id": "move_to_kneeling", "label": "Send to Kneeling \u2192",
+                      "display_label": "Send to Kneeling \u2192"}
+
+
 class FramingWordingSettings:
     """App-wide "-cropped instead of -up" tick box; stays as set until changed."""
     def __init__(self, path: Path | None = None):
@@ -4241,6 +4245,8 @@ class Workspace:
             return self.set_pose_action_tags(images, option_id)
         if tab == "production":
             return self.apply_production(node_id, option_id, images)
+        if tab == "pose" and option_id == _TO_KNEELING_PLATE["id"]:
+            return self._move_sitting_to_kneeling(node_id, images)
         with self.lock:
             if not self.folder or not images:
                 return self._get_summary_unlocked()
@@ -4409,6 +4415,32 @@ class Workspace:
             self._save_unlocked()
             if applied_archetypes > 0:
                 self._record_archetype_frequency(node_id, option_id, applied_archetypes)
+            return self._get_summary_unlocked()
+
+    def _move_sitting_to_kneeling(self, node_id: str, images: list[str]) -> dict:
+        """Refile images sorted into Sitting by mistake, as if Kneeling had been chosen."""
+        if node_id != "sitting_archetype":
+            raise ValueError("Images can only be sent to Kneeling from the Sitting pose page")
+        with self.lock:
+            records = [self.data[img] for img in dict.fromkeys(images) if img in self.data]
+            records = [rec for rec in records
+                       if rec.get("pose_node_id") == node_id and not rec["state"].get("group_mode")]
+            if any(rec.get("reviews") for rec in records):
+                raise ValueError("Finish the affected review steps before moving these images")
+            if not records:
+                return self._get_summary_unlocked()
+            self._push_history_unlocked()
+            for rec in records:
+                state = rec["state"]
+                for key in list(state):
+                    if key.startswith("sitting_") or key == "pose_archetype":
+                        state.pop(key)
+                node = _get_tab_node_readonly("pose", POSE_START, state)
+                opt = next(o for o in _node_choices(node) if o["id"] == "kneeling")
+                state.update(copy.deepcopy(opt.get("updates", {})))
+                rec.setdefault("choices", {})["pose"] = {POSE_START: _choice_entry(node, opt)}
+                rec["pose_node_id"] = advance_tab_node("pose", POSE_START, state)
+            self._save_unlocked()
             return self._get_summary_unlocked()
 
     def set_pose_motion(self, images: list[str], key: str, enabled: bool, editing: bool = False, node_id: str = "standing_archetype") -> dict:
@@ -7478,6 +7510,9 @@ class Workspace:
             node = get_tab_node(tab, node_id, rec["state"])
             if _is_ranked_node(tab, node_id):
                 node = _apply_archetype_frequency_order(node, node_id, self.archetype_frequencies)
+            if tab == "pose" and node_id == "sitting_archetype" and not editing:
+                # Added after ordering, so this exit plate always stays at the bottom.
+                node["ui_buckets"] = [*node.get("ui_buckets", node.get("buckets", [])), dict(_TO_KNEELING_PLATE)]
             if tab == "camera" and node_id == "primary_framing":
                 if self.framing_wording.enabled:
                     node = _cropped_framing_options(node)
@@ -7880,6 +7915,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
   .modifier-bucket[role="checkbox"]::before { content: ""; display: inline-flex; justify-content: center; align-items: center; width: 15px; height: 15px; margin-right: 8px; vertical-align: -3px; border: 1px solid #e5dcf7; border-radius: 3px; }
   .modifier-bucket[aria-checked="true"]::before { content: "✓"; }
   .modifier-bucket[aria-checked="mixed"]::before { content: "−"; }
+  .bucket[data-opt-id="move_to_kneeling"] { background: #b91c1c !important; border-color: #fca5a5 !important; color: #fff !important; margin-top: 18px; position: sticky; bottom: 0; z-index: 5; flex-shrink: 0; box-shadow: 0 -8px 14px rgba(0,0,0,.55); }
   .modifier-bucket[data-opt-id="sitting_quarantined"] { border-color: #d97706; background: #2b1e0a; color: #fef3c7; }
   .modifier-bucket[data-opt-id="sitting_quarantined"]::before { border-color: #fcd34d; }
   .modifier-bucket[data-opt-id="sitting_quarantined"] .modifier-note { color: #fde68a; }
