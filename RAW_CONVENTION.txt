@@ -1189,6 +1189,6 @@ Crouching pose workflow (replaces the earlier crouching tier and rear-braced mod
 - Glutes touching the heels: heel squat replaces the depth name. Heels hidden: keep the depth name.
 - Legs spread wide apart (only that width): "straddle" prefix at every depth, e.g. "Crouching in a straddle heel squat pose". "Frog squat" is not used.
 - "Over a lower figure" is a yes/no step of its own, straight after Squatting. There is no straddling-a-figure choice.
-- Knee rotation is its own step. With no feet visible, shins may be angled slightly, moderately or sharply inward.
+- Knee rotation is its own step, inward only (no mixed rotations): yes/no, then which knee (left/right, near/far or both), then tier. With no feet visible, shins may be angled slightly, moderately or sharply inward.
 - Glute-shelf is a checkbox, e.g. "Crouching in a glute-shelf heel squat pose".
 - Hip thrust and step-out / side lunge have their own plates; their detail is still to be decided.

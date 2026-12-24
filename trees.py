@@ -8605,10 +8605,38 @@ def _crouching_knee_rotation_eligible(state: dict) -> bool:
                 and _crouching_visible_knee_anchors(state))
 
 
+def _crouching_knee_rotation_updates(target: str) -> dict:
+    return {"sitting_knee_rot_inward": target, "sitting_knee_rot_outward": "none",
+            "sitting_knee_rot_tier": "" if target == "none" else "moderate"}
+
+
 def _build_crouching_knee_rotation_node(state: dict) -> dict:
-    node = _build_sitting_knee_rotation_node(state, _crouching_visible_knee_anchors(state))
-    node.update(id="crouching_knee_rotation", title="Crouching — Knee Rotation")
-    return node
+    anchors = _crouching_visible_knee_anchors(state) or list(get_leg_pair_labels(state))
+    # With only one knee to see, "Yes" already says which one.
+    yes = "both" if len(anchors) >= 2 else anchors[0]
+    return {
+        "id": "crouching_knee_rotation",
+        "title": "Crouching — Knee Rotation",
+        "prompt": "Are the knees rotated inward?",
+        "options": [
+            {"id": "__silent_default__", "label": "No", "updates": _crouching_knee_rotation_updates("none")},
+            {"id": "crouch_knees_inward", "label": "Yes", "updates": _crouching_knee_rotation_updates(yes)},
+        ],
+    }
+
+
+def _build_crouching_knee_rotation_side_node(state: dict) -> dict:
+    anchors = _crouching_visible_knee_anchors(state) or list(get_leg_pair_labels(state))
+    options = [{"id": f"crouch_knee_inward_{leg}", "label": leg.capitalize(), "leg_side": LEG_SIDE_CLASSES[leg],
+                "updates": _crouching_knee_rotation_updates(leg)} for leg in anchors]
+    options.append({"id": "crouch_knee_inward_both", "label": "Both",
+                    "updates": _crouching_knee_rotation_updates("both")})
+    return {
+        "id": "crouching_knee_rotation_side",
+        "title": "Crouching — Which Knee",
+        "prompt": "Which knee is rotated inward?",
+        "options": options,
+    }
 
 
 def _build_crouching_knee_rotation_tier_node(state: dict) -> dict:
@@ -8648,6 +8676,10 @@ def crouching_next_node(current: str, state: dict) -> Optional[str]:
         if _crouching_knee_rotation_eligible(state):
             return "crouching_knee_rotation"
     if current == "crouching_knee_rotation" and _sitting_has_knee_rotation(state):
+        if len(_crouching_visible_knee_anchors(state)) >= 2:
+            return "crouching_knee_rotation_side"
+        return "crouching_knee_rotation_tier"
+    if current == "crouching_knee_rotation_side":
         return "crouching_knee_rotation_tier"
     if current in ("crouching_leg_width", "crouching_knee_rotation", "crouching_knee_rotation_tier"):
         return "crouching_foot_stance" if vis["feet_visible"] else "crouching_shin_angle"
@@ -13941,8 +13973,8 @@ def _resolve_sitting_post_leg_entry(state: dict, phase3_fn=None) -> str:
     return phase3_fn(state)
 
 
-def _build_sitting_knee_rotation_node(state: dict, anchors: Optional[list] = None) -> dict:
-    anchors = anchors or _sitting_visible_knee_anchors(state)
+def _build_sitting_knee_rotation_node(state: dict) -> dict:
+    anchors = _sitting_visible_knee_anchors(state)
     if not anchors:
         anchors = list(get_leg_pair_labels(state))
     both_available = len(anchors) >= 2 and not is_flush_side_view(state)
@@ -17309,6 +17341,7 @@ NODE_BUILDERS = {
     "crouching_heel_contact": _build_crouching_heel_contact_node,
     "crouching_leg_width": _build_crouching_leg_width_node,
     "crouching_knee_rotation": _build_crouching_knee_rotation_node,
+    "crouching_knee_rotation_side": _build_crouching_knee_rotation_side_node,
     "crouching_knee_rotation_tier": _build_crouching_knee_rotation_tier_node,
     "crouching_shin_angle": _build_crouching_shin_angle_node,
     "kneeling_archetype": _build_kneeling_archetype_node,

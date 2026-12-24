@@ -50,11 +50,23 @@ class CrouchingFlowTests(unittest.TestCase):
                          ("Crouching in a semi-squat pose",
                           "The legs are at hip width, with the thighs angled downward and the feet at hip width."))
         self.assertEqual(run(["crouching_squat", "crouch_thigh_parallel", "crouch_heels_not_touching",
-                              "crouch_width_spread_apart", "knee_rot_both_inward", "knee_rot_tier_slight",
+                              "crouch_width_spread_apart", "crouch_knees_inward", "crouch_knee_inward_both",
+                              "knee_rot_tier_slight",
                               "feet_wide_apart"])[:2],
                          ("Crouching in a parallel squat pose",
                           "The legs are spread apart, with the thighs level, the knees rotated slightly inward, "
                           "and the feet wide apart."))
+
+    def test_knee_rotation_asks_yes_no_then_side_then_tier(self):
+        picks = ["crouching_squat", "crouch_thigh_semi", "crouch_width_at_hip_width"]
+        for page, ids in (("crouching_knee_rotation", ["__silent_default__", "crouch_knees_inward"]),
+                          ("crouching_knee_rotation_side", ["crouch_knee_inward_left", "crouch_knee_inward_right",
+                                                            "crouch_knee_inward_both"])):
+            node = extensions.get_node_extended(page, {"root_posture": "crouching", "camera_azimuth": "Front view"})
+            self.assertEqual([o["id"] for o in node["options"]], ids)
+        self.assertEqual(run(picks + ["crouch_knees_inward", "crouch_knee_inward_left", "knee_rot_tier_sharp"])[1],
+                         "The legs are at hip width, with the thighs angled downward and the left knee rotated "
+                         "sharply inward.")
 
     def test_heel_squat_with_hidden_feet_asks_the_shins(self):
         pose, legs, _ = run(["crouching_squat", "crouch_thigh_deep", "crouch_heels_touching",
