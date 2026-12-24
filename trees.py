@@ -15024,6 +15024,16 @@ def _build_sitting_leg_details_node(state: dict) -> dict:
 
     # 3. Seated Straddle-Sit
     elif archetype == "sitting_straddle_sit":
+        # In a chair the wide legs can rest over the arms instead of the ground.
+        spread = "opened laterally" if flush_side else "spread wide apart"
+        for arm_id, arm_txt in (("hooked", ", with the knees hooked over the armrests"),
+                                ("draped", " and draped over the armrests")):
+            clause = f"The legs are {spread}{arm_txt}."
+            options.append({
+                "id": f"stradsit_armrest_{arm_id}",
+                "label": clause,
+                "updates": {"sitting_leg_clause": clause},
+            })
         if flush_side:
             for lat_id, lat_txt in [
                 ("lat", "opened laterally"),
