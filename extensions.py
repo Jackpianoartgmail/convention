@@ -793,6 +793,10 @@ def resolve_next_node_id_extended(current_node_id: Optional[str], state: dict) -
     if current_node_id in ("sitting_overhang_archetype", "sitting_overhang_separation"):
         return resolve_next_node_id_extended("sitting_ledge_menu", state)
 
+    hover_next = trees.crouching_overhang_route(current_node_id, state)
+    if hover_next:
+        return hover_next
+
     surface_next = trees._surface_route(current_node_id, state)
     if surface_next:
         return surface_next
@@ -1857,7 +1861,8 @@ def _compile_leg_configuration_ext(state: dict) -> Optional[str]:
     state = trees._standing_cross_compile_state(trees._surface_compile_state(state))
     if trees._hidden_standing_base_foot(state):
         return None
-    if (state.get("pose_archetype") == "sitting_ledge_overhang" and state.get("sitting_air_gapped")
+    if (state.get("pose_archetype") in ("sitting_ledge_overhang", "crouching_hover_overhang")
+            and state.get("sitting_air_gapped")
             and state.get("sitting_overhang_tier") == "full"
             and state.get("sitting_overhang_spread") and not state.get("_silenced_leg_config")):
         return f"The legs are {state['sitting_overhang_spread']}."
@@ -1916,7 +1921,7 @@ def _compile_leg_configuration_ext(state: dict) -> Optional[str]:
         clause = trees._standing_degree_wording(state, clause)
         clause = trees._add_standing_thigh_contact(state, clause)
     elif root == "crouching":
-        if state.get("crouching_skip_legs", False):
+        if state.get("crouching_skip_legs", False) or state.get("pose_archetype") == "crouching_hover_overhang":
             return None
         if trees.uses_crouching_squat_clause(state):
             clause = trees.crouching_squat_clause(state)

@@ -1076,7 +1076,7 @@ _SECONDARY_SOURCES = {
 # surface, a leg prop, and a braced hand can be different objects.
 _SURFACE_ORIGINS = {"arm_configuration", "standing_propped_surface", "kneeling_archetype",
                     "sitting_archetype", "sitting_ledge_menu", "sitting_surface", "straddling_archetype",
-                    "kneeling_prop_menu"}
+                    "kneeling_prop_menu", "crouching_archetype"}
 _SUPPORT_SURFACES = {
     "cushioned_surface": ("Cushioned surface", "cushioned surface"),
     "bed": ("Bed", "bed"), "sofa": ("Sofa / couch", "sofa"),
@@ -1301,6 +1301,8 @@ def _annotate_surface_options(origin: str, node: dict) -> dict:
             choice = {"raised_surface": "raised", "low_surface": "low"}.get(updates.get("sitting_surface_type"), "")
         elif origin == "straddling_archetype":
             choice = "raised" if "a raised surface" in updates.get("straddling_base_text", "") else ""
+        elif origin == "crouching_archetype":
+            choice = "raised" if updates.get("pose_archetype") == "crouching_hover_overhang" else ""
         updates[_surface_context_key(origin)] = choice
         updates[_surface_object_key(origin)] = ""
         updates[_surface_group_key(origin)] = ""
@@ -1457,6 +1459,7 @@ def _surface_compile_state(state: dict) -> dict:
     fields = {"standing_propped_surface": ("propped_pose_prefix", "standing_leg_clause", "standing_trailing_leg_clause"),
               "kneeling_archetype": ("kneeling_base_text",),
               "kneeling_prop_menu": ("kneeling_base_text",),
+              "crouching_archetype": ("crouch_surface_clause",),
               "sitting_archetype": ("sitting_surface_clause", "sitting_leg_clause"),
               "sitting_ledge_menu": ("sitting_surface_clause", "sitting_leg_clause"),
               "sitting_surface": ("sitting_surface_clause", "sitting_leg_clause"),
@@ -1506,6 +1509,9 @@ def _surface_compile_state(state: dict) -> dict:
         if origin == "kneeling_prop_menu" and (root != "kneeling" or state.get("pose_archetype") != "kneeling_one_knee"):
             continue
         if origin == "straddling_archetype" and not (root == "straddling" or (root == "sitting" and state.get("pose_archetype") == "straddling")):
+            continue
+        if origin == "crouching_archetype" and (
+                root != "crouching" or state.get("pose_archetype") != "crouching_hover_overhang"):
             continue
         if origin == "standing_propped_surface" and root != "standing":
             continue
@@ -8550,9 +8556,59 @@ def _build_crouching_archetype_node(state: Dict[str, Any]) -> Dict[str, Any]:
             plate("crouching_squat", "Squatting", "crouching_squat", "squat"),
             plate("crouching_hip_thrust", "Hip thrust", "crouching_hip_thrust", "squat"),
             plate("crouching_asymmetrical", "Step-out / side lunge", "crouching_side_step", "asymmetrical"),
+            _crouching_hover_overhang_option(plate),
         ],
         "modifiers": [dict(_CROUCH_GLUTE_SHELF_MODIFIER)],
     }
+
+
+def _crouching_hover_overhang_option(plate) -> dict:
+    """The overhang module, hovering over the object instead of sitting on it."""
+    option = plate("crouching_hover_overhang", "Hover-overhang (hovering over an object, not seated)",
+                   "crouching_hover_overhang", "overhang")
+    option["updates"].update(crouch_surface_clause=" over a raised surface", sitting_overhang_tier="",
+                             sitting_air_gapped=False, sitting_overhang_inner="", sitting_overhang_spread="")
+    return option
+
+
+def _build_crouching_overhang_node(state: dict) -> dict:
+    return {"id": "crouching_overhang_archetype", "title": "Crouching — Hover-Overhang",
+            "prompt": "Partial or full overhang?",
+            "options": [{"id": f"crouch_overhang_{tier}",
+                         "label": f"Crouching over a raised surface in a {tier} hover-overhang pose",
+                         "updates": {"sitting_overhang_tier": tier}} for tier in ("partial", "full")]}
+
+
+def _build_crouching_overhang_view_node(state: dict) -> dict:
+    node = _build_sitting_overhang_view_node(state)
+    node["id"] = "crouching_overhang_view"
+    for option in node["options"]:
+        option["id"] = option["id"].replace("sit_", "crouch_", 1)
+    return node
+
+
+def _build_crouching_overhang_separation_node(state: dict) -> dict:
+    node = _build_sitting_overhang_separation_node(state)
+    node["id"] = "crouching_overhang_separation"
+    for option in node["options"]:
+        option["id"] = option["id"].replace("sit_", "crouch_", 1)
+    return node
+
+
+def crouching_overhang_route(current: str, state: dict) -> Optional[str]:
+    """Hover-overhang pages: tier, (full only) what shows and spread, then the object."""
+    if state.get("pose_archetype") != "crouching_hover_overhang":
+        return None
+    if (current == "crouching_archetype" and not state.get("sitting_overhang_tier")
+            and state.get(_surface_context_key(current))):
+        return "crouching_overhang_archetype"
+    if current == "crouching_overhang_archetype" and state.get("sitting_overhang_tier") == "full":
+        return "crouching_overhang_view"
+    if current == "crouching_overhang_view":
+        return "crouching_overhang_separation"
+    if current in ("crouching_overhang_archetype", "crouching_overhang_separation"):
+        return _surface_route("crouching_archetype", state) or _resolve_post_leg_phase3_entry(state)
+    return None
 
 
 def _build_crouching_lower_figure_node(state: Dict[str, Any]) -> Dict[str, Any]:
@@ -8687,6 +8743,8 @@ def _build_crouching_knee_rotation_tier_node(state: dict) -> dict:
 
 def crouching_next_node(current: str, state: dict) -> Optional[str]:
     """Next leg/foot page of the squat flow; None once the legs are finished."""
+    if state.get("pose_archetype") == "crouching_hover_overhang":
+        return None
     vis = compute_visibility_flags(state)
     silenced = state.get("_silenced_leg_config", False)
     if (current == "crouching_archetype" and state.get("crouch_flow")
@@ -8738,6 +8796,14 @@ def crouching_pose_name(state: dict) -> Optional[str]:
         return "Crouching in a glute-shelf pose" if state.get("crouch_glute_shelf") else None
     words = ["glute-shelf"] if state.get("crouch_glute_shelf") else []
     arch = state.get("pose_archetype")
+    if arch == "crouching_hover_overhang":
+        # The overhang takes the glute shelf's place, as in the ass-sit.
+        tier = state.get("sitting_overhang_tier")
+        module = f"a {tier} hover-overhang" if tier else "a hover-overhang"
+        inner = "" if state.get("sitting_air_gapped") or tier != "full" else state.get("sitting_overhang_inner", "")
+        inner = f", with the inner thighs {inner}" if inner else ""
+        surface = state.get("crouch_surface_clause") or " over a raised surface"
+        return f"Crouching{surface} in {module} pose{inner}"
     if arch == "crouching_hip_thrust":
         words.append("hip-thrust")
     elif arch == "crouching_squat" and not (_is_leg_config_omitted(state) or state.get("_silenced_leg_config")):
@@ -17435,6 +17501,9 @@ NODE_BUILDERS = {
     "sitting_overhang_archetype": _build_sitting_overhang_node,
     "sitting_overhang_view": _build_sitting_overhang_view_node,
     "sitting_overhang_separation": _build_sitting_overhang_separation_node,
+    "crouching_overhang_archetype": _build_crouching_overhang_node,
+    "crouching_overhang_view": _build_crouching_overhang_view_node,
+    "crouching_overhang_separation": _build_crouching_overhang_separation_node,
     "sitting_recline": _build_sitting_recline_node,
     "sitting_rear_brace": _build_sitting_rear_brace_node,
     "sitting_rear_braced_module": _build_sitting_rear_braced_module_node,
@@ -17996,6 +18065,10 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
         return "sitting_overhang_separation"
     if current_node_id in ("sitting_overhang_archetype", "sitting_overhang_separation"):
         return resolve_next_node_id("sitting_ledge_menu", state)
+
+    hover_next = crouching_overhang_route(current_node_id, state)
+    if hover_next:
+        return hover_next
 
     surface_next = _surface_route(current_node_id, state)
     if surface_next:
@@ -19353,7 +19426,8 @@ def _compile_leg_configuration(state: dict) -> Optional[str]:
         return None
     if _hidden_standing_base_foot(state):
         return None
-    if (state.get("pose_archetype") == "sitting_ledge_overhang" and state.get("sitting_air_gapped")
+    if (state.get("pose_archetype") in ("sitting_ledge_overhang", "crouching_hover_overhang")
+            and state.get("sitting_air_gapped")
             and state.get("sitting_overhang_tier") == "full"
             and state.get("sitting_overhang_spread") and not state.get("_silenced_leg_config")):
         return f"The legs are {state['sitting_overhang_spread']}."
@@ -19413,6 +19487,8 @@ def _compile_leg_configuration(state: dict) -> Optional[str]:
         clause = _add_standing_thigh_contact(state, clause)
 
     elif root == "crouching":
+        if state.get("pose_archetype") == "crouching_hover_overhang":
+            return None
         if uses_crouching_squat_clause(state):
             clause = crouching_squat_clause(state)
             if not clause:

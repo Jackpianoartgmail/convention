@@ -1414,6 +1414,7 @@ def _independent_distal_node(state: dict, raw: dict, group: dict) -> dict:
 _POSE_ARCHETYPE_NODES = frozenset({
     "kneeling_sit_type", "kneeling_upright_type", "kneeling_glute_arch_type", "kneeling_upright_menu", "kneeling_dog_menu", "kneeling_prop_menu", "standing_archetype", "bending_over_archetype", "nadir_undershot_archetype",
     "crouching_archetype", "kneeling_archetype", "sitting_archetype", "sitting_ledge_menu", "sitting_overhang_archetype",
+    "crouching_overhang_archetype",
     "straddling_archetype", "lying_on_back_archetype", "lying_on_side_archetype",
     "lying_on_stomach_archetype",
 })
@@ -2640,7 +2641,7 @@ def _choice_path(rec, tab):
                     inferred = matches[0] if len(matches) == 1 else None
                 if inferred is None and node_id == "sitting_knee_rotation" and "sitting_knee_rot_inward" not in st and "sitting_knee_rot_outward" not in st:
                     inferred = next((o for o in node.get("options", []) if o.get("id") == "__silent_default__"), None)
-                if inferred is None and node_id == "sitting_overhang_view":
+                if inferred is None and node_id in ("sitting_overhang_view", "crouching_overhang_view"):
                     # Saved before this page existed: the old "Air gapped" tick answers it.
                     want = "sit_overhang_legs_visible" if st.get("sitting_air_gapped") else "sit_overhang_inner_only"
                     inferred = next((o for o in node.get("options", []) if o.get("id") == want), None)
@@ -3179,6 +3180,7 @@ _HEADSTART_LEG_NODES = frozenset({
     'crouching_foot_stance', 'crouching_lower_figure', 'crouching_thigh_angle', 'crouching_heel_contact', 'crouching_leg_width',
     'crouching_knee_rotation', 'crouching_knee_rotation_side', 'crouching_knee_rotation_tier', 'crouching_shin_angle', 'kneeling_leg_details', 'kneeling_feet_cross', 'kneeling_shin_details',
     'sitting_recline', 'sitting_rear_brace', 'sitting_rear_braced_module', 'sitting_knee_pop_flow', 'sitting_knee_pop_upright', 'sitting_overhang_view', 'sitting_overhang_inner', 'sitting_overhang_spread',
+    'crouching_overhang_view', 'crouching_overhang_separation',
     'sitting_surface', 'sitting_seat_height',
     'sitting_lift_count', 'sitting_lift_side', 'sitting_thigh_lift_detail', 'sitting_leg_lift_detail',
     'sitting_thigh_lift_other_leg', 'sitting_thigh_lift_other_shin_direction', 'sitting_thigh_lift_other_shin_degree',

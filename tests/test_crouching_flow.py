@@ -31,7 +31,7 @@ class CrouchingFlowTests(unittest.TestCase):
     def test_plates_carry_no_squat_modules_or_arm_support(self):
         node = trees.get_node("crouching_archetype", {"root_posture": "crouching"})
         self.assertEqual([o["id"] for o in node["options"] if o["id"] != "__silent_default__"], [
-            "crouching_squat", "crouching_hip_thrust", "crouching_asymmetrical"])
+            "crouching_squat", "crouching_hip_thrust", "crouching_asymmetrical", "crouching_hover_overhang"])
         self.assertEqual([m["id"] for m in node["modifiers"]], ["crouch_glute_shelf"])
 
     def test_skipping_the_plate_still_uses_the_new_pages(self):
