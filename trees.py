@@ -15851,7 +15851,7 @@ def _build_straddling_leg_details_node(state: dict) -> dict:
         }
 
     if flush_side:
-        for bend_id, bend_txt in [("bent", "bent"), ("sharp", "sharply bent")]:
+        for bend_id, bend_txt in [("slight", "slightly bent"), ("bent", "moderately bent"), ("sharp", "sharply bent")]:
             for elev_id in ("up", "lvl", "down"):
                 th_txt = _straddling_thigh_phrase(elev_id)
                 for sh_id, sh_txt in sh_choices:
@@ -15866,8 +15866,10 @@ def _build_straddling_leg_details_node(state: dict) -> dict:
                         "updates": {"straddling_leg_clause": clause},
                     })
         for lat_id, lat_txt in [
-            ("lat_bent", "opened laterally and bent"),
-            ("deep_bent", "opened deeply laterally and bent"),
+            ("lat_slight", "opened laterally and slightly bent"),
+            ("lat_bent", "opened laterally and moderately bent"),
+            ("deep_slight", "opened deeply laterally and slightly bent"),
+            ("deep_bent", "opened deeply laterally and moderately bent"),
             ("frog", "opened fully laterally"),
         ]:
             for elev_id in ("up", "lvl", "down"):
@@ -15886,7 +15888,7 @@ def _build_straddling_leg_details_node(state: dict) -> dict:
     else:
         # 1. Single Leg Visible (other leg 100% occluded by prop/body)
         non_far_legs = ("near",) if pair_labels == ("near", "far") else pair_labels
-        for bend_id, bend_txt in [("bent", "bent"), ("sharp", "sharply bent")]:
+        for bend_id, bend_txt in [("slight", "slightly bent"), ("bent", "moderately bent"), ("sharp", "sharply bent")]:
             for elev_id in ("up", "lvl", "down"):
                 for out_id, out_txt in strad_outward_tiers:
                     th_txt = _straddling_thigh_phrase(elev_id, out_txt)
@@ -15909,9 +15911,11 @@ def _build_straddling_leg_details_node(state: dict) -> dict:
 
         # 2. Both Legs Visible (Same Mode — Bent / Frog Split)
         for sp_id, sp_txt in [
-            ("apart_bent", "spread apart and bent"),
+            ("apart_slight", "spread apart and slightly bent"),
+            ("apart_bent", "spread apart and moderately bent"),
             ("apart_sharp", "spread apart and sharply bent"),
-            ("wide_bent", "spread wide apart and bent"),
+            ("wide_slight", "spread wide apart and slightly bent"),
+            ("wide_bent", "spread wide apart and moderately bent"),
             ("wide_sharp", "spread wide apart and sharply bent"),
             ("frog", "spread fully apart"),
         ]:
@@ -15953,16 +15957,17 @@ def _build_straddling_leg_details_node(state: dict) -> dict:
                 ("wide", "spread wide apart", "slightly outward", "moderately outward"),
                 ("full", "spread fully apart", "sharply outward", "sharply outward"),
             ]:
-                clause_mix = (
-                    f"The legs are {sp_txt}, with the {first_leg} leg bent at the knee with the thigh angled upward "
-                    f"and {out1} and the shin vertical, and the {second_leg} leg straight, "
-                    f"with the thigh angled {out2}__TOE_PROP__."
-                )
-                options.append({
-                    "id": f"strad_mix_{first_leg}_{sp_id}",
-                    "label": f"Mixed-Mode Straddle ({first_leg} bent, {second_leg} straight): {clause_mix.replace('__TOE_PROP__', '')}",
-                    "updates": {"straddling_leg_clause": clause_mix},
-                })
+                for bend_id, bend_txt in (("slight_", "slightly bent"), ("", "moderately bent")):
+                    clause_mix = (
+                        f"The legs are {sp_txt}, with the {first_leg} leg {bend_txt} at the knee with the thigh angled upward "
+                        f"and {out1} and the shin vertical, and the {second_leg} leg straight, "
+                        f"with the thigh angled {out2}__TOE_PROP__."
+                    )
+                    options.append({
+                        "id": f"strad_mix_{bend_id}{first_leg}_{sp_id}",
+                        "label": f"Mixed-Mode Straddle ({first_leg} {bend_txt}, {second_leg} straight): {clause_mix.replace('__TOE_PROP__', '')}",
+                        "updates": {"straddling_leg_clause": clause_mix},
+                    })
 
     options = organize_leg_pair_options(options)
 
