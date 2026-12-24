@@ -4572,6 +4572,9 @@ def _build_torso_chest_pitch_degree_node(state: Dict[str, Any]) -> Dict[str, Any
                         for value, label in tiers]}
 
 def _torso_twist_uses_vertical_direction(state: Dict[str, Any]) -> bool:
+    # Broadside, whatever the posture: the twist reads up/down, not camera-wise.
+    if state.get("camera_azimuth", "").startswith("Broadside view"):
+        return True
     return (state.get("root_posture") == "lying_on_side"
             and state.get("azimuth_bracket") == "side_lying_azimuth"
             and state.get("side_lying_facing") in ("on the anterior side", "on the posterior side"))

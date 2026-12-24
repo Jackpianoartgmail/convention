@@ -28,6 +28,15 @@ class TorsoChestTwistTierTests(unittest.TestCase):
         self.assertEqual([o["updates"]["torso_axial_twist_direction"] for o in node["options"]],
                          ["towards_camera", "away_from_camera"])
 
+    def test_any_broadside_camera_uses_vertical_direction(self):
+        for posture in ("standing", "sitting", "lying_on_back", "lying_on_stomach", "lying_on_side"):
+            for azimuth in ("Broadside view", "Broadside view, with a head-end bias",
+                            "Broadside view, on the posterior side"):
+                with self.subTest(posture=posture, azimuth=azimuth):
+                    node = trees._build_torso_twist_direction_node(
+                        {"root_posture": posture, "camera_azimuth": azimuth})
+                    self.assertEqual([o["id"] for o in node["options"]], ["upward", "downward"])
+
     def test_old_rotation_direction_answers_stay_silent(self):
         state = {"root_posture": "standing", "primary_framing": "Full-body framing",
                  "torso_axial_twist": False, "shoulder_rotation_direction": "away_from_camera",
