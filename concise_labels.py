@@ -54,7 +54,7 @@ _NODE_HEADERS: dict[str, tuple[str, str | None]] = {
     "crouching_archetype": ("Crouching / Squatting — Pose", "Squat or crouching module:"),
     "kneeling_archetype": ("Kneeling — Pose", "Kneeling or floor-fold module:"),
     "sitting_archetype": ("Sitting — Pose", "Seated pose module:"),
-    "sitting_ledge_menu": ("Sitting — Ledge-sit", "Which pose?"),
+    "sitting_ledge_menu": ("Sitting — Ass sit", "Which pose?"),
     "sitting_overhang_archetype": ("Sitting — Overhang", "Partial or full overhang?"),
     "straddling_archetype": ("Straddling — Support", "Straddled prop or figure:"),
     "lying_on_back_archetype": ("Lying on Back — Pose", "Supine pose module:"),
@@ -229,12 +229,12 @@ _ELEVATION_PLATES: dict[str, str] = {
 
 
 _EXACT_BY_ID: dict[str, str] = {
-    "sit_ledge_sit_glute_shelf": "Ledge-sit + glute shelf",
+    "sit_ledge_sit_glute_shelf": "Ass sit + glute shelf",
     "surfcat_soft": "Beds, sofas & cushions", "surfcat_seats": "Chairs & benches",
     "surfcat_tables": "Tables & counters", "surfcat_ledges": "Ledges, walls & steps",
     "surfcat_water": "Pool, bath & sink", "surfcat_outdoors": "Rock & car",
     "sit_ledge_sit_hover": "Ledge-hover + glute shelf",
-    "sit_ledge_sit_overhang": "Ledge-sit overhang",
+    "sit_ledge_sit_overhang": "Ass sit overhang",
     "sit_overhang_partial": "Partial overhang",
     "sit_overhang_full": "Full overhang",
     "sit_lap_dance": "Lap-dance pose",
@@ -677,7 +677,7 @@ def _concise_archetype(node_id: str, oid: str, label: str) -> str:
         if oid == "sit_straddling":
             return "Straddling"
         if oid in ("sit_ledge_sit", "sit_ledge_menu"):
-            return "Ledge-sit"
+            return "Ass sit"
         s = re.sub(r"^Sitting(?:\s+on\s+a\s+raised\s+surface)?\s+in\s+an?\s+", "", head, flags=re.I)
         s = re.sub(r"^Sitting,\s*", "", s, flags=re.I)
         s = re.sub(r"^Sitting\s+", "", s, flags=re.I)

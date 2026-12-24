@@ -32,7 +32,7 @@ class SurfaceGroupTests(unittest.TestCase):
             self.assertEqual(plates(), ['pool_edge', 'infinity_pool_edge', 'bathtub_rim', 'hot_tub_rim', 'sink'])
             apply('hot_tub_rim')
             self.assertEqual(app.trees.compile_all_fields(workspace.data['a.png']['state'])['POSE DESCRIPTION'],
-                             'Sitting on a hot tub rim in a ledge-sit pose')
+                             'Sitting on a hot tub rim in an ass-sit pose')
 
     def test_every_surface_belongs_to_one_group(self):
         grouped = [name for _, names in app.trees._SURFACE_CATEGORIES.values() for name in names]

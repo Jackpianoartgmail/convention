@@ -299,7 +299,7 @@ ENTRY_PROFILES: List[Dict[str, Any]] = [
     {
         "id": "sitting",
         "label": "Sitting (Floor, Surface, Side-Tuck & Semi-Reclined)",
-        "description": "Floor and prop-seated poses: straddling a prop or figure, low/raised surface, ledge-sit, block/stool/chair, glute-shelf, butterfly, tilted V, straddle-sit, side-tuck, and upright/semi-reclined L-tuck, half-tuck, leg-lift, and high-cross.",
+        "description": "Floor and prop-seated poses: straddling a prop or figure, low/raised surface, ass-sit, block/stool/chair, glute-shelf, butterfly, tilted V, straddle-sit, side-tuck, and upright/semi-reclined L-tuck, half-tuck, leg-lift, and high-cross.",
         "initial_state": {
             "root_posture": "sitting",
             "posture_group": "upright",
@@ -1236,10 +1236,10 @@ _SITTING_SEAT_HEIGHT_VALUES = ("low", "standard-height", "high")
 
 
 def _is_ledge_sit(state: Dict[str, Any]) -> bool:
-    """Ledge-sit, alone, overhanging, or combined with a glute shelf."""
+    """Ass-sit, alone, overhanging, or combined with a glute shelf."""
     arch = state.get("pose_archetype")
     return arch in ("sitting_ledge_sit", "sitting_ledge_overhang", "sitting_ledge_hover") or (
-        arch == "sitting_glute_shelf" and "ledge-sit" in state.get("sitting_base_text", ""))
+        arch == "sitting_glute_shelf" and any(t in state.get("sitting_base_text", "") for t in ("ass-sit", "ledge-sit")))
 
 
 def _sitting_seat_height_eligible(state: Dict[str, Any]) -> bool:
@@ -9666,13 +9666,13 @@ def _build_kneeling_shin_details_node(state: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def _ledge_sit_archetype_option() -> dict:
-    """Ledge-sit fixes the support, but leaves the leg geometry independent."""
+    """Ass-sit fixes the support, but leaves the leg geometry independent."""
     return {
         "id": "sit_ledge_sit",
-        "label": "Sitting on a raised surface in a ledge-sit pose",
+        "label": "Sitting on a raised surface in an ass-sit pose",
         "updates": {
             "pose_archetype": "sitting_ledge_sit",
-            "sitting_base_text": "Sitting in a ledge-sit pose",
+            "sitting_base_text": "Sitting in an ass-sit pose",
             "sitting_surface_clause": " on a raised surface",
             "sitting_surface_type": "raised_surface",
             "sitting_side_hip_stack": False,
@@ -9684,23 +9684,23 @@ def _ledge_sit_archetype_option() -> dict:
 
 
 def _ledge_sit_glute_shelf_option() -> dict:
-    """Ledge-sit with a glute shelf: same support page, legs treated as hidden."""
+    """Ass-sit with a glute shelf: same support page, legs treated as hidden."""
     updates = dict(_ledge_sit_archetype_option()["updates"])
     updates.pop("_silenced_leg_config")
-    updates.update(pose_archetype="sitting_glute_shelf", sitting_base_text="Sitting in a glute-shelf ledge-sit pose",
+    updates.update(pose_archetype="sitting_glute_shelf", sitting_base_text="Sitting in a glute-shelf ass-sit pose",
                    sitting_recline_flow=False, sitting_rear_braced_flow=False, sitting_leg_lift_v2=False,
                    in_high_heels=False, propped_on_toes=False, toe_support_side="")
     return {"id": "sit_ledge_sit_glute_shelf",
-            "label": "Sitting on a raised surface in a glute-shelf ledge-sit pose", "updates": updates}
+            "label": "Sitting on a raised surface in a glute-shelf ass-sit pose", "updates": updates}
 
 
 def _ledge_sit_overhang_option() -> dict:
-    """The glute-shelf ledge-sit with the overhang module in place of the glute shelf."""
+    """The glute-shelf ass-sit with the overhang module in place of the glute shelf."""
     updates = dict(_ledge_sit_glute_shelf_option()["updates"])
     updates.update(pose_archetype="sitting_ledge_overhang",
-                   sitting_base_text="Sitting in an overhang ledge-sit pose", sitting_overhang_tier="")
+                   sitting_base_text="Sitting in an overhang ass-sit pose", sitting_overhang_tier="")
     return {"id": "sit_ledge_sit_overhang",
-            "label": "Sitting on a raised surface in an overhang ledge-sit pose (partly off the back edge, sit bone airborne)",
+            "label": "Sitting on a raised surface in an overhang ass-sit pose (partly off the back edge, sit bone airborne)",
             "updates": updates}
 
 
@@ -9708,12 +9708,12 @@ def _build_sitting_overhang_node(state: dict) -> dict:
     """The page behind the overhang plate: how far over the back edge."""
     return {"id": "sitting_overhang_archetype", "title": "Sitting — Overhang", "prompt": "Partial or full overhang?",
             "options": [{"id": f"sit_overhang_{tier}",
-                         "label": f"Sitting on a raised surface in a {tier}-overhang ledge-sit pose",
+                         "label": f"Sitting on a raised surface in a {tier}-overhang ass-sit pose",
                          "updates": {"sitting_overhang_tier": tier}} for tier in ("partial", "full")]}
 
 
 def _ledge_hover_glute_shelf_option() -> dict:
-    """The glute-shelf ledge-sit with the hips lifted slightly off the surface on the hands."""
+    """The glute-shelf ass-sit with the hips lifted slightly off the surface on the hands."""
     updates = dict(_ledge_sit_glute_shelf_option()["updates"])
     updates.update(pose_archetype="sitting_ledge_hover",
                    sitting_base_text="Sitting in a glute-shelf ledge-hover pose")
@@ -9740,16 +9740,16 @@ def _lap_dance_sit_options() -> list:
 
 
 def is_ledge_menu_pose(state: dict) -> bool:
-    """Poses chosen on the page behind the Ledge-sit plate."""
+    """Poses chosen on the page behind the Ass sit plate."""
     arch = state.get("pose_archetype")
     base = state.get("sitting_base_text", "")
     return (arch in ("sitting_ledge_menu_group", "sitting_ledge_sit", "sitting_ledge_overhang",
                      "sitting_ledge_hover", "sitting_lap_dance")
-            or arch == "sitting_glute_shelf" and ("ledge-sit" in base or "lap-dance" in base))
+            or arch == "sitting_glute_shelf" and ("ass-sit" in base or "ledge-sit" in base or "lap-dance" in base))
 
 
 def _build_sitting_ledge_menu_node(state: dict) -> dict:
-    return {"id": "sitting_ledge_menu", "title": "Sitting — Ledge-sit", "prompt": "Which pose?",
+    return {"id": "sitting_ledge_menu", "title": "Sitting — Ass sit", "prompt": "Which pose?",
             "options": [_ledge_sit_archetype_option(), _ledge_sit_glute_shelf_option(),
                         _ledge_hover_glute_shelf_option(), _ledge_sit_overhang_option(), *_lap_dance_sit_options()]}
 
@@ -9758,7 +9758,7 @@ def _build_sitting_archetype_node(state: dict) -> dict:
     vis = compute_visibility_flags(state)
     legs_vis = vis["legs_visible"]
     options = [
-        {"id": "sit_ledge_menu", "label": "Ledge-sit (choose next)", "updates": {
+        {"id": "sit_ledge_menu", "label": "Ass-sit (choose next)", "updates": {
             "pose_archetype": "sitting_ledge_menu_group", "sitting_base_text": "Sitting",
             "sitting_surface_clause": "", "sitting_surface_type": "", "sitting_side_hip_stack": False,
             "sitting_semi_reclined": False, "sitting_recline_flow": False, "sitting_rear_braced_flow": False,
@@ -10342,9 +10342,9 @@ _SITTING_CROSSED_RESET = {
 def _build_sitting_surface_node(state: dict) -> dict:
     archetype = state.get("pose_archetype", "sitting_standard")
 
-    # A ledge-sit has a raised surface built into the pose itself.
+    # An ass-sit has a raised surface built into the pose itself.
     if archetype == "sitting_ledge_sit":
-        options = [{"id": "surf_raised", "label": "On a raised surface (required for ledge-sit)",
+        options = [{"id": "surf_raised", "label": "On a raised surface (required for ass-sit)",
                     "updates": {"sitting_surface_clause": " on a raised surface", "sitting_surface_type": "raised_surface"}}]
         return {
             "id": "sitting_surface",
@@ -11289,17 +11289,17 @@ def _compile_sitting_pose_head_base(state: dict, heels_str: str) -> str:
             return f"{head}{surf} in {art} {full_mod} pose{heels_str}{sep}{tail}"
         return f"Sitting{surf} in {art} {full_mod} pose{heels_str}"
     if arch == "sitting_ledge_sit":
-        return f"Sitting{surf or ' on a raised surface'} in a ledge-sit pose{heels_str}"
+        return f"Sitting{surf or ' on a raised surface'} in an ass-sit pose{heels_str}"
     if arch == "sitting_lap_dance":
         return f"Sitting in a lap-dance pose{heels_str}"
     if arch == "sitting_glute_shelf" and "lap-dance" in state.get("sitting_base_text", ""):
         return "Sitting in a glute-shelf lap-dance pose"
     if arch == "sitting_glute_shelf" and _is_ledge_sit(state):
-        return f"Sitting{surf or ' on a raised surface'} in a glute-shelf ledge-sit pose"
+        return f"Sitting{surf or ' on a raised surface'} in a glute-shelf ass-sit pose"
     if arch == "sitting_ledge_overhang":
         tier = state.get("sitting_overhang_tier")
         module = f"a {tier}-overhang" if tier else "an overhang"
-        return f"Sitting{surf or ' on a raised surface'} in {module} ledge-sit pose"
+        return f"Sitting{surf or ' on a raised surface'} in {module} ass-sit pose"
     if arch == "sitting_ledge_hover":
         return f"Sitting{surf or ' on a raised surface'} in a glute-shelf ledge-hover pose"
     if arch == "sitting_perch_sit":

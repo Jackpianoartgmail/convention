@@ -67,7 +67,7 @@ class LapDanceSitTests(unittest.TestCase):
             self.assertTrue(app.trees._is_leg_config_omitted(record['state']))
             self.assertNotIn(record['pose_node_id'], ('sitting_surface', 'sitting_seat_height'))
             compiled = app.trees.compile_all_fields(record['state'])
-            self.assertEqual(compiled['POSE DESCRIPTION'], 'Sitting on a chair in a full-overhang ledge-sit pose')
+            self.assertEqual(compiled['POSE DESCRIPTION'], 'Sitting on a chair in a full-overhang ass-sit pose')
             self.assertFalse(compiled.get('LEG CONFIGURATION'))
 
     def test_ledge_hover_glute_shelf(self):
@@ -104,12 +104,12 @@ class LapDanceSitTests(unittest.TestCase):
             record = workspace.data['a.png']
             self.assertEqual(record['pose_node_id'], 'support_surface__sitting_ledge_menu')
             self.assertEqual(app.trees.compile_all_fields(record['state'])['POSE DESCRIPTION'],
-                             'Sitting on a raised surface in a glute-shelf ledge-sit pose')
+                             'Sitting on a raised surface in a glute-shelf ass-sit pose')
             workspace.apply_option('pose', 'support_surface__sitting_ledge_menu', 'chair', ['a.png'])
             record = workspace.data['a.png']
             self.assertNotIn(record['pose_node_id'], ('sitting_surface', 'sitting_seat_height'))
             self.assertEqual(app.trees.compile_all_fields(record['state'])['POSE DESCRIPTION'],
-                             'Sitting on a chair in a glute-shelf ledge-sit pose')
+                             'Sitting on a chair in a glute-shelf ass-sit pose')
 
     def test_ledge_sit_is_a_level_of_its_own(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -126,16 +126,16 @@ class LapDanceSitTests(unittest.TestCase):
                 return {o['id']: o.get('display_label') for o in found.get('ui_buckets') or found['buckets']}
 
             first = plates('sitting_archetype')
-            self.assertEqual(first['sit_ledge_menu'], 'Ledge-sit')
+            self.assertEqual(first['sit_ledge_menu'], 'Ass sit')
             self.assertFalse([i for i in first if 'lap_dance' in i or i.startswith('sit_ledge_sit')])
             workspace.apply_option('pose', 'sitting_archetype', 'sit_ledge_menu', ['a.png'])
             self.assertEqual(workspace.data['a.png']['pose_node_id'], 'sitting_ledge_menu')
             second = plates('sitting_ledge_menu')
             second.pop('__silent_default__', None)
-            self.assertEqual(second, {'sit_ledge_sit': 'Ledge-sit',
-                                      'sit_ledge_sit_glute_shelf': 'Ledge-sit + glute shelf',
+            self.assertEqual(second, {'sit_ledge_sit': 'Ass sit',
+                                      'sit_ledge_sit_glute_shelf': 'Ass sit + glute shelf',
                                       'sit_ledge_sit_hover': 'Ledge-hover + glute shelf',
-                                      'sit_ledge_sit_overhang': 'Ledge-sit overhang',
+                                      'sit_ledge_sit_overhang': 'Ass sit overhang',
                                       'sit_lap_dance': 'Lap-dance pose',
                                       'sit_lap_dance_glute_shelf': 'Lap-dance pose + glute shelf'})
             workspace.apply_option('pose', 'sitting_ledge_menu', 'sit_ledge_sit', ['a.png'])
@@ -145,7 +145,7 @@ class LapDanceSitTests(unittest.TestCase):
 
     def test_older_ledge_sit_tags_move_down_a_level(self):
         state = dict(root_posture='sitting', pose_archetype='sitting_ledge_sit',
-                     sitting_base_text='Sitting in a ledge-sit pose', sitting_surface_clause=' on a raised surface',
+                     sitting_base_text='Sitting in an ass-sit pose', sitting_surface_clause=' on a raised surface',
                      support_surface_context_sitting_archetype='raised')
         for make_key, value in ((app.trees._surface_context_key, 'raised'), (app.trees._surface_object_key, 'chair')):
             state.pop(make_key('sitting_archetype'), None)

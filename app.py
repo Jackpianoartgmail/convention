@@ -576,7 +576,7 @@ def _migrate_kneel_sit_choices(record: dict) -> None:
 
 
 def _migrate_ledge_sit_choices(record: dict) -> None:
-    """Ledge-sit and lap-dance plates moved one level down, behind the Ledge-sit plate."""
+    """Ass-sit and lap-dance plates moved one level down, behind the Ass sit plate."""
     state = record.get("state", {})
     if not trees.is_ledge_menu_pose(state):
         return
