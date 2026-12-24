@@ -96,7 +96,7 @@ def _surface_family(oid):
         return 'structure'
     if oid in ('table', 'desk', 'counter', 'dining_chair', 'office_chair', 'folding_chair', 'wooden_bench', 'weight_bench', 'bar_stool', 'wooden_stool', 'step_stool'):
         return 'table'
-    if oid in ('window_ledge', 'ledge', 'step', 'kerb', 'low_wall', 'railing', 'pool_edge', 'bathtub_rim', 'platform', 'block', 'surf_block', 'straddle_block'):
+    if oid in ('window_ledge', 'ledge', 'step', 'kerb', 'low_wall', 'railing', 'pool_edge', 'bathtub_rim', 'infinity_pool_edge', 'platform', 'block', 'surf_block', 'straddle_block'):
         return 'built-ledge'
     if oid in ('rock', 'car_hood', 'park_bench', 'stone_bench', 'picnic_bench', 'patio_chair', 'sun_lounger'):
         return 'outdoors'
