@@ -9,7 +9,8 @@ class OverhangSeparationTests(unittest.TestCase):
     def test_visible_legs_get_leg_spread_instead_of_inner_thigh_wording(self):
         for air, option, pose_end, legs in (
                 (False, 'sit_overhang_inner_parted', 'ass-sit pose, with the inner thighs open', None),
-                (True, 'sit_overhang_spread_apart', 'ass-sit pose', 'The legs are spread apart.')):
+                (True, 'sit_overhang_spread_apart', 'ass-sit pose', 'The legs are spread apart.'),
+                (True, 'sit_overhang_spread_together', 'ass-sit pose', 'The legs are held together.')):
             with self.subTest(air=air), tempfile.TemporaryDirectory() as temp:
                 (Path(temp) / 'a.png').write_bytes(b'x')
                 workspace = app.Workspace()

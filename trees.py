@@ -9866,7 +9866,7 @@ def _build_sitting_overhang_node(state: dict) -> dict:
 
 
 _OVERHANG_INNER_TIERS = (("pressed", "pressed together"), ("parted", "open"), ("fully_parted", "wide open"))
-_OVERHANG_SPREAD_TIERS = (("hip", "at hip width"), ("apart", "spread apart"), ("wide", "spread wide apart"))
+_OVERHANG_SPREAD_TIERS = (("together", "held together"), ("hip", "at hip width"), ("apart", "spread apart"), ("wide", "spread wide apart"))
 
 
 def _build_sitting_overhang_view_node(state: dict) -> dict:
