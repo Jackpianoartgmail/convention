@@ -7,7 +7,7 @@ import extensions
 import trees
 
 
-def run(picks, azimuth="Front view", shelf=False, state=None):
+def run(picks, azimuth="Front view", shelf=False, state=None, figure="__silent_default__"):
     with tempfile.TemporaryDirectory() as temp:
         (Path(temp) / "a.png").write_bytes(b"x")
         workspace = app.Workspace()
@@ -17,6 +17,8 @@ def run(picks, azimuth="Front view", shelf=False, state=None):
         workspace.apply_option("pose", "entry_profile", "crouching", ["a.png"])
         if shelf:
             workspace.set_crouch_glute_shelf(["a.png"], True)
+        if picks[0] in ("crouching_squat", "__silent_default__") and len(picks) > 1:
+            picks = picks[:1] + [figure] + picks[1:]
         for pick in picks:
             record = workspace.data["a.png"]
             workspace.apply_option("pose", record["pose_node_id"], pick, ["a.png"])
@@ -29,12 +31,18 @@ class CrouchingFlowTests(unittest.TestCase):
     def test_plates_carry_no_squat_modules_or_arm_support(self):
         node = trees.get_node("crouching_archetype", {"root_posture": "crouching"})
         self.assertEqual([o["id"] for o in node["options"] if o["id"] != "__silent_default__"], [
-            "crouching_squat", "crouching_hip_thrust", "crouching_asymmetrical",
-            "crouching_over_lower_figure", "crouching_straddling_lower_figure"])
+            "crouching_squat", "crouching_hip_thrust", "crouching_asymmetrical"])
         self.assertEqual([m["id"] for m in node["modifiers"]], ["crouch_glute_shelf"])
 
     def test_skipping_the_plate_still_uses_the_new_pages(self):
-        self.assertEqual(run(["__silent_default__"])[2], "crouching_thigh_angle")
+        self.assertEqual(run(["__silent_default__"])[2], "crouching_lower_figure")
+
+    def test_over_a_lower_figure_is_its_own_yes_no_step(self):
+        picks = ["crouching_squat", "crouch_thigh_deep", "crouch_heels_touching"]
+        self.assertEqual(run(picks, figure="crouch_over_figure")[0],
+                         "Crouching over a lower figure in a heel squat pose")
+        self.assertEqual(run(picks)[0], "Crouching in a heel squat pose")
+        self.assertEqual(run(["crouching_hip_thrust"])[2], "crouching_thigh_angle")
 
     def test_names_follow_from_the_leg_answers(self):
         self.assertEqual(run(["crouching_squat", "crouch_thigh_semi", "crouch_width_at_hip_width",

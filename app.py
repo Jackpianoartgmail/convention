@@ -3170,7 +3170,7 @@ _HEADSTART_LEG_NODES = frozenset({
     'standing_generic_bend', 'standing_generic_side', 'standing_stagger',
     'standing_stagger_side', 'standing_foot_stance', 'standing_distal_orientation',
     'standing_distal_angle_tier', 'standing_lift_height', 'crouching_leg_details',
-    'crouching_foot_stance', 'crouching_thigh_angle', 'crouching_heel_contact', 'crouching_leg_width',
+    'crouching_foot_stance', 'crouching_lower_figure', 'crouching_thigh_angle', 'crouching_heel_contact', 'crouching_leg_width',
     'crouching_knee_rotation', 'crouching_knee_rotation_tier', 'crouching_shin_angle', 'kneeling_leg_details', 'kneeling_feet_cross', 'kneeling_shin_details',
     'sitting_recline', 'sitting_rear_brace', 'sitting_rear_braced_module', 'sitting_knee_pop_flow', 'sitting_knee_pop_upright', 'sitting_air_gapped', 'sitting_overhang_inner', 'sitting_overhang_spread',
     'sitting_surface', 'sitting_seat_height',
