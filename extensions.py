@@ -206,6 +206,9 @@ def _build_silent_updates(node_id: str, state: Dict[str, Any]) -> Dict[str, Any]
         u["sitting_semi_reclined"] = False
     elif node_id == "sitting_rear_brace":
         u["sitting_rear_brace_clause"] = ""
+    elif node_id == "sitting_overhang_separation":
+        u["sitting_overhang_inner"] = ""
+        u["sitting_overhang_spread"] = ""
     elif node_id == "sitting_knee_up_module":
         u["sitting_rear_braced_module"] = "knee-up"
     elif node_id == "sitting_rear_braced_module":
@@ -766,6 +769,8 @@ def resolve_next_node_id_extended(current_node_id: Optional[str], state: dict) -
             and not state.get("sitting_overhang_tier")):
         return "sitting_overhang_archetype"
     if current_node_id == "sitting_overhang_archetype":
+        return "sitting_overhang_separation"
+    if current_node_id == "sitting_overhang_separation":
         return resolve_next_node_id_extended("sitting_ledge_menu", state)
 
     surface_next = trees._surface_route(current_node_id, state)
@@ -1846,6 +1851,9 @@ def _compile_leg_configuration_ext(state: dict) -> Optional[str]:
     state = trees._standing_cross_compile_state(trees._surface_compile_state(state))
     if trees._hidden_standing_base_foot(state):
         return None
+    if (state.get("pose_archetype") == "sitting_ledge_overhang" and state.get("sitting_air_gapped")
+            and state.get("sitting_overhang_spread") and not state.get("_silenced_leg_config")):
+        return f"The legs are {state['sitting_overhang_spread']}."
     if trees._is_leg_config_omitted(state) or state.get("_silenced_leg_config", False):
         return None
     if trees._standing_soft_thigh_press(state) and not trees._standing_cross_tier_context(state)[0]:

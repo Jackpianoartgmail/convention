@@ -9712,6 +9712,27 @@ def _build_sitting_overhang_node(state: dict) -> dict:
                          "updates": {"sitting_overhang_tier": tier}} for tier in ("partial", "full")]}
 
 
+_OVERHANG_INNER_TIERS = (("pressed", "pressed together"), ("parted", "parted"), ("fully_parted", "fully parted"))
+_OVERHANG_SPREAD_TIERS = (("hip", "at hip width"), ("apart", "spread apart"), ("wide", "spread wide apart"))
+
+
+def _build_sitting_overhang_separation_node(state: dict) -> dict:
+    """Inner-thigh wording by default; leg-spread wording once "Air gapped" is ticked."""
+    air = bool(state.get("sitting_air_gapped"))
+    tiers = _OVERHANG_SPREAD_TIERS if air else _OVERHANG_INNER_TIERS
+    key = "sitting_overhang_spread" if air else "sitting_overhang_inner"
+    lead = "The legs are" if air else "With the inner thighs"
+    return {
+        "id": "sitting_overhang_separation",
+        "title": "Overhang — Leg Spread" if air else "Overhang — Inner Thighs",
+        "prompt": "How far apart are the legs?" if air else "How far apart are the inner thighs?",
+        "options": [{"id": f"sit_overhang_{'spread' if air else 'inner'}_{suffix}",
+                     "label": f"{lead} {words}", "updates": {key: words}} for suffix, words in tiers],
+        "modifiers": [{"id": "sitting_air_gapped", "label": "Air gapped",
+                       "description": "There is visible air between the legs: describe leg spread instead of inner thighs."}],
+    }
+
+
 def _ledge_hover_glute_shelf_option() -> dict:
     """The glute-shelf ass-sit with the hips lifted slightly off the surface on the hands."""
     updates = dict(_ledge_sit_glute_shelf_option()["updates"])
@@ -11299,7 +11320,9 @@ def _compile_sitting_pose_head_base(state: dict, heels_str: str) -> str:
     if arch == "sitting_ledge_overhang":
         tier = state.get("sitting_overhang_tier")
         module = f"a {tier}-overhang" if tier else "an overhang"
-        return f"Sitting{surf or ' on a raised surface'} in {module} ass-sit pose"
+        inner = "" if state.get("sitting_air_gapped") else state.get("sitting_overhang_inner", "")
+        inner = f", with the inner thighs {inner}" if inner else ""
+        return f"Sitting{surf or ' on a raised surface'} in {module} ass-sit pose{inner}"
     if arch == "sitting_ledge_hover":
         return f"Sitting{surf or ' on a raised surface'} in a glute-shelf ass-hover pose"
     if arch == "sitting_perch_sit":
@@ -17210,6 +17233,7 @@ NODE_BUILDERS = {
     "sitting_archetype": _build_sitting_archetype_node,
     "sitting_ledge_menu": _build_sitting_ledge_menu_node,
     "sitting_overhang_archetype": _build_sitting_overhang_node,
+    "sitting_overhang_separation": _build_sitting_overhang_separation_node,
     "sitting_recline": _build_sitting_recline_node,
     "sitting_rear_brace": _build_sitting_rear_brace_node,
     "sitting_rear_braced_module": _build_sitting_rear_braced_module_node,
@@ -17765,6 +17789,8 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
             and not state.get("sitting_overhang_tier")):
         return "sitting_overhang_archetype"
     if current_node_id == "sitting_overhang_archetype":
+        return "sitting_overhang_separation"
+    if current_node_id == "sitting_overhang_separation":
         return resolve_next_node_id("sitting_ledge_menu", state)
 
     surface_next = _surface_route(current_node_id, state)
@@ -19130,6 +19156,9 @@ def _compile_leg_configuration(state: dict) -> Optional[str]:
         return None
     if _hidden_standing_base_foot(state):
         return None
+    if (state.get("pose_archetype") == "sitting_ledge_overhang" and state.get("sitting_air_gapped")
+            and state.get("sitting_overhang_spread") and not state.get("_silenced_leg_config")):
+        return f"The legs are {state['sitting_overhang_spread']}."
     if _is_leg_config_omitted(state):
         return None
     if _standing_soft_thigh_press(state) and not _standing_cross_tier_context(state)[0]:
