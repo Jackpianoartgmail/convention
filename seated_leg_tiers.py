@@ -1090,6 +1090,51 @@ def strip_shin_clause(clause: str) -> str:
     return _SHIN_CLAUSE_RE.sub('', clause or '', count=1)
 
 
+_BEND = r'(?:(?:very |only )?(?:slightly|gently|moderately|sharply|tightly|deeply|softly|loosely) )?bent(?: (?:at|to) the knees?)?'
+_BEND_RULES = (
+    # "The left leg is slightly bent at the knee, with the thigh level" -> "The left thigh is level"
+    (re.compile(r'\b([Tt]he (?:(?:left|right|near|far|upper|lower|visible) )?)leg is ' + _BEND + r',? with the thigh '),
+     r'\1thigh is '),
+    # "the left leg is sharply bent with the left thigh angled upward" -> "the left thigh is angled upward"
+    (re.compile(r'\b([Tt]he )(left|right|near|far|upper|lower) leg is ' + _BEND + r',? with the \2 thigh '),
+     r'\1\2 thigh is '),
+    (re.compile(r'\b([Oo]ne )leg is ' + _BEND + r',? with its thigh '), r'\1thigh is '),
+    (re.compile(r'\b([Tt]he (?:left|right|near|far|upper|lower)|[Oo]ne) leg is ' + _BEND + r' with the knee raised'),
+     r'\1 knee is raised'),
+    (re.compile(r' is ' + _BEND + r' and (?=lies\b)'), ' '),
+    (re.compile(r'\b([Tt]he )legs are ' + _BEND + r',? with the thighs '), r'\1thighs are '),
+    (re.compile(_BEND + r' and (?=crossed)'), ''),
+    (re.compile(r', ' + _BEND + r', and '), ', and '),
+    (re.compile(r',? and ' + _BEND + r'(?=[,.;]|$)'), ''),
+    (re.compile(r' ' + _BEND), ''),
+)
+
+
+def strip_bend_clause(clause: str) -> str:
+    """Omit the knee bend while keeping spacing, thigh and shin wording."""
+    for pattern, replacement in _BEND_RULES:
+        clause = pattern.sub(replacement, clause or '')
+    return clause
+
+
+_BEND_OMITTED = '_leg_bend_omitted'
+
+
+def bend_signature(state) -> str:
+    """Ties a silent knee bend to the pose it was chosen for."""
+    return f"{state.get('root_posture', '')}:{state.get('pose_archetype', '')}"
+
+
+def bend_omitted(state) -> bool:
+    return state.get(_BEND_OMITTED) == bend_signature(state)
+
+
+def is_bend_page(origin, dimension, prompt) -> bool:
+    # A crouch's "squat depth" is its own answer, not a knee bend to leave out.
+    return origin != 'crouching_leg_details' and (
+        dimension in ('bend', 'ext_bend') or prompt.startswith('Choose knee bend'))
+
+
 def clean_clause(label: str) -> str:
     text = (label or '').strip()
     if ': ' in text:

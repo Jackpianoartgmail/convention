@@ -1,4 +1,5 @@
 import copy
+import seated_leg_tiers
 import re
 from typing import Any, Dict, List, Optional, Set, Tuple
 # Optional single-subject verbs. These never set structural arm mechanics.
@@ -12401,9 +12402,12 @@ def _build_sitting_knee_pop_bend_node(state: dict) -> dict:
         "title": "Knee-Up — Raised Knee Bend",
         "prompt": "How sharply is the raised knee bent?",
         "options": [
-            {"id": "kneepop_bend_slight", "label": "Slightly bent", "updates": {"sitting_knee_pop_bend_tier": "slight", "sitting_knee_pop_choice": ""}},
-            {"id": "kneepop_bend_moderate", "label": "Moderately bent", "updates": {"sitting_knee_pop_bend_tier": "moderate", "sitting_knee_pop_choice": ""}},
-            {"id": "kneepop_bend_sharp", "label": "Sharply bent", "updates": {"sitting_knee_pop_bend_tier": "sharp", "sitting_knee_pop_choice": ""}},
+            {"id": "__silent_default__", "label": "🔇 Silent — knee bend not clear (omit knee bend)",
+             "updates": {"sitting_knee_pop_bend_tier": "moderate", "sitting_knee_pop_choice": "",
+                         "_leg_bend_omitted": seated_leg_tiers.bend_signature(state)}},
+            {"id": "kneepop_bend_slight", "label": "Slightly bent", "updates": {"sitting_knee_pop_bend_tier": "slight", "sitting_knee_pop_choice": "", "_leg_bend_omitted": False}},
+            {"id": "kneepop_bend_moderate", "label": "Moderately bent", "updates": {"sitting_knee_pop_bend_tier": "moderate", "sitting_knee_pop_choice": "", "_leg_bend_omitted": False}},
+            {"id": "kneepop_bend_sharp", "label": "Sharply bent", "updates": {"sitting_knee_pop_bend_tier": "sharp", "sitting_knee_pop_choice": "", "_leg_bend_omitted": False}},
         ],
     }
 
@@ -17753,6 +17757,8 @@ def _thigh_only_shift_node(node_id: str, state: dict, node: dict) -> dict:
 
 
 def _cropped_safe_leg_caption(state: dict, clause: Optional[str]) -> Optional[str]:
+    if clause and seated_leg_tiers.bend_omitted(state):
+        clause = seated_leg_tiers.strip_bend_clause(clause)
     # Incompatible historical/custom configurations must never leak assertions
     # about invisible anatomy; leave them unchanged in saved state for undo.
     if (state.get("standing_both_forward_from_side") and clause

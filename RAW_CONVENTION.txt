@@ -1177,6 +1177,8 @@ Hover-overhang (Crouching page): the overhang while hovering over the object ins
 
 Knee-pop ass-sit (Sitting on a raised surface in a knee-pop ass-sit pose): chosen behind the Ass sit plate. One knee is raised and the other leg extended, using the seated knee-pop questions (raised side, knee bend, then the extended leg: along the surface, loosely extended, or down off the edge).
 
+Silent knee bend: every knee-bend question offers "Silent - knee bend not clear". The caption then omits only the bend and keeps the spacing, thigh and shin wording. A crouch's squat depth is not a knee bend.
+
 Overhang tiers: after choosing the overhang ass-sit, choose Partial overhang or Full overhang (Sitting on a raised surface in a partial-overhang / full-overhang ass-sit pose).
 Support surfaces: Reversed chair is a chair turned around and sat on the other way (a reversed chair). Infinity pool edge (an infinity pool edge), Bathtub rim (a bathtub rim) and Hot tub rim (a hot tub rim) are chosen behind Pool edge / rim.
 Further support surfaces: Cushioned surface (a cushioned surface), a generic choice for something soft that cannot be identified, and Sink (a sink).

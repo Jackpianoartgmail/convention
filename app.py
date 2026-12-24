@@ -1644,12 +1644,21 @@ def _seated_leg_node(origin: str, depth: int, state: dict, original: dict = None
     else:
         result = copy.deepcopy(original)
     reset = {seated_leg_tiers.key(origin, i): None for i in range(depth, seated_leg_tiers.MAX_DEPTH)}
+    bend_silent = {'id': '__silent_default__',
+                   'label': '🔇 Silent — knee bend not clear (omit knee bend)'}
+    if seated_leg_tiers.bend_omitted(state):
+        chosen_labels = [c for c in chosen_labels if 'bent' not in c.lower()]
+    if depth == 0:
+        reset['_leg_bend_omitted'] = False
     if depth == 0 and shin_omissible:
         reset['_seated_shin_omitted'] = False
     if division:
         dim, prompt, groups = division
         if shin_omissible and dim == 'shin':
             reset = {**reset, '_seated_shin_omitted': False}
+        bend_page = seated_leg_tiers.is_bend_page(origin, dim, prompt)
+        if bend_page:
+            reset = {**reset, '_leg_bend_omitted': False}
         choices, ui_choices, direct, ordered_ui = [], [], [], []
         for ident, label, entries in groups:
             pelvis_tier_group = origin == 'pelvis_orientation' and dim in (
@@ -1700,6 +1709,19 @@ def _seated_leg_node(origin: str, depth: int, state: dict, original: dict = None
                     group_ui['pose_class'] = next(iter(pose_classes))
                 ui_choices.append(group_ui)
                 ordered_ui.append(group_ui)
+        bend_plate = None
+        if bend_page and groups:
+            # Stay on the middle bend's branch; the caption drops the bend itself.
+            ident, label, entries = next(
+                (g for g in groups if g[1].lower().startswith(('moderately', 'bent')) and len(g[2]) > 1),
+                next((g for g in groups if len(g[2]) > 1), groups[0]))
+            if len(entries) > 1:
+                updates = {**reset, seated_leg_tiers.key(origin, depth): ident, _leg_pair_key(origin): None}
+            else:
+                leaf = entries[0].get('variants', entries)[0]['id']
+                updates = {**copy.deepcopy(raw_by_id.get(leaf, {}).get('updates', {})), **reset}
+            updates['_leg_bend_omitted'] = seated_leg_tiers.bend_signature(state)
+            bend_plate = {**bend_silent, 'updates': updates}
         direct_ids = {b['id'] for b in direct}
         leaf_ids = {v['id'] for b in direct for v in b.get('variants', [b])}
         direct_options = [copy.deepcopy(o) for o in original.get('options', []) if o['id'] in leaf_ids]
@@ -1728,12 +1750,17 @@ def _seated_leg_node(origin: str, depth: int, state: dict, original: dict = None
             result['options'] = original.get('options', [])
             result['category_options'] = original.get('category_options', []) + choices
             result['ui_buckets'] = ([silent] if silent else []) + ordered_ui
+            if bend_plate:
+                # The stock silent default still names a bend here, so replace it.
+                others = [o for o in result['options'] if o.get('id') != '__silent_default__']
+                result['options'] = [copy.deepcopy(bend_plate)] + others
+                result['ui_buckets'] = [copy.deepcopy(bend_plate)] + ordered_ui
         else:
             for item in direct:
                 clause = seated_leg_tiers.clean_clause(item.get('label', ''))
                 if shin_omissible and clause and clause != item.get('label', '').rstrip('.'):
                     item['display_label'] = clause[0].upper() + clause[1:]
-            silent_list = []
+            silent_list = [bend_plate] if bend_plate else []
             if shin_omissible and dim == 'shin' and groups:
                 silent_list.append({
                     'id': '__silent_default__',
@@ -1798,11 +1825,20 @@ def _seated_leg_node(origin: str, depth: int, state: dict, original: dict = None
                 'updates': silent_updates,
             }
             result['options'].insert(0, copy.deepcopy(silent_leaf))
+        if seated_leg_tiers.is_bend_page(origin, '', leaf_prompt_text) and result['options']:
+            leaf = next((o for o in result['options'] if 'moderately' in o.get('label', '').lower()),
+                        result['options'][0])
+            silent_leaf = {**bend_silent, 'updates': {
+                **copy.deepcopy(leaf.get('updates', {})), **reset,
+                '_leg_bend_omitted': seated_leg_tiers.bend_signature(state)}}
+            result['options'].insert(0, copy.deepcopy(silent_leaf))
         result['buckets'] = ([copy.deepcopy(silent_leaf)] if silent_leaf else []) + copy.deepcopy(buckets)
         result['ui_buckets'] = ([copy.deepcopy(silent_leaf)] if silent_leaf else []) + copy.deepcopy(buckets)
         result['prompt'] = leaf_prompt_text
         result = color_coding.decorate_node(result['id'], result)
         if shared_clause:
+            if seated_leg_tiers.bend_omitted(state):
+                shared_clause = seated_leg_tiers.strip_bend_clause(shared_clause + '.').rstrip('.')
             if shin_omissible and state.get('_seated_shin_omitted') and not is_shin_leaf:
                 shared_clause = seated_leg_tiers.strip_shin_clause(shared_clause + '.').rstrip('.')
             result['shared_clause'] = shared_clause + ('' if shared_clause.endswith('.') else '.')
