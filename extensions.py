@@ -626,7 +626,7 @@ def get_node_extended(node_id: Optional[str], state: dict) -> dict:
     if node_id == "standing_leg_details":
         # These named modules have their own compact, framing-aware tiers;
         # do not append unrelated generic leg configurations.
-        if state.get("standing_mode") not in ("leg_lift", "knee_lift", "hip_dip_straddle", "standing_split", "standing_l_split"):
+        if state.get("standing_mode") not in ("leg_lift", "knee_lift", "hip_dip_straddle", "standing_split", "standing_l_split", "standing_carry"):
             node = _augment_standing_leg_details(node, state)
         if state.get("root_posture", "standing") == "standing":
             node["options"] = [o for o in node["options"] if not o["id"].startswith(("thigh_crop_knee_in_", "thigh_crop_knees_in_", "gen_knee_in_", "gen_knees_in_"))]
@@ -950,6 +950,9 @@ def resolve_next_node_id_extended(current_node_id: Optional[str], state: dict) -
     if current_node_id == "standing_split_bend":
         return _resolve_post_leg_phase3_entry_ext(state)
 
+    if current_node_id == "standing_carry_separation":
+        return _resolve_post_leg_phase3_entry_ext(state)
+
     if current_node_id == "standing_cross_tier":
         return resolve_next_node_id_extended("standing_leg_details", {**state, "_standing_cross_tier_suppressed": True})
 
@@ -1025,6 +1028,8 @@ def resolve_next_node_id_extended(current_node_id: Optional[str], state: dict) -
         module_next = state.get("_standing_module_next", "")
         if module_next in ("standing_leg_details", "standing_propped_surface"):
             return module_next
+        if state.get("standing_mode") == "standing_carry" and root == "standing":
+            return "standing_carry_separation"
         if state.get("standing_mode") in ("standing_split", "standing_l_split") and root == "standing":
             if trees._standing_split_torso_visible(state):
                 return "standing_split_torso_direction"
@@ -1753,6 +1758,7 @@ def _compile_pose_description_ext(state: dict) -> Optional[str]:
                 "standing_leg_lift": "leg-lift",
                 "standing_split": "standing split",
                 "standing_l_split": "standing L-split",
+                "standing_carry": "carry",
                 # Existing records with the old archetype use the new module.
                 "standing_knee_lift": "leg-lift",
             }
@@ -1879,12 +1885,15 @@ def _compile_leg_configuration_ext(state: dict) -> Optional[str]:
 
     if root in ("standing", "bending_over", "pelvic_undershot"):
         clause = state.get("standing_leg_clause", "The legs are at hip width and straight.")
+        if root == "standing" and state.get("standing_mode") == "standing_carry":
+            clause = trees._standing_carry_leg_clause(state)
         trailing = state.get("standing_trailing_leg_clause", "")
         clause = trees._add_standing_step_knee_bend(state, clause)
         clause = trees._add_side_sway_shift(state, clause)
         clause, trailing = trees._assumptive_standing_leg_clause(state, clause, trailing)
         clause, trailing = trees._standing_unilateral_crop_clause(state, clause, trailing)
-        if not clause and state.get("pose_archetype") == "standing_knee_pop":
+        if not clause and (state.get("pose_archetype") == "standing_knee_pop"
+                           or state.get("standing_mode") == "standing_carry"):
             return None
         clause = trees._add_generic_standing_detail(state, clause)
         clause = trees._add_standing_cross_tier(state, clause)

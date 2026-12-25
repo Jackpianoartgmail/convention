@@ -69,6 +69,7 @@ _NODE_HEADERS: dict[str, tuple[str, str | None]] = {
     "standing_cross_tier": ("Standing Cross — Depth", "Extent of crossing:"),
     "standing_split_bend": ("Standing Split — Knee Bends", "Raised and supporting knee bends:"),
     "standing_split_torso_direction": ("Standing Split — Torso Tilt", "Direction the torso tilts in the image:"),
+    "standing_carry_separation": ("Standing Carry — Airborne Leg Separation", "How far apart are the carried legs in the air?"),
     "standing_step_thigh_orientation": ("Standing Step — Stepped Thigh Rotation", "Thigh display (closed front vs. open broadside):"),
     "standing_knee_pop_thigh_orientation": ("Knee-Pop — Bent Thigh Rotation", "Thigh display (closed front vs. open broadside):"),
     "standing_thigh_contact": ("Standing — Thigh Contact", "Inner-thigh contact:"),

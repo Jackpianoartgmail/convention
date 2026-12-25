@@ -3203,7 +3203,7 @@ def _headstart_side_sway_lock_removable(rec):
 
 # Scratch-only route for the ordinary pose workflow's leg and foot pages.
 _HEADSTART_LEG_NODES = frozenset({
-    'standing_propped_surface', 'standing_leg_details', 'standing_step_knee_bend',
+    'standing_propped_surface', 'standing_leg_details', 'standing_carry_separation', 'standing_step_knee_bend',
     'standing_thigh_cross_knee_bend', 'standing_cross_tier', 'standing_split_bend',
     'standing_split_torso_direction', 'standing_step_thigh_orientation',
     'standing_knee_pop_thigh_orientation', 'standing_thigh_contact',

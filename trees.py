@@ -207,6 +207,7 @@ FOOTWEAR_QUARANTINED_ARCHETYPES = {
     "lying_stomach_reverse_butterfly",
     "lying_stomach_L_split",
     "lying_stomach_half_frog",
+    "standing_carry",
 }
 
 # Azimuths that trigger 0°–25° viewer-relative "left / right" leg anchors
@@ -5226,6 +5227,8 @@ def _order_standing_archetypes(options: List[Dict[str, Any]], generic: Set[str])
         updates.setdefault("standing_split_raised_bend", "")
         updates.setdefault("standing_split_torso_active", False)
         updates.setdefault("standing_split_torso_direction", "")
+        updates.setdefault("standing_carry_anchor", "")
+        updates.setdefault("standing_carry_separation", "")
         updates.setdefault("standing_leg_degree_v2", False)
         updates.setdefault("standing_bend_degree_v2", "")
         updates.setdefault("standing_step_distance_v2", "")
@@ -5267,6 +5270,14 @@ def _standing_l_split_option() -> Dict[str, Any]:
     return {"id": "standing_l_split", "label": "Standing L-split pose (leg raised sideways; choose its angle and supporting leg bend)",
             "updates": {"pose_archetype": "standing_l_split", "standing_mode": "standing_l_split",
                         "standing_leg_clause": "", "skip_standing_foot_stance": True}}
+
+
+def _standing_carry_option() -> Dict[str, Any]:
+    return {"id": "standing_carry",
+            "label": "Standing in a carry pose (both feet airborne, held by a lower figure; choose the leg anchor and airborne separation)",
+            "updates": {"pose_archetype": "standing_carry", "standing_mode": "standing_carry",
+                        "standing_leg_clause": "", "skip_standing_foot_stance": True,
+                        "secondary_figure_embedded_in_root": True}}
 
 
 def _standing_flush_wall_lean_option() -> Dict[str, Any]:
@@ -5393,6 +5404,7 @@ def _build_standing_archetype_node(state: Dict[str, Any]) -> Dict[str, Any]:
         options.extend([
             _standing_split_option(),
             _standing_l_split_option(),
+            _standing_carry_option(),
             {
                 "id": "standing_hip_dip_straddle",
                 "label": "Standing in a hip-dip straddle pose (hips lowered, legs spread; knees cropped)",
@@ -5530,6 +5542,7 @@ def _build_standing_archetype_node(state: Dict[str, Any]) -> Dict[str, Any]:
         },
         _standing_split_option(),
         _standing_l_split_option(),
+        _standing_carry_option(),
         {
             "id": "standing_leg_lift",
             "label": ("Standing in a leg-lift pose (choose a raised or raised-high thigh)"
@@ -6325,6 +6338,24 @@ def _build_standing_leg_details_node(state: Dict[str, Any]) -> Dict[str, Any]:
                         },
                     }
                 )
+    elif mode == "standing_carry":
+        hook_vis = knees_vis and vis["shins_visible"]
+        common = {"standing_trailing_leg_clause": "", "standing_foot_stance_clause": "",
+                  "skip_standing_foot_stance": True, "crossed_legs_modifier": "",
+                  "standing_stagger_active": False, "standing_stagger_tier": "", "standing_stagger_side": "",
+                  "standing_split_bend_active": False, "standing_split_torso_active": False,
+                  "standing_thigh_contact_active": False, "standing_thigh_contact": "",
+                  "standing_generic_flow": False, "standing_side_sway_flow": False}
+        hook_note = "" if hook_vis else " (knees cropped; only the inverted thighs are described)"
+        options = [
+            {"id": "carry_anchor_waist_wrap",
+             "label": "Waist wrap: both legs encircle the lower figure's waist (airborne separation chosen next)",
+             "updates": {"standing_carry_anchor": "waist_wrap", "standing_leg_clause": "", **common}},
+            {"id": "carry_anchor_inverted_hook",
+             "label": "Inverted hook: both thighs inverted vertical, with the shins hooked over the lower figure's arms"
+                      + hook_note,
+             "updates": {"standing_carry_anchor": "inverted_hook", "standing_leg_clause": "", **common}},
+        ]
     elif mode in ("standing_split", "standing_l_split"):
         part = "leg" if vis["knees_visible"] else "thigh"
         if mode == "standing_l_split":
@@ -6738,11 +6769,13 @@ def _build_standing_leg_details_node(state: Dict[str, Any]) -> Dict[str, Any]:
 
     return {
         "id": "standing_leg_details",
-        "title": ("Standing L-Split — Raised Leg" if mode == "standing_l_split" else
+        "title": ("Standing Carry — Leg Anchor" if mode == "standing_carry" else
+                  "Standing L-Split — Raised Leg" if mode == "standing_l_split" else
                   "Standing Split — Raised Leg" if mode == "standing_split" else
                   "Standing — Foot / Leg Lift" if mode in ("leg_lift", "knee_lift")
                   else "Phase 2 (Standing) — LEG CONFIGURATION Mechanics"),
-        "prompt": ("Choose the sideways raise relative to the pelvis: 90° is at hip level. Torso tilt and both knee bends are chosen separately." if mode == "standing_l_split" else
+        "prompt": ("Choose how the carried legs interact with the lower figure; the airborne separation is chosen next:" if mode == "standing_carry" else
+                   "Choose the sideways raise relative to the pelvis: 90° is at hip level. Torso tilt and both knee bends are chosen separately." if mode == "standing_l_split" else
                    "Choose the raised leg position. Torso tilt and both knee bends are chosen separately." if mode == "standing_split" else
                    ("Choose a foot, shin, or thigh lift and its height; select the lifted leg."
                     if vis["shins_visible"] and state.get("secondary_crop") != "lower_legs_cropped"
@@ -7168,6 +7201,53 @@ def _build_standing_split_torso_node(state: Dict[str, Any]) -> Dict[str, Any]:
             "options": [{"id": "__silent_default__", "label": "Unspecified — no tilt direction described", "updates": {"standing_split_torso_direction": ""}},
                         {"id": "split_torso_left", "label": "Torso tilted towards the left of the image", "updates": {"standing_split_torso_direction": "left"}},
                         {"id": "split_torso_right", "label": "Torso tilted towards the right of the image", "updates": {"standing_split_torso_direction": "right"}}]}
+
+
+_CARRY_WIDTH_TIERS = ("held together", "loosely held together", "at hip width", "spread apart", "spread wide apart")
+
+
+def _standing_carry_leg_clause(state: Dict[str, Any]) -> str:
+    """Assemble the bilateral carry clause from the anchor and separation tier.
+
+    Both legs share one anchor interaction and one airborne width, so the
+    clause stays in the consolidated standing form. Hidden distal anatomy is
+    never described: with the knees cropped only the inverted thighs are
+    stated, and the shin hook is stated only when the shins are visible.
+    """
+    if (state.get("root_posture", "standing") != "standing"
+            or state.get("pose_archetype") != "standing_carry"):
+        return ""
+    anchor = state.get("standing_carry_anchor", "")
+    if not anchor:
+        return ""
+    vis = compute_visibility_flags(state)
+    width = state.get("standing_carry_separation", "")
+    width_part = f"The legs are {width}" if width in _CARRY_WIDTH_TIERS else "The legs are at hip width"
+    if anchor == "waist_wrap":
+        return f"{width_part}, wrapped around the lower figure's waist"
+    if anchor == "inverted_hook":
+        clause = f"{width_part}, with the thighs inverted vertical"
+        if vis["knees_visible"] and vis["shins_visible"]:
+            clause += " and the shins hooked over the lower figure's arms"
+        elif vis["knees_visible"]:
+            # Defensive: flag combinations never express knees without shins,
+            # but a future occlusion flag must not describe a hidden hook.
+            clause += " over the lower figure's arms"
+        return clause
+    return ""
+
+
+def _build_standing_carry_separation_node(state: Dict[str, Any]) -> Dict[str, Any]:
+    if state.get("standing_carry_anchor") == "inverted_hook":
+        prompt = "How far apart are the inverted thighs in the air?"
+    else:
+        prompt = "How far apart are the thighs as they wrap around the lower figure's waist?"
+    options = [{"id": "carry_width_" + width.replace(" ", "_"),
+                "label": width.capitalize() + " — 'The legs are " + width + ", …'",
+                "updates": {"standing_carry_separation": width}}
+               for width in _CARRY_WIDTH_TIERS]
+    return {"id": "standing_carry_separation", "title": "Standing Carry — Airborne Leg Separation",
+            "prompt": prompt, "options": options}
 
 
 def _standing_split_knee_visible(state: Dict[str, Any], role: str = "supporting") -> bool:
@@ -8056,6 +8136,7 @@ def _standing_distal_standalone_base(state: Dict[str, Any]) -> str:
              "standing_thigh_squeeze": "thigh-squeeze", "standing_thigh_squeeze_hip_cock": "thigh-squeeze",
              "standing_leg_lift": "leg-lift", "standing_knee_lift": "leg-lift",
              "standing_split": "standing split", "standing_l_split": "standing L-split",
+             "standing_carry": "carry",
              "standing_glute_pop": "glute-pop", "standing_bent_over_glute_arch": "bent-over glute-arch",
              "standing_knee_cross": "knee-cross", "standing_knee_cross_hip_tilt": "knee-cross",
              "standing_cross_step": "cross-step", "standing_cross_step_hip_cock": "cross-step",
@@ -17512,6 +17593,7 @@ NODE_BUILDERS = {
     "standing_stagger": _build_standing_stagger_node,
     "standing_stagger_side": _build_standing_stagger_side_node,
     "standing_leg_details": _build_standing_leg_details_node,
+    "standing_carry_separation": _build_standing_carry_separation_node,
     "standing_foot_stance": _build_standing_foot_stance_node,
     "standing_distal_orientation": _build_standing_distal_orientation_node,
     "standing_distal_angle_tier": _build_standing_distal_angle_tier_node,
@@ -18258,6 +18340,9 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
     if current_node_id == "standing_split_bend":
         return _resolve_post_leg_phase3_entry(state)
 
+    if current_node_id == "standing_carry_separation":
+        return _resolve_post_leg_phase3_entry(state)
+
     if current_node_id == "standing_cross_tier":
         return resolve_next_node_id("standing_leg_details", {**state, "_standing_cross_tier_suppressed": True})
 
@@ -18332,6 +18417,8 @@ def resolve_next_node_id(current_node_id: Optional[str], state: dict) -> str:
             return "standing_side_sway_shift"
         if _generic_standing_active(state) and not state.get("_standing_generic_suppressed"):
             return "standing_generic_width" if state.get("standing_generic_width") == "spread" else "standing_generic_detail"
+        if state.get("standing_mode") == "standing_carry" and root == "standing":
+            return "standing_carry_separation"
         if state.get("standing_mode") in ("standing_split", "standing_l_split") and root == "standing":
             if _standing_split_torso_visible(state):
                 return "standing_split_torso_direction"
@@ -19208,6 +19295,8 @@ def _compile_pose_description(state: dict) -> str:
                     base = f"Standing in a knee-cross pose{heels_str}"
             elif mode == "arabesque":
                 base = f"Standing in an arabesque pose{heels_str}"
+            elif mode == "standing_carry":
+                base = f"Standing in a carry pose{heels_str}"
             elif mode in ("standing_split", "standing_l_split"):
                 name = "standing L-split" if mode == "standing_l_split" else "standing split"
                 base = f"Standing in a {name} pose{heels_str}"
@@ -19492,12 +19581,15 @@ def _compile_leg_configuration(state: dict) -> Optional[str]:
 
     if root in ("standing", "bending_over", "pelvic_undershot"):
         clause = state.get("standing_leg_clause", "The legs are at hip width and straight.")
+        if root == "standing" and state.get("standing_mode") == "standing_carry":
+            clause = _standing_carry_leg_clause(state)
         trailing = state.get("standing_trailing_leg_clause", "")
         clause = _add_standing_step_knee_bend(state, clause)
         clause = _add_side_sway_shift(state, clause)
         clause, trailing = _assumptive_standing_leg_clause(state, clause, trailing)
         clause, trailing = _standing_unilateral_crop_clause(state, clause, trailing)
-        if not clause and state.get("pose_archetype") == "standing_knee_pop":
+        if not clause and (state.get("pose_archetype") == "standing_knee_pop"
+                           or state.get("standing_mode") == "standing_carry"):
             return None
         clause = _add_generic_standing_detail(state, clause)
         clause = _add_standing_cross_tier(state, clause)
