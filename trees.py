@@ -3255,6 +3255,7 @@ def _build_full_alignment_node(state: dict) -> dict:
         "torso_lateral_mode": "none", "torso_arched": True,
         "torso_slouched": False, "torso_slouch_arch_active": True,
         "torso_decoupled_chest": "none", "torso_axial_twist": False,
+        "pelvis_sagittal": "Upright", "pelvis_lateral_tilt": False,
         "_silenced_torso_pitch": False, "_silenced_torso_lat": False,
         "_silenced_torso_slouch_arch": False, "_silenced_torso_twist": False,
         "_silenced_pelvis": False,
@@ -18161,9 +18162,11 @@ def _resolve_torso_or_next(state: dict) -> str:
 
 
 def _resolve_pelvis_or_next(state: dict) -> str:
-    if not _is_pelvis_omitted(state):
-        return "pelvis_orientation"
-    return "secondary_figure"
+    # A full-alignment answer already fixed the pelvis silently (aligned with
+    # the torso); the pelvic orientation pages must not ask for it again.
+    if state.get("_full_alignment_shape_selected") or _is_pelvis_omitted(state):
+        return "secondary_figure"
+    return "pelvis_orientation"
 
 
 # Root postures where Phase 3.2a (Structural Arm Bracing & Support) remains active.

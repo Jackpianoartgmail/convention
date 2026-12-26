@@ -749,9 +749,11 @@ def _is_pelvis_omitted_ext(state: dict) -> bool:
 
 
 def _resolve_pelvis_or_next_ext(state: dict) -> str:
-    if not _is_pelvis_omitted_ext(state):
-        return "pelvis_orientation"
-    return "secondary_figure"
+    # A full-alignment answer already fixed the pelvis silently (aligned with
+    # the torso); the pelvic orientation pages must not ask for it again.
+    if state.get("_full_alignment_shape_selected") or _is_pelvis_omitted_ext(state):
+        return "secondary_figure"
+    return "pelvis_orientation"
 
 
 def _resolve_torso_or_next_ext(state: dict) -> str:
