@@ -11986,22 +11986,25 @@ async function renderBuckets() {
 function buildChoiceControls({nodeDef, nodeId, tab, editMode, updateFootLiftButtons, updateLiftMechanics,
                               updateModifierButton, onOption, onFootLift, onLiftMechanics, onPrevious, onRefresh}) {
   const fragment = document.createDocumentFragment();
-  const sidewaysPairDrop = nodeId === 'torso_pitch' ? nodeDef.sideways_pair_drop : null;
+  const sidewaysPairDrop = (nodeId === 'torso_pitch' || nodeId === 'torso_pitch_sideways_pair_tier') ? nodeDef.sideways_pair_drop : null;
   function configureSidewaysPairDrop(button, option) {
     if (!sidewaysPairDrop) return;
     const label = option.display_label || option.label;
     if (sidewaysPairDrop.source_labels.includes(label)) {
       button.draggable = true;
       button.classList.add('torso-sideways-drag-source');
-      button.title = `Drag ${label} onto Sideways to combine the axes`;
+      button.title = sidewaysPairDrop.source_title || `Drag ${label} onto Sideways to combine the axes`;
       button.addEventListener('dragstart', event => {
         event.dataTransfer.setData('application/x-torso-sideways-pair', label);
         event.dataTransfer.effectAllowed = 'copy';
       });
     }
-    if (label === sidewaysPairDrop.target_label) {
+    const targetOptions = sidewaysPairDrop.targets
+      ? (sidewaysPairDrop.targets.find(t => t.label === label)?.options || null)
+      : (label === sidewaysPairDrop.target_label ? sidewaysPairDrop.options : null);
+    if (targetOptions) {
       button.classList.add('torso-sideways-drop-target');
-      button.title = 'Drop Upright, Forward, or Backward here to combine it with Sideways';
+      button.title = sidewaysPairDrop.target_title || 'Drop Upright, Forward, or Backward here to combine it with Sideways';
       button.addEventListener('dragover', event => {
         if (event.dataTransfer.types.includes('application/x-torso-sideways-pair')) {
           event.preventDefault(); event.dataTransfer.dropEffect = 'copy';
@@ -12011,7 +12014,7 @@ function buildChoiceControls({nodeDef, nodeId, tab, editMode, updateFootLiftButt
       button.addEventListener('dragleave', () => button.classList.remove('torso-sideways-drop-active'));
       button.addEventListener('drop', event => {
         const source = event.dataTransfer.getData('application/x-torso-sideways-pair');
-        const optionId = sidewaysPairDrop.options[source];
+        const optionId = targetOptions[source];
         if (!optionId) return;
         event.preventDefault(); event.stopPropagation();
         button.classList.remove('torso-sideways-drop-active');

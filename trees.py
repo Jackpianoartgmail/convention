@@ -3465,6 +3465,8 @@ def _build_torso_pitch_node(state: Dict[str, Any]) -> Dict[str, Any]:
     node["prompt"] += " Drag Upright, Forward, or Backward onto Sideways to combine the axes."
     node["sideways_pair_drop"] = {
         "source_labels": ["Upright", "Forward", "Backward"],
+        "source_title": "Drag onto Sideways to combine the axes",
+        "target_title": "Drop Upright, Forward, or Backward here to combine it with Sideways",
         "target_label": "Sideways",
         "options": {"Upright": "torso_sideways_pair_upright",
                     "Forward": "torso_sideways_pair_forward",
@@ -3533,12 +3535,49 @@ def _build_torso_pitch_sideways_pair_tier_node(state: dict) -> dict:
                 "torso_pitch_support_flow": base_text.endswith(" with support"),
             },
         })
-    return {
+    node = {
         "id": "torso_pitch_sideways_pair_tier",
         "title": "Torso Pitch Pair Choice",
         "prompt": f"Sort the {base or 'paired'} torso orientation:",
         "options": options,
     }
+    if base == "upright":
+        # The side-lean sorts accept a dropped sagittal lean, so a paired
+        # upright torso can combine backward/forward with the side lean
+        # without re-entering the pairing from the more aggressive pitch.
+        combo_updates = {
+            "torso_lean_direction": "side",
+            "torso_lean_pending": False,
+            "torso_pair_sagittal_pending": True,
+        }
+        node["category_options"] = [
+            {"id": "sideways_pair_side_backward", "label": "Leaning to the side + Leaning backward",
+             "updates": {**combo_updates, "torso_base_pitch": "Upright", "torso_lean_base": "Upright",
+                         "torso_pair_sagittal_direction": "backward", "torso_pitch_support_flow": False}},
+            {"id": "sideways_pair_side_forward", "label": "Leaning to the side + Leaning forward",
+             "updates": {**combo_updates, "torso_base_pitch": "Upright", "torso_lean_base": "Upright",
+                         "torso_pair_sagittal_direction": "forward", "torso_pitch_support_flow": False}},
+            {"id": "sideways_pair_side_support_backward", "label": "Leaning to the side with support + Leaning backward",
+             "updates": {**combo_updates, "torso_base_pitch": "Upright with support", "torso_lean_base": "Upright with support",
+                         "torso_pair_sagittal_direction": "backward", "torso_pitch_support_flow": True}},
+            {"id": "sideways_pair_side_support_forward", "label": "Leaning to the side with support + Leaning forward",
+             "updates": {**combo_updates, "torso_base_pitch": "Upright with support", "torso_lean_base": "Upright with support",
+                         "torso_pair_sagittal_direction": "forward", "torso_pitch_support_flow": True}},
+        ]
+        node["prompt"] += " Drag Leaning forward or Leaning backward onto a side lean to combine the axes."
+        node["sideways_pair_drop"] = {
+            "source_labels": ["Leaning forward", "Leaning backward"],
+            "source_title": "Drag onto Leaning to the side to combine the axes",
+            "targets": [
+                {"label": "Leaning to the side",
+                 "options": {"Leaning forward": "sideways_pair_side_forward",
+                             "Leaning backward": "sideways_pair_side_backward"}},
+                {"label": "Leaning to the side with support",
+                 "options": {"Leaning forward": "sideways_pair_side_support_forward",
+                             "Leaning backward": "sideways_pair_side_support_backward"}},
+            ],
+        }
+    return node
 
 
 def _build_torso_pitch_pair_sagittal_lean_degree_node(state: dict) -> dict:
