@@ -13288,32 +13288,15 @@ async function sendBackSelected() {
     groupDraft = null;
   }
   editMode = null;
-  const prevNode = state.activeNode;
   const data = await api("/api/send_back", {tab: state.tab, images});
   state.selected.clear();
-  if (state.tab === "camera" || state.tab === "pose" || state.tab === "production") {
-    const k = nodeKey();
-    const remainingAtCurrent = data.images.some(
-      img => !(state.tab === "pose" && (data.items[img]?.state?.group_mode || isQuarantinedItem(data.items[img]))) && data.items[img]?.[k] === prevNode
-    );
-    if (!remainingAtCurrent) {
-      const dests = Array.from(new Set(images.map(img => data.items[img]?.[k]).filter(Boolean)));
-      if (dests.length === 1) {
-        state.activeNode = dests[0];
-        state.activeFilter = null;
-      }
-    }
-  } else if (state.tab === "group") {
-    const remainingAtCurrent = data.images.some(
-      img => data.items[img]?.state?.group_mode && data.items[img]?.group_step === prevNode
-    );
-    if (!remainingAtCurrent) {
-      const dests = Array.from(new Set(images.map(img => data.items[img]?.group_step).filter(Boolean)));
-      if (dests.length === 1) {
-        state.activeNode = dests[0];
-        state.activeFilter = null;
-      }
-    }
+  // Follow the sent-back images to the tier they landed on instead of
+  // staying on the previously active section. When a batch splits across
+  // several tiers, the first sent image picks the section to follow.
+  const dest = data.items[images[0]]?.[nodeKey()];
+  if (dest) {
+    state.activeNode = dest;
+    state.activeFilter = null;
   }
   syncState(data);
 }
